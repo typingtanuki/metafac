@@ -1,3 +1,4 @@
+import { input } from "@inquirer/prompts";
 import { commitChanges } from "./commit.js";
 import { assertCleanRepository } from "./git.js";
 import { implementFeature } from "./implement.js";
@@ -5,14 +6,12 @@ import { runWorkflow } from "./workflow.js";
 
 type Context = { prompt: string; repositoryPath: string };
 
-const [prompt, repositoryPath] = process.argv.slice(2);
-
-if (!prompt || !repositoryPath) {
-  console.error('Usage: npm start -- "feature prompt" /path/to/repository');
-  process.exitCode = 1;
-} else {
-  const context: Context = { prompt, repositoryPath };
+async function main(): Promise<void> {
   try {
+    const prompt = await input({ message: "Feature prompt" });
+    const repositoryPath = await input({ message: "Path to Git repository" });
+    const context: Context = { prompt, repositoryPath };
+
     await runWorkflow(
       [
         {
@@ -43,7 +42,14 @@ if (!prompt || !repositoryPath) {
       context,
     );
   } catch (error) {
-    console.error(`Workflow failed: ${error instanceof Error ? error.message : String(error)}`);
-    process.exitCode = 1;
+    if (error instanceof Error && error.name === "ExitPromptError") {
+      console.log("Cancelled.");
+      process.exitCode = 130;
+    } else {
+      console.error(`Workflow failed: ${error instanceof Error ? error.message : String(error)}`);
+      process.exitCode = 1;
+    }
   }
 }
+
+await main();

@@ -57,6 +57,18 @@ test("review loop aborts after five implementation retries", async () => {
   assert.equal(reviews, 6);
 });
 
+test("workflow logs each step transition", async () => {
+  const logs: string[] = [];
+  const originalLog = console.log;
+  console.log = (message) => logs.push(message);
+  try {
+    await runWorkflow([{ id: "first", run: async () => {} }], {});
+  } finally {
+    console.log = originalLog;
+  }
+  assert.deepEqual(logs, ["[workflow] first: started", "[workflow] first: completed"]);
+});
+
 test("DAG waits for dependencies and does not run dependents after failure", async () => {
   const events: string[] = [];
   await assert.rejects(

@@ -19,7 +19,6 @@ async function main(): Promise<void> {
         {
           id: "clean-repository",
           run: async ({ repositoryPath }) => {
-            console.log("Checking repository...");
             await assertCleanRepository(repositoryPath);
           },
         },
@@ -45,7 +44,6 @@ async function main(): Promise<void> {
           id: "commit",
           dependsOn: ["implement"],
           run: async ({ prompt, repositoryPath }) => {
-            console.log("Committing implementation...");
             const message = await commitChanges(repositoryPath, prompt);
             console.log(`Committed: ${message}`);
           },

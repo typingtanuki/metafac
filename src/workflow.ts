@@ -9,9 +9,13 @@ export async function runReviewLoop(
   while (true) {
     await implement(implementationPrompt);
     const feedback = await review();
-    if (feedback.trim() === "OK") return;
+    if (feedback.trim() === "OK") {
+      console.log("Review passed.");
+      return;
+    }
     if (retries === 5) throw new Error(`Review failed after 5 retries: ${feedback}`);
     retries++;
+    console.log(`Review requested changes; retrying implementation (${retries}/5)...`);
     implementationPrompt = `${prompt}\n\nReviewer feedback:\n${feedback}`;
   }
 }
@@ -32,9 +36,16 @@ export async function runWorkflow<T>(nodes: WorkflowNode<T>[], context: T): Prom
     );
     if (!ready.length) throw new Error("Workflow contains a cycle or missing dependency");
     for (const node of ready) {
-      await node.run(context);
+      console.log(`[workflow] ${node.id}: started`);
+      try {
+        await node.run(context);
+      } catch (error) {
+        console.error(`[workflow] ${node.id}: failed (${error instanceof Error ? error.message : String(error)})`);
+        throw error;
+      }
       completed.add(node.id);
       pending.delete(node.id);
+      console.log(`[workflow] ${node.id}: completed`);
     }
   }
 }

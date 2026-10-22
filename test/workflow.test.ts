@@ -29,17 +29,17 @@ async function makeRepository(): Promise<string> {
 
 test("review feedback retries implementation and proceeds only after OK", async () => {
   const prompts: string[] = [];
+  const reviewContext: string[][] = [];
   const feedback = ["Fix the null case", "Add a regression test", "OK"];
   await runReviewLoop(
     "Add feature",
     async (prompt) => { prompts.push(prompt); },
-    async () => feedback.shift()!,
+    async (priorFeedback) => { reviewContext.push([...priorFeedback]); return feedback.shift()!; },
   );
-  assert.deepEqual(prompts, [
-    "Add feature",
-    "Add feature\n\nReviewer feedback:\nFix the null case",
-    "Add feature\n\nReviewer feedback:\nAdd a regression test",
-  ]);
+  assert.equal(prompts[0], "Add feature");
+  assert.ok(prompts[1].includes("Add feature") && prompts[1].includes("Fix the null case"));
+  assert.ok(prompts[2].indexOf("Fix the null case") < prompts[2].indexOf("Add a regression test"));
+  assert.deepEqual(reviewContext, [[], ["Fix the null case"], ["Fix the null case", "Add a regression test"]]);
 });
 
 test("review loop aborts after five implementation retries", async () => {
@@ -49,9 +49,9 @@ test("review loop aborts after five implementation retries", async () => {
     runReviewLoop(
       "Add feature",
       async () => { implementations++; },
-      async () => { reviews++; return "Still broken"; },
+      async () => { reviews++; return "CHANGES_REQUIRED: Still broken"; },
     ),
-    /Review failed after 5 retries: Still broken/,
+    /Review failed after 5 retries: CHANGES_REQUIRED: Still broken/,
   );
   assert.equal(implementations, 6);
   assert.equal(reviews, 6);

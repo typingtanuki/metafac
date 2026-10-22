@@ -41,10 +41,10 @@ async function main(): Promise<void> {
                 console.log("Starting implementation...");
                 await implementFeature(implementationPrompt, repositoryPath, selectedModel);
               },
-              async () => {
+              async (priorFeedback) => {
                 console.log("Reviewing implementation...");
                 if (!implementation) throw new Error("Implementation did not complete");
-                return reviewFeature(prompt, repositoryPath, implementation);
+                return reviewFeature(prompt, repositoryPath, implementation, priorFeedback);
               },
             );
           },

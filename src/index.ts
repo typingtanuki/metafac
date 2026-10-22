@@ -1,7 +1,7 @@
 import { input } from "@inquirer/prompts";
 import { commitChanges } from "./commit.js";
 import { assertCleanRepository } from "./git.js";
-import { implementFeature } from "./implement.js";
+import { implementFeature, selectModel } from "./implement.js";
 import { reviewFeature } from "./review.js";
 import { runReviewLoop, runWorkflow } from "./workflow.js";
 
@@ -23,14 +23,23 @@ async function main(): Promise<void> {
           },
         },
         {
-          id: "implement",
+          id: "select-model",
           dependsOn: ["clean-repository"],
+          run: async () => {
+            implementation = await selectModel();
+          },
+        },
+        {
+          id: "implement",
+          dependsOn: ["select-model"],
           run: async ({ prompt, repositoryPath }) => {
+            if (!implementation) throw new Error("Model selection did not complete");
+            const selectedModel = implementation;
             await runReviewLoop(
               prompt,
               async (implementationPrompt) => {
                 console.log("Starting implementation...");
-                implementation = await implementFeature(implementationPrompt, repositoryPath);
+                await implementFeature(implementationPrompt, repositoryPath, selectedModel);
               },
               async () => {
                 console.log("Reviewing implementation...");

@@ -1,3 +1,21 @@
+export async function runReviewLoop(
+  prompt: string,
+  implement: (prompt: string) => Promise<void>,
+  review: () => Promise<string>,
+): Promise<void> {
+  let implementationPrompt = prompt;
+  let retries = 0;
+
+  while (true) {
+    await implement(implementationPrompt);
+    const feedback = await review();
+    if (feedback.trim() === "OK") return;
+    if (retries === 5) throw new Error(`Review failed after 5 retries: ${feedback}`);
+    retries++;
+    implementationPrompt = `${prompt}\n\nReviewer feedback:\n${feedback}`;
+  }
+}
+
 export type WorkflowNode<T> = {
   id: string;
   dependsOn?: string[];

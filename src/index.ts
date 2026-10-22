@@ -2,7 +2,8 @@ import { input } from "@inquirer/prompts";
 import { commitChanges } from "./commit.js";
 import { assertCleanRepository } from "./git.js";
 import { implementFeature } from "./implement.js";
-import { runWorkflow } from "./workflow.js";
+import { reviewFeature } from "./review.js";
+import { runReviewLoop, runWorkflow } from "./workflow.js";
 
 type Context = { prompt: string; repositoryPath: string };
 
@@ -11,6 +12,7 @@ async function main(): Promise<void> {
     const prompt = await input({ message: "Feature prompt" });
     const repositoryPath = await input({ message: "Path to Git repository" });
     const context: Context = { prompt, repositoryPath };
+    let implementation: Awaited<ReturnType<typeof implementFeature>> | undefined;
 
     await runWorkflow(
       [
@@ -25,8 +27,18 @@ async function main(): Promise<void> {
           id: "implement",
           dependsOn: ["clean-repository"],
           run: async ({ prompt, repositoryPath }) => {
-            console.log("Starting implementation...");
-            await implementFeature(prompt, repositoryPath);
+            await runReviewLoop(
+              prompt,
+              async (implementationPrompt) => {
+                console.log("Starting implementation...");
+                implementation = await implementFeature(implementationPrompt, repositoryPath);
+              },
+              async () => {
+                console.log("Reviewing implementation...");
+                if (!implementation) throw new Error("Implementation did not complete");
+                return reviewFeature(prompt, repositoryPath, implementation);
+              },
+            );
           },
         },
         {

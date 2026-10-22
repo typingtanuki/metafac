@@ -8,7 +8,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { commitChanges, conventionalCommitMessage } from "../src/commit.js";
 import { assertCleanRepository } from "../src/git.js";
-import { runWorkflow } from "../src/workflow.js";
+import { runReviewLoop, runWorkflow } from "../src/workflow.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -26,6 +26,36 @@ async function makeRepository(): Promise<string> {
   await git(path, "commit", "-qm", "chore: initialize test repository");
   return path;
 }
+
+test("review feedback retries implementation and proceeds only after OK", async () => {
+  const prompts: string[] = [];
+  const feedback = ["Fix the null case", "Add a regression test", "OK"];
+  await runReviewLoop(
+    "Add feature",
+    async (prompt) => { prompts.push(prompt); },
+    async () => feedback.shift()!,
+  );
+  assert.deepEqual(prompts, [
+    "Add feature",
+    "Add feature\n\nReviewer feedback:\nFix the null case",
+    "Add feature\n\nReviewer feedback:\nAdd a regression test",
+  ]);
+});
+
+test("review loop aborts after five implementation retries", async () => {
+  let implementations = 0;
+  let reviews = 0;
+  await assert.rejects(
+    runReviewLoop(
+      "Add feature",
+      async () => { implementations++; },
+      async () => { reviews++; return "Still broken"; },
+    ),
+    /Review failed after 5 retries: Still broken/,
+  );
+  assert.equal(implementations, 6);
+  assert.equal(reviews, 6);
+});
 
 test("DAG waits for dependencies and does not run dependents after failure", async () => {
   const events: string[] = [];

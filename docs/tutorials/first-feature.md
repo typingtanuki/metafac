@@ -1,0 +1,46 @@
+# Build your first feature
+
+This tutorial takes you from a fresh checkout to a feature commit in another Git repository.
+
+## Before you begin
+
+You need:
+
+- Node.js 22.19 or newer and pnpm.
+- A configured pi provider/model credential that pi can use.
+- A target Git repository with a clean working tree.
+- The `bd` CLI if you want Beads issue tracking. If the CLI or workspace is absent, the Beads switch skips issue management.
+
+Install the factory dependencies from its root:
+
+```sh
+pnpm install
+```
+
+## Run the factory
+
+Start its interactive CLI:
+
+```sh
+pnpm start
+```
+
+1. Enter a feature request, for example: `Add a keyboard shortcut to open the settings panel.`
+2. Enter the absolute path to a Git repository.
+3. The workflow checks Beads support and verifies the repository is clean. If it finds Beads, it creates an issue containing your request.
+4. Choose one of the pi models available with your configured credentials.
+5. Pi implements the request. A separate pi session reviews the changes. If it asks for changes, the developer receives that feedback and retries, up to five times.
+6. Once the reviewer replies `OK`, the factory creates a Conventional Commit. If a Beads issue was created, its ID is included in the commit subject and the issue is closed after the commit succeeds.
+
+The factory does not run test suites automatically. You can cancel an Inquirer prompt with Ctrl+C. During pi execution, stop the CLI if you do not want it to continue; a created issue may remain open if the workflow stops before commit and close.
+
+## Check the result
+
+In the target repository, inspect the new commit and working tree:
+
+```sh
+git log -1 --oneline
+git status --short
+```
+
+If the workflow reports that the tree is dirty, commit or stash your changes yourself before starting another run. The factory intentionally refuses to begin on a dirty tree.

@@ -1,0 +1,26 @@
+# Release notes
+
+This project has no Git tags or published release boundaries yet. The entries below are an initial history derived from the commits available in this checkout; they describe development milestones, not versioned releases. Entries are oldest first.
+
+## 2026-10-22 — Initial MVP development
+
+- Scaffolded a TypeScript command-line application and sequential DAG workflow executor.
+- Added a clean-working-tree guard and Git commit tool.
+- Integrated the pi SDK with interactive model selection and streamed implementation output.
+- Added a developer/reviewer feedback loop with a bounded retry count, workflow transition logs, and tests.
+- Switched request and repository input to interactive prompts.
+
+## 2026-10-23 — Workflow reliability
+
+- Reused the selected pi model across implementation retries and reviews.
+- Carried review feedback forward so each retry has the original request and outstanding feedback context.
+- Added optional Beads lifecycle support: detect a Beads workspace, create a feature issue, include its ID in the commit, then close it after commit success.
+
+## 2026-10-23 — Project documentation
+
+- Added Diátaxis tutorials, human/agent how-to guidance, technical reference, architecture explanation, Mermaid diagrams, roadmap, and release notes.
+
+## 2026-10-23 — Named workflow composition
+
+- Reorganized the workflow as named, described workflows and steps with pre-execution switches, gates, actions, and post-execution gates.
+- Split step declarations, pure checks, and state-changing actions into separate workflow folders; added validation and tests for skip, failure, and dependency behavior.

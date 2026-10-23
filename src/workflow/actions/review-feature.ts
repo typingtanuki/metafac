@@ -1,10 +1,11 @@
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
+import type { selectPiModel } from "./implement-feature.js";
 
 export async function reviewFeature(
   prompt: string,
   repositoryPath: string,
-  { model, modelRuntime }: Awaited<ReturnType<typeof import("./implement.js").implementFeature>>,
-  priorFeedback: string[] = [],
+  { model, modelRuntime }: Awaited<ReturnType<typeof selectPiModel>>,
+  priorFeedback: string[],
 ): Promise<string> {
   const { session } = await createAgentSession({
     cwd: repositoryPath,

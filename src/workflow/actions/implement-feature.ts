@@ -1,16 +1,13 @@
 import { select } from "@inquirer/prompts";
 import { createAgentSession, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 
-export async function selectModel() {
+export async function selectPiModel() {
   const modelRuntime = await ModelRuntime.create();
   const models = await modelRuntime.getAvailable();
   if (!models.length) throw new Error("No pi models with configured credentials are available");
   const model = await select({
     message: "Choose a pi model",
-    choices: models.map((model) => ({
-      name: `${model.provider}/${model.id}`,
-      value: model,
-    })),
+    choices: models.map((model) => ({ name: `${model.provider}/${model.id}`, value: model })),
   });
   return { model, modelRuntime };
 }
@@ -18,8 +15,8 @@ export async function selectModel() {
 export async function implementFeature(
   prompt: string,
   repositoryPath: string,
-  { model, modelRuntime }: Awaited<ReturnType<typeof selectModel>>,
-) {
+  { model, modelRuntime }: Awaited<ReturnType<typeof selectPiModel>>,
+): Promise<void> {
   const { session } = await createAgentSession({
     cwd: repositoryPath,
     model,
@@ -39,7 +36,6 @@ export async function implementFeature(
       throw new Error(message?.errorMessage || `Pi implementation ended: ${message?.stopReason ?? "no response"}`);
     }
     process.stdout.write("\n");
-    return { model, modelRuntime };
   } finally {
     unsubscribe();
     session.dispose();

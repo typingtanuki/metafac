@@ -9,6 +9,7 @@ export const beadsEnabledCheck: Check<FactoryOptions> = {
   name: "Beads workspace available",
   description: "Checks whether the target repository has an active Beads workspace.",
   async check({ repositoryPath }) {
+    if (!repositoryPath?.trim()) return "Repository path was not provided.";
     try {
       await execFileAsync("bd", ["-C", repositoryPath, "where", "--json"]);
       return true;

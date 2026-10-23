@@ -11,7 +11,7 @@ flowchart TB
     classDef externalSystem fill:#999999,stroke:#888888,color:#FFFFFF;
     classDef boundary fill:none,stroke:#444444,stroke-dasharray: 5 5,color:#444444;
 
-    User["<strong>User</strong><br/>[Person]<br/><br/>Provides request, repository, and model choice"]:::person
+    User["<strong>User</strong><br/>[Person]<br/><br/>Chooses a workflow and provides its inputs"]:::person
     subgraph Local_Boundary["User machine"]
         Factory["<strong>Software Factory</strong><br/>[TypeScript CLI]<br/><br/>Runs a dependency-ordered workflow"]:::internalSystem
         Target["<strong>Target Git repository</strong><br/>[Software system]<br/><br/>Feature code, Git history, optional Beads workspace"]:::internalSystem
@@ -32,7 +32,11 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    Input["Interactive inputs"] --> Detect{"Beads switch\ncheck workspace"}
+    Start["Workflow selector"] --> Preview["Display name, description, and step graph"]
+    Preview -->|Go back| Start
+    Preview -->|Continue| Prompt["Prompt-input action"]
+    Prompt --> Repo["Repository-input action"]
+    Repo --> Detect{"Beads switch\ncheck workspace"}
     Detect -->|Enabled: record true| Record["Record Beads metadata action"]
     Detect -->|Disabled: keep default false| Clean["Clean-repository gate"]
     Record --> Clean
@@ -40,10 +44,10 @@ flowchart LR
     Create -->|Yes| NewIssue["Create feature bead\nwrite beadId metadata"]
     Create -->|No| Choose
     NewIssue --> Choose["Choose pi model once"]
-    Choose --> Implement["Developer session"]
-    Implement --> Review["Reviewer session"]
-    Review -->|CHANGES_REQUIRED| Feedback["Append feedback history"]
-    Feedback -->|Retry up to five times| Implement
+    Choose --> Implement["Develop feature step\ndeveloper action"]
+    Implement --> Review["Review feature step\nreview action records approval/feedback"]
+    Review -->|not OK; retries ≤5| Implement
+    Review -->|retry count >5: gate fails| Failure["Workflow stops"]
     Review -->|OK| Commit["Commit generated feat: subject\ninclude beadId when present"]
     Commit --> Close{"beadId present?"}
     Close -->|Yes| CloseIssue["Close bead"]
@@ -53,12 +57,13 @@ flowchart LR
 
 ## Responsibilities and data flow
 
-- **CLI (`src/index.ts`)** collects interactive inputs and declares the workflow DAG.
-- **Workflow model (`src/workflow/types.ts`, `src/workflow/runner.ts`)** defines named workflows, steps, checks, actions, and per-run metadata. The runner evaluates switches and gates, executes actions in dependency order, runs post-execution gates, logs transitions, and stops on failure.
+- **CLI (`src/index.ts`)** presents the workflow catalog, previews the selected graph, and asks whether to continue or return to selection.
+- **Workflow model (`src/workflow/types.ts`, `src/workflow/runner.ts`)** defines named workflows, steps, checks, actions, and per-run metadata. The runner evaluates switches and gates, follows explicit graph edges (including conditional loops), executes actions, runs post-execution gates, logs transitions, and stops on failure.
+- **Catalog and presentation (`src/workflow/catalog.ts`, `src/workflow/presentation.ts`)** list workflows with bold names and descriptions, and render their named steps and descriptions before execution.
 - **Composition (`src/workflow/steps/`, `src/workflow/feature-workflow.ts`)** keeps step declarations separate from reusable checks (`src/workflow/checks/`) and state-changing actions (`src/workflow/actions/`). Git cleanliness and Beads availability are checks; issue creation, metadata recording, feature implementation, commit, and issue closure are actions.
 - **Pi integration (`src/workflow/actions/implement-feature.ts`, `review-feature.ts`)** selects one configured model and reuses it in separate developer and reviewer sessions. Both sessions run with the target repository as their working directory.
 
-The user request and target path travel as workflow input fields. Shared step-to-step facts (currently Beads availability and issue ID) go in per-run `WorkflowMetadata`. Checks receive a read-only metadata view and are expected not to mutate system state; actions receive one options object with the input fields and mutable metadata. Explicit DAG edges ensure a consumer cannot run before its producer. A failed switch skips its step, while a failed gate or action fails the workflow.
+The user request and target path are collected by the first two workflow actions and stored in mutable workflow options. Shared step-to-step facts (currently Beads availability and issue ID) go in per-run `WorkflowMetadata`. Checks receive a read-only metadata view and are expected not to mutate system state; actions receive one options object with the input fields and mutable metadata. Explicit edges ensure a consumer cannot run before its producer. Review approval routes to commit; requested changes route back to development. A failed switch skips its step, while a failed gate or action fails the workflow.
 
 ## Failure and recovery boundaries
 

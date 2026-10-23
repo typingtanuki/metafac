@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { Action } from "../types.js";
 import { BEAD_ID } from "../metadata.js";
-import type { FactoryOptions } from "../steps/types.js";
+import { requireFeaturePrompt, requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -16,7 +16,10 @@ export function conventionalCommitMessage(prompt: string, beadId?: string): stri
 export const commitAction: Action<FactoryOptions> = {
   name: "Commit implementation",
   description: "Stages the generated changes and creates a Conventional Commit, including a Beads ID when available.",
-  async execute({ repositoryPath, prompt, metadata }) {
+  async execute(options) {
+    const repositoryPath = requireRepositoryPath(options);
+    const prompt = requireFeaturePrompt(options);
+    const { metadata } = options;
     const beadId = metadata.get(BEAD_ID);
     const message = conventionalCommitMessage(prompt, typeof beadId === "string" ? beadId : undefined);
     await execFileAsync("git", ["-C", repositoryPath, "add", "-A"]);

@@ -24,3 +24,5 @@ This project has no Git tags or published release boundaries yet. The entries be
 
 - Reorganized the workflow as named, described workflows and steps with pre-execution switches, gates, actions, and post-execution gates.
 - Split step declarations, pure checks, and state-changing actions into separate workflow folders; added validation and tests for skip, failure, and dependency behavior.
+- Added workflow selection and graph confirmation before execution; moved feature prompt and repository path collection into Inquirer-backed workflow steps.
+- Split implementation and review into separate steps and routed feedback retries through a bounded graph cycle.

@@ -1,18 +1,27 @@
 import type { Action } from "../types.js";
-import type { FactoryOptions } from "../steps/types.js";
+import { getReviewFeedback, PI_MODEL } from "../metadata.js";
+import { requireFeaturePrompt, requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
 import { implementFeature, selectPiModel } from "./implement-feature.js";
-import { reviewFeature } from "./review-feature.js";
-import { runReviewLoop } from "./review-loop.js";
+
+type PiSelection = Awaited<ReturnType<typeof selectPiModel>>;
+
+export function implementationPrompt(prompt: string, feedback: string[]): string {
+  return feedback.length
+    ? `${prompt}\n\nThe current implementation is in the working tree. Preserve useful existing work and address every item below. Do not repeat an approach that already failed.\n\nReviewer feedback:\n${feedback.map((item, index) => `${index + 1}. ${item}`).join("\n")}`
+    : prompt;
+}
 
 export const developFeatureAction: Action<FactoryOptions> = {
-  name: "Develop and review feature",
-  description: "Selects one pi model, implements the request, and applies reviewer feedback until approved or the retry limit is reached.",
-  async execute({ prompt, repositoryPath }) {
-    const selectedModel = await selectPiModel();
-    await runReviewLoop(
-      prompt,
-      async (implementationPrompt) => implementFeature(implementationPrompt, repositoryPath, selectedModel),
-      async (priorFeedback) => reviewFeature(prompt, repositoryPath, selectedModel, priorFeedback),
-    );
+  name: "Develop feature",
+  description: "Uses pi to implement the original request and, on graph re-entry, all reviewer feedback recorded so far.",
+  async execute(options) {
+    const prompt = requireFeaturePrompt(options);
+    const repositoryPath = requireRepositoryPath(options);
+    let selectedModel = options.metadata.get(PI_MODEL) as PiSelection | undefined;
+    if (!selectedModel) {
+      selectedModel = await selectPiModel();
+      options.metadata.set(PI_MODEL, selectedModel);
+    }
+    await implementFeature(implementationPrompt(prompt, getReviewFeedback(options.metadata)), repositoryPath, selectedModel);
   },
 };

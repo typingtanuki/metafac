@@ -1,5 +1,33 @@
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
+import type { Action } from "../types.js";
+import { getReviewFeedback, PI_MODEL, REVIEW_APPROVED, REVIEW_FEEDBACK, REVIEW_RETRIES } from "../metadata.js";
+import { requireFeaturePrompt, requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
 import type { selectPiModel } from "./implement-feature.js";
+
+type PiSelection = Awaited<ReturnType<typeof selectPiModel>>;
+
+export const reviewFeatureAction: Action<FactoryOptions> = {
+  name: "Review feature",
+  description: "Reviews the implementation and records approval or actionable feedback for graph routing.",
+  async execute(options) {
+    const model = options.metadata.get(PI_MODEL) as PiSelection | undefined;
+    if (!model) throw new Error("Cannot review implementation: no pi model is recorded");
+    const result = await reviewFeature(
+      requireFeaturePrompt(options),
+      requireRepositoryPath(options),
+      model,
+      getReviewFeedback(options.metadata),
+    );
+    const feedback = result.trim();
+    if (!feedback) throw new Error("Reviewer returned an empty response");
+    const approved = feedback === "OK";
+    options.metadata.set(REVIEW_APPROVED, approved);
+    if (!approved) {
+      options.metadata.set(REVIEW_FEEDBACK, [...getReviewFeedback(options.metadata), feedback]);
+      options.metadata.set(REVIEW_RETRIES, Number(options.metadata.get(REVIEW_RETRIES) ?? 0) + 1);
+    }
+  },
+};
 
 export async function reviewFeature(
   prompt: string,

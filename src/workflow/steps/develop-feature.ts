@@ -4,7 +4,7 @@ import type { FactoryOptions } from "./types.js";
 
 export const developFeatureStep: Step<FactoryOptions> = {
   name: "Develop feature",
-  description: "Implements and reviews the requested feature with the selected pi model.",
-  dependsOn: ["Create feature bead"],
+  description: "Implements the original request with all reviewer feedback accumulated so far.",
   action: developFeatureAction,
+  next: "Review feature",
 };

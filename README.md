@@ -9,7 +9,7 @@ pnpm install
 pnpm start
 ```
 
-The CLI interactively asks for a feature request, the repository path, and a pi model. See the [first-feature tutorial](docs/tutorials/first-feature.md).
+The CLI first lets you choose a workflow and review its step graph, then collects that workflow's inputs and asks for a pi model. See the [first-feature tutorial](docs/tutorials/first-feature.md).
 
 ## Documentation
 

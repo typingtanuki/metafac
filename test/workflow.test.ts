@@ -8,11 +8,14 @@ import { promisify } from "node:util";
 import { createBeadAction } from "../src/workflow/actions/create-bead.js";
 import { closeBeadAction } from "../src/workflow/actions/close-bead.js";
 import { commitAction, conventionalCommitMessage } from "../src/workflow/actions/commit.js";
-import { runReviewLoop } from "../src/workflow/actions/review-loop.js";
+import { implementationPrompt } from "../src/workflow/actions/develop-feature.js";
 import { beadsEnabledCheck } from "../src/workflow/checks/beads-enabled.js";
 import { cleanRepositoryCheck } from "../src/workflow/checks/clean-repository.js";
-import { BEAD_ID, BEADS_ENABLED } from "../src/workflow/metadata.js";
+import { reviewApprovedCheck } from "../src/workflow/checks/review-approved.js";
+import { reviewRetryLimitCheck } from "../src/workflow/checks/review-retry-limit.js";
+import { BEAD_ID, BEADS_ENABLED, REVIEW_APPROVED, REVIEW_FEEDBACK, REVIEW_RETRIES } from "../src/workflow/metadata.js";
 import { featureWorkflow } from "../src/workflow/feature-workflow.js";
+import { formatWorkflowGraph, workflowChoices } from "../src/workflow/presentation.js";
 import { runWorkflow } from "../src/workflow/runner.js";
 import type { Workflow } from "../src/workflow/types.js";
 
@@ -33,50 +36,101 @@ async function makeRepository(): Promise<string> {
   return path;
 }
 
-test("review feedback retries implementation and preserves feedback history", async () => {
+const reviewMetadata = () => new Map<string, unknown>([
+  [REVIEW_APPROVED, false],
+  [REVIEW_FEEDBACK, []],
+  [REVIEW_RETRIES, 0],
+]);
+
+test("developer and reviewer are separate graph steps; feedback loops back before commit", async () => {
   const prompts: string[] = [];
-  const reviewContext: string[][] = [];
-  const feedback = ["Fix the null case", "Add a regression test", "OK"];
-  await runReviewLoop(
-    "Add feature",
-    async (prompt) => { prompts.push(prompt); },
-    async (priorFeedback) => { reviewContext.push([...priorFeedback]); return feedback.shift()!; },
-  );
+  let reviews = 0;
+  let commits = 0;
+  const workflow: Workflow<{ prompt: string }> = {
+    name: "Review cycle",
+    description: "Branches between separate development and review steps.",
+    startStep: "Develop",
+    initialMetadata: reviewMetadata(),
+    steps: [
+      {
+        name: "Develop",
+        description: "Implements the request and recorded reviewer feedback.",
+        action: { name: "Develop action", description: "Records each implementation prompt.", execute: ({ prompt, metadata }) => { prompts.push(implementationPrompt(prompt!, Array.isArray(metadata.get(REVIEW_FEEDBACK)) ? metadata.get(REVIEW_FEEDBACK) as string[] : [])); } },
+        next: "Review",
+      },
+      {
+        name: "Review",
+        description: "Reviews the implementation and writes the routing metadata.",
+        action: { name: "Review action", description: "Requests changes once, then approves.", execute: ({ metadata }) => {
+          reviews++;
+          if (reviews === 1) {
+            metadata.set(REVIEW_APPROVED, false);
+            metadata.set(REVIEW_FEEDBACK, ["Fix the null case"]);
+            metadata.set(REVIEW_RETRIES, 1);
+          } else {
+            metadata.set(REVIEW_APPROVED, true);
+          }
+        } },
+        postExecutionGate: reviewRetryLimitCheck,
+        next: { check: reviewApprovedCheck, onPass: "Commit", onFailure: "Develop" },
+      },
+      { name: "Commit", description: "Runs after review approval.", action: { name: "Commit action", description: "Records commit.", execute: () => { commits++; } } },
+    ],
+  };
+
+  await runWorkflow(workflow, { prompt: "Add feature" });
+  assert.equal(prompts.length, 2);
   assert.equal(prompts[0], "Add feature");
-  assert.ok(prompts[1].includes("Add feature") && prompts[1].includes("Fix the null case"));
-  assert.ok(prompts[2].indexOf("Fix the null case") < prompts[2].indexOf("Add a regression test"));
-  assert.deepEqual(reviewContext, [[], ["Fix the null case"], ["Fix the null case", "Add a regression test"]]);
+  assert.ok(prompts[1].includes("Fix the null case"));
+  assert.equal(reviews, 2);
+  assert.equal(commits, 1);
 });
 
-test("review loop stops after five implementation retries", async () => {
-  let implementations = 0;
+test("review retry limit fails after five graph retries", async () => {
+  let developments = 0;
   let reviews = 0;
-  await assert.rejects(
-    runReviewLoop("Add feature", async () => { implementations++; }, async () => { reviews++; return "CHANGES_REQUIRED: Still broken"; }),
-    /Review failed after 5 retries: CHANGES_REQUIRED: Still broken/,
-  );
-  assert.equal(implementations, 6);
+  const workflow: Workflow<object> = {
+    name: "Bounded review cycle",
+    description: "Repeated review failures stop at the retry gate.",
+    startStep: "Develop",
+    initialMetadata: reviewMetadata(),
+    steps: [
+      { name: "Develop", description: "Implementation attempt.", action: { name: "Develop", description: "Counts attempts.", execute: () => { developments++; } }, next: "Review" },
+      {
+        name: "Review",
+        description: "Always requests changes.",
+        action: { name: "Review", description: "Records feedback.", execute: ({ metadata }) => {
+          reviews++;
+          metadata.set(REVIEW_APPROVED, false);
+          metadata.set(REVIEW_FEEDBACK, [`Still broken ${reviews}`]);
+          metadata.set(REVIEW_RETRIES, reviews);
+        } },
+        postExecutionGate: reviewRetryLimitCheck,
+        next: { check: reviewApprovedCheck, onPass: "Commit", onFailure: "Develop" },
+      },
+      { name: "Commit", description: "Must not run.", action: { name: "Commit", description: "Counts commits.", execute: () => assert.fail("must not commit") } },
+    ],
+  };
+  await assert.rejects(runWorkflow(workflow, {}), /Review did not approve.*after 5 retries/);
+  assert.equal(developments, 6);
   assert.equal(reviews, 6);
 });
 
-test("switch failure skips action but satisfies dependent steps", async () => {
+test("switch failure skips action and follows the next graph edge", async () => {
   const executed: string[] = [];
   const workflow: Workflow<object> = {
-    name: "Test workflow",
-    description: "Tests skipped-step dependency behavior.",
+    name: "Switch route",
+    description: "A skipped step still advances to its graph successor.",
+    startStep: "Optional step",
     steps: [
       {
         name: "Optional step",
         description: "Runs only when enabled.",
         preExecutionSwitch: { name: "Disabled", description: "Skip this step.", check: () => "Feature disabled." },
         action: { name: "Must skip", description: "Should not execute.", execute: () => { executed.push("skip"); } },
+        next: "Next step",
       },
-      {
-        name: "Next step",
-        description: "Continues after the optional step is skipped.",
-        dependsOn: ["Optional step"],
-        action: { name: "Continue", description: "Records execution.", execute: () => { executed.push("next"); } },
-      },
+      { name: "Next step", description: "Continues after the optional step is skipped.", action: { name: "Continue", description: "Records execution.", execute: () => { executed.push("next"); } } },
     ],
   };
   await runWorkflow(workflow, {});
@@ -88,6 +142,7 @@ test("pre-gate and post-gate failures stop execution with their explanation", as
   const preGate: Workflow<object> = {
     name: "Pre-gate test",
     description: "A failed pre-gate blocks the action.",
+    startStep: "Gated",
     steps: [{
       name: "Gated",
       description: "Requires precondition.",
@@ -98,93 +153,119 @@ test("pre-gate and post-gate failures stop execution with their explanation", as
   await assert.rejects(runWorkflow(preGate, {}), /Precondition.*precondition missing/);
   assert.equal(events.length, 0);
 
-  const postGate: Workflow<object> = {
+  const postGate: Workflow<{ complete?: boolean }> = {
     name: "Post-gate test",
-    description: "A failed post-gate reports after action.",
+    description: "A failed post-gate reports after action and sees updated options.",
+    startStep: "Checked",
     steps: [{
       name: "Checked",
       description: "Validates its result.",
-      action: { name: "Action", description: "Runs first.", execute: () => { events.push("action"); } },
-      postExecutionGate: { name: "Postcondition", description: "Must pass after action.", check: () => { events.push("check"); return "postcondition missing"; } },
+      action: { name: "Action", description: "Runs first.", execute: (options) => { options.complete = true; events.push("action"); } },
+      postExecutionGate: { name: "Postcondition", description: "Must pass after action.", check: ({ complete }) => { events.push(complete ? "check-complete" : "check-incomplete"); return "postcondition missing"; } },
     }],
   };
   await assert.rejects(runWorkflow(postGate, {}), /Postcondition.*postcondition missing/);
-  assert.deepEqual(events, ["action", "check"]);
+  assert.deepEqual(events, ["action", "check-complete"]);
 });
 
-test("workflow metadata is shared and initialized per run", async () => {
-  const originalMetadata = new Map([[BEADS_ENABLED, false]]);
-  const seen: unknown[] = [];
-  const workflow: Workflow<object> = {
-    name: "Metadata test",
-    description: "Shares metadata between dependent actions.",
-    initialMetadata: originalMetadata,
+test("action-collected workflow options are visible to later checks and actions", async () => {
+  const seen: string[] = [];
+  const workflow: Workflow<{ prompt: string }> = {
+    name: "Input flow",
+    description: "Collects an option before using it.",
+    startStep: "Input",
     steps: [
-      { name: "Record", description: "Stores Beads status.", action: { name: "Record", description: "Set value.", execute: ({ metadata }) => { metadata.set(BEADS_ENABLED, true); metadata.set(BEAD_ID, "factory-abc"); } } },
-      { name: "Read", description: "Reads metadata.", dependsOn: ["Record"], action: { name: "Read", description: "Capture ID.", execute: ({ metadata }) => { seen.push(metadata.get(BEAD_ID)); } } },
+      { name: "Input", description: "Collects prompt.", action: { name: "Prompt", description: "Writes option.", execute: (options) => { options.prompt = "A feature"; } }, next: "Use input" },
+      {
+        name: "Use input",
+        description: "Reads collected prompt.",
+        preExecutionGate: { name: "Prompt present", description: "Requires prompt.", check: ({ prompt }) => { if (!prompt) return "missing prompt"; seen.push(prompt); return true; } },
+        action: { name: "Record", description: "Captures prompt.", execute: ({ prompt }) => { if (prompt) seen.push(prompt); } },
+      },
     ],
   };
   await runWorkflow(workflow, {});
-  assert.deepEqual(seen, ["factory-abc"]);
-  assert.equal(originalMetadata.get(BEADS_ENABLED), false);
+  assert.deepEqual(seen, ["A feature", "A feature"]);
 });
 
-test("feature workflow composes the requested checks, switches, and actions", () => {
+test("feature workflow keeps developer and reviewer as distinct graph steps", () => {
   assert.ok(featureWorkflow.name && featureWorkflow.description);
   assert.deepEqual(featureWorkflow.steps.map(({ name }) => name), [
-    "Detect Beads", "Check clean repository", "Create feature bead", "Develop feature", "Commit feature", "Close feature bead",
+    "Enter feature request", "Enter repository path", "Detect Beads", "Check clean repository",
+    "Create feature bead", "Develop feature", "Review feature", "Commit feature", "Close feature bead",
   ]);
   assert.ok(featureWorkflow.steps.every((step) => step.name && step.description));
-  assert.ok(featureWorkflow.steps[0].preExecutionSwitch && featureWorkflow.steps[0].action);
-  assert.ok(featureWorkflow.steps[1].preExecutionGate);
-  assert.ok(featureWorkflow.steps[2].preExecutionSwitch && featureWorkflow.steps[2].action);
-  assert.ok(featureWorkflow.steps[3].action);
-  assert.ok(featureWorkflow.steps[4].action);
-  assert.ok(featureWorkflow.steps[5].preExecutionSwitch && featureWorkflow.steps[5].action);
+  const develop = featureWorkflow.steps.find((step) => step.name === "Develop feature")!;
+  const review = featureWorkflow.steps.find((step) => step.name === "Review feature")!;
+  assert.ok(develop.action);
+  assert.equal(develop.next, "Review feature");
+  assert.ok(review.action && review.postExecutionGate);
+  assert.deepEqual(review.next && typeof review.next !== "string" ? [review.next.onPass, review.next.onFailure] : [], ["Commit feature", "Develop feature"]);
 });
 
-test("workflow rejects a step without any stage", async () => {
+test("workflow chooser and preview display descriptions and graph routes", () => {
+  const [choice] = workflowChoices([featureWorkflow]);
+  assert.match(choice.name, /\u001b\[1mImplement feature\u001b\[22m/);
+  assert.equal(choice.description, featureWorkflow.description);
+  const graph = formatWorkflowGraph(featureWorkflow);
+  assert.ok(graph.includes("Enter feature request"));
+  assert.ok(graph.includes("Collects the requested feature"));
+  assert.ok(graph.includes("Next: Enter repository path"));
+  assert.ok(graph.includes("If Reviewer approved implementation passes: Commit feature; otherwise: Develop feature"));
+});
+
+test("workflow validates graph targets and bounds accidental graph cycles", async () => {
+  const missing: Workflow<object> = {
+    name: "Missing target",
+    description: "A route must name a step.",
+    startStep: "Step",
+    steps: [{ name: "Step", description: "Invalid edge.", action: { name: "Action", description: "No-op.", execute: () => {} }, next: "Unknown" }],
+  };
+  await assert.rejects(runWorkflow(missing, {}), /routes to unknown step/);
+  let visits = 0;
+  const cyclic: Workflow<object> = {
+    name: "Cycle",
+    description: "Graphs may cycle but execution is bounded.",
+    startStep: "Repeat",
+    maxStepExecutions: 2,
+    steps: [{ name: "Repeat", description: "Loops forever.", action: { name: "Count", description: "Counts visits.", execute: () => { visits++; } }, next: "Repeat" }],
+  };
+  await assert.rejects(runWorkflow(cyclic, {}), /exceeded 2 step executions/);
+  assert.equal(visits, 2);
   const invalid = {
     name: "Invalid",
     description: "A step must have a stage.",
+    startStep: "Empty",
     steps: [{ name: "Empty", description: "No stages configured." }],
   } as unknown as Workflow<object>;
   await assert.rejects(runWorkflow(invalid, {}), /must define at least one/);
 });
 
-test("action failure stops the workflow and dependent steps", async () => {
+test("action failure stops workflow and prompt cancellation propagates", async () => {
   const executed: string[] = [];
   const workflow: Workflow<object> = {
     name: "Action failure",
     description: "An action error fails the workflow.",
+    startStep: "Fails",
     steps: [
-      { name: "Fails", description: "Throws.", action: { name: "Throw", description: "Failure.", execute: () => { throw new Error("action error"); } } },
-      { name: "Dependent", description: "Must not execute.", dependsOn: ["Fails"], action: { name: "Record", description: "Would run.", execute: () => { executed.push("dependent"); } } },
+      { name: "Fails", description: "Throws.", action: { name: "Throw", description: "Failure.", execute: () => { throw new Error("action error"); } }, next: "Dependent" },
+      { name: "Dependent", description: "Must not execute.", action: { name: "Record", description: "Would run.", execute: () => { executed.push("dependent"); } } },
     ],
   };
   await assert.rejects(runWorkflow(workflow, {}), /action error/);
   assert.deepEqual(executed, []);
+
+  const cancellation = Object.assign(new Error("Cancelled"), { name: "ExitPromptError" });
+  const cancelWorkflow: Workflow<object> = {
+    name: "Prompt cancellation",
+    description: "Propagates Inquirer cancellation.",
+    startStep: "Prompt",
+    steps: [{ name: "Prompt", description: "Can be cancelled.", action: { name: "Input", description: "Prompts.", execute: () => { throw cancellation; } } }],
+  };
+  await assert.rejects(runWorkflow(cancelWorkflow, {}), (error) => error === cancellation);
 });
 
-test("workflow validates DAG dependencies and cycles", async () => {
-  const missing: Workflow<object> = {
-    name: "Missing dependency",
-    description: "A dependency must name a step.",
-    steps: [{ name: "Step", description: "Invalid edge.", dependsOn: ["Unknown"], action: { name: "Action", description: "No-op.", execute: () => {} } }],
-  };
-  await assert.rejects(runWorkflow(missing, {}), /unknown step/);
-  const cyclic: Workflow<object> = {
-    name: "Cycle",
-    description: "Cycles cannot run.",
-    steps: [
-      { name: "A", description: "A.", dependsOn: ["B"], action: { name: "A", description: "No-op.", execute: () => {} } },
-      { name: "B", description: "B.", dependsOn: ["A"], action: { name: "B", description: "No-op.", execute: () => {} } },
-    ],
-  };
-  await assert.rejects(runWorkflow(cyclic, {}), /contains a cycle/);
-});
-
-test("Beads switch and actions use repository-scoped bd commands and metadata", async () => {
+test("Beads checks and actions use repository-scoped commands and metadata", async () => {
   const path = await mkdtemp(join(tmpdir(), "fake-bd-"));
   const bin = join(path, "bin");
   const marker = join(path, "enabled");

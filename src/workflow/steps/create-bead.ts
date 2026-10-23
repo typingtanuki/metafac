@@ -12,7 +12,7 @@ const beadsEnabledSwitch: Check<FactoryOptions> = {
 export const createBeadStep: Step<FactoryOptions> = {
   name: "Create feature bead",
   description: "Creates a Beads feature issue from the user's request when Beads is enabled.",
-  dependsOn: ["Check clean repository"],
+  next: "Develop feature",
   preExecutionSwitch: beadsEnabledSwitch,
   action: createBeadAction,
 };

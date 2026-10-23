@@ -25,12 +25,13 @@ Start its interactive CLI:
 pnpm start
 ```
 
-1. Enter a feature request, for example: `Add a keyboard shortcut to open the settings panel.`
-2. Enter the absolute path to a Git repository.
-3. The workflow checks Beads support and verifies the repository is clean. If it finds Beads, it creates an issue containing your request.
-4. Choose one of the pi models available with your configured credentials.
-5. Pi implements the request. A separate pi session reviews the changes. If it asks for changes, the developer receives that feedback and retries, up to five times.
-6. Once the reviewer replies `OK`, the factory creates a Conventional Commit. If a Beads issue was created, its ID is included in the commit subject and the issue is closed after the commit succeeds.
+1. Choose **Implement feature** from the workflow list.
+2. Read the displayed workflow description and step graph. Choose **Continue** to proceed, or go back to choose another workflow.
+3. The workflow asks for a feature request, for example: `Add a keyboard shortcut to open the settings panel.`, then asks for the repository path. These are workflow steps, not startup arguments.
+4. The workflow checks Beads support and verifies the repository is clean. If it finds Beads, it creates an issue containing your request.
+5. Choose one of the pi models available with your configured credentials.
+6. Pi implements the request. A separate pi session reviews the changes. If it asks for changes, the developer receives that feedback and retries, up to five times.
+7. Once the reviewer replies `OK`, the factory creates a Conventional Commit. If a Beads issue was created, its ID is included in the commit subject and the issue is closed after the commit succeeds.
 
 The factory does not run test suites automatically. You can cancel an Inquirer prompt with Ctrl+C. During pi execution, stop the CLI if you do not want it to continue; a created issue may remain open if the workflow stops before commit and close.
 

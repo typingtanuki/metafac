@@ -14,7 +14,6 @@ const beadCreatedSwitch: Check<FactoryOptions> = {
 export const closeBeadStep: Step<FactoryOptions> = {
   name: "Close feature bead",
   description: "Closes the created issue after the implementation commit succeeds.",
-  dependsOn: ["Commit feature"],
   preExecutionSwitch: beadCreatedSwitch,
   action: closeBeadAction,
 };

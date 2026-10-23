@@ -466,7 +466,7 @@ test("closed-bead review parses findings, stores them, and creates one linked bu
   const bin = join(path, "bin");
   const log = join(path, "commands");
   await mkdir(bin);
-  await writeFile(join(bin, "bd"), `#!/bin/sh\nprintf '%s\\n' "$*" >> "$COMMAND_LOG"\ncase " $* " in\n  *' list '*) echo '[]' ;;\n  *' create '*) count=0; [ -f "$COUNT_FILE" ] && count=$(cat "$COUNT_FILE"); count=$((count + 1)); echo "$count" > "$COUNT_FILE"; echo "factory-finding-$count" ;;\nesac\n`, { mode: 0o755 });
+  await writeFile(join(bin, "bd"), `#!/bin/sh\nprintf '%s\\n' "$*" >> "$COMMAND_LOG"\ncase " $* " in\n  *' show '* ) echo '{"factory-a":[]}' ;;\n  *' list '*) echo '[]' ;;\n  *' create '*) count=0; [ -f "$COUNT_FILE" ] && count=$(cat "$COUNT_FILE"); count=$((count + 1)); echo "$count" > "$COUNT_FILE"; echo "factory-finding-$count" ;;\nesac\n`, { mode: 0o755 });
   const originalPath = process.env.PATH;
   process.env.PATH = `${bin}:${originalPath}`;
   process.env.COMMAND_LOG = log;
@@ -485,7 +485,7 @@ test("closed-bead review parses findings, stores them, and creates one linked bu
     }).execute(options);
     assert.equal(called, true);
     assert.equal(options.findings.length, 2);
-    await createFindingBeadsAction.execute(options);
+    await createFindingBeadsAction(async () => "new").execute(options);
     const commands = (await readFile(log, "utf8")).trim().split("\n");
     const creates = commands.filter((command) => command.includes("create"));
     assert.equal(creates.length, 2);
@@ -514,12 +514,16 @@ const args = process.argv.slice(2);
 const value = (key) => args[args.indexOf(key) + 1];
 const state = JSON.parse(fs.readFileSync(process.env.BD_STATE, "utf8"));
 fs.appendFileSync(process.env.COMMAND_LOG, args.join(" ") + "\\n");
-if (args.includes("list")) {
+if (args.includes("show")) {
+  const sourceId = args[args.indexOf("show") + 1];
+  const refs = state.filter((item) => item.sourceId === sourceId).map(({ id, title, description }) => ({ id, title, description, issue_type: "bug", dependency_type: "discovered-from" }));
+  console.log(JSON.stringify({ [sourceId]: refs }));
+} else if (args.includes("list")) {
   console.log(JSON.stringify(state.filter((item) => item.externalRef === value("--external-ref")).map(({ id }) => ({ id }))));
 } else if (args.includes("create")) {
   if (value("--title") === "Second finding" && process.env.FAIL_SECOND === "1") { process.stderr.write("simulated second-create failure"); process.exit(1); }
   const id = "factory-finding-" + (state.length + 1);
-  state.push({ id, externalRef: value("--external-ref") });
+  state.push({ id, externalRef: value("--external-ref"), sourceId: value("--deps").split(":")[1], title: value("--title"), description: value("--description") });
   fs.writeFileSync(process.env.BD_STATE, JSON.stringify(state));
   console.log(id);
 }
@@ -538,7 +542,14 @@ if (args.includes("list")) {
     const firstContext = testContext();
     firstContext.id = "partial-finding-run";
     const firstOptions = { repositoryPath: path, bead, findings, context: firstContext };
-    await assert.rejects(async () => createFindingBeadsAction.execute(firstOptions), /created or recovered: factory-finding-1/);
+    const action = createFindingBeadsAction(async (finding, existing) => {
+      if (finding.title === "First finding, rephrased") {
+        assert.deepEqual(existing, [{ id: "factory-finding-1", title: "First finding", description: "First gap" }]);
+        return existing[0]!.id;
+      }
+      return "new";
+    });
+    await assert.rejects(async () => action.execute(firstOptions), /created or recovered: factory-finding-1/);
     assert.deepEqual(firstContext.metadata.get(FINDING_BEAD_IDS), ["factory-finding-1"]);
     const savedPartial = (await recentWorkflowRuns(100)).find(({ id }) => id === firstContext.id);
     assert.deepEqual(savedPartial?.metadata.findingBeadIds, ["factory-finding-1"]);
@@ -546,7 +557,8 @@ if (args.includes("list")) {
     delete process.env.FAIL_SECOND;
     const retryContext = testContext();
     retryContext.id = "retried-finding-run";
-    await createFindingBeadsAction.execute({ ...firstOptions, context: retryContext });
+    const retryFindings = [{ title: "First finding, rephrased", description: "The first gap, stated differently" }, findings[1]!];
+    await action.execute({ ...firstOptions, findings: retryFindings, context: retryContext });
     assert.deepEqual(retryContext.metadata.get(FINDING_BEAD_IDS), ["factory-finding-1", "factory-finding-2"]);
     assert.equal(JSON.parse(await readFile(stateFile, "utf8")).length, 2);
     const commands = (await readFile(log, "utf8")).trim().split("\n");

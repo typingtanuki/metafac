@@ -42,5 +42,5 @@ export const createFindingBeadsStep: Step<ReviewBeadOptions> = {
   name: "Create finding beads",
   description: "Creates one open, source-linked bug bead for every review finding.",
   preExecutionSwitch: findingsExist,
-  action: createFindingBeadsAction,
+  action: createFindingBeadsAction(),
 };

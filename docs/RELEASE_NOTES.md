@@ -29,3 +29,4 @@ This project has no Git tags or published release boundaries yet. The entries be
 - Added a persistent per-run context with step outcomes, a privacy-filtered local history capped at 100 records, and `pnpm start -- history` with manual recovery instructions.
 - Checkpointed Beads and commit references; made finding creation idempotent across retries and feature-bead closure safe to retry after partial failure.
 - Added role-keyed model-selection steps so generation and review can use different models.
+- Restricted both reviewer sessions to read-only tools and added an explicit reconciliation prompt for rephrased findings linked to the same source bead.

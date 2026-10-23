@@ -3,6 +3,7 @@ import type { Action } from "../types.js";
 import { REVIEWER_MODEL } from "../metadata.js";
 import { requireClosedBead, requireReviewRepository, type ReviewBeadOptions, type ReviewFinding } from "../review-bead-types.js";
 import { getPiModel, type PiSelection } from "./select-model.js";
+import { readOnlyReviewSessionOptions } from "./review-session-options.js";
 
 export function parseReviewFindings(output: string): ReviewFinding[] {
   const json = output.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
@@ -36,7 +37,7 @@ export async function reviewImplementation(
     cwd: repositoryPath,
     model,
     modelRuntime,
-    tools: ["read", "grep", "find", "ls"],
+    ...readOnlyReviewSessionOptions,
     sessionManager: SessionManager.inMemory(),
   });
   let response = "";

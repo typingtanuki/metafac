@@ -21,6 +21,7 @@ import { reviewRetryLimitCheck } from "../src/workflow/checks/review-retry-limit
 import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDING_BEAD_IDS, getReviewFeedback, LAST_REVIEW_FEEDBACK, piModelKey, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, REVIEW_APPROVED, REVIEWER_MODEL, REVIEW_RETRIES } from "../src/workflow/metadata.js";
 import { getPiModel, selectModelAction, type PiSelection } from "../src/workflow/actions/select-model.js";
 import { selectModelStep } from "../src/workflow/steps/select-model.js";
+import { readOnlyReviewSessionOptions } from "../src/workflow/actions/review-session-options.js";
 import { featureWorkflow } from "../src/workflow/feature-workflow.js";
 import { availableWorkflows } from "../src/workflow/catalog.js";
 import { reviewWorkflow } from "../src/workflow/review-workflow.js";
@@ -274,6 +275,15 @@ test("model selection steps store independent models by role identifier", async 
   const step = selectModelStep<object>(REVIEWER_MODEL, "Review");
   assert.equal(step.name, "Select reviewer model");
   assert.equal(step.next, "Review");
+});
+
+test("review sessions allow only read tools and exclude MCP tools", () => {
+  assert.deepEqual(readOnlyReviewSessionOptions, {
+    noTools: "all",
+    tools: ["read", "grep", "find", "ls"],
+    excludeTools: ["mcp__*"],
+  });
+  assert.ok(!readOnlyReviewSessionOptions.tools.some((tool) => ["bash", "edit", "write"].includes(tool)));
 });
 
 test("workflow chooser and preview display descriptions and graph routes", () => {

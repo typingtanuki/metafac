@@ -3,6 +3,7 @@ import type { Action } from "../types.js";
 import { LAST_REVIEW_FEEDBACK, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, REVIEW_APPROVED, REVIEW_RETRIES, REVIEWER_MODEL } from "../metadata.js";
 import { requireFeaturePrompt, requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
 import { getPiModel, type PiSelection } from "./select-model.js";
+import { readOnlyReviewSessionOptions } from "./review-session-options.js";
 
 export const reviewFeatureAction = (
   scope: "quality" | "request" = "request",
@@ -46,6 +47,7 @@ export async function reviewFeature(
     model,
     modelRuntime,
     sessionManager: SessionManager.inMemory(),
+    ...readOnlyReviewSessionOptions,
   });
   let response = "";
   const unsubscribe = session.subscribe((event) => {

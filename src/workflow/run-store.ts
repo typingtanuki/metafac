@@ -6,10 +6,12 @@ import {
   BEAD_ID,
   BEADS_ENABLED,
   COMMIT_ID,
+  DEVELOPER_MODEL,
   FINDING_BEAD_IDS,
-  PI_MODEL,
   REVIEW_APPROVED,
+  REVIEWER_MODEL,
   REVIEW_RETRIES,
+  piModelKey,
 } from "./metadata.js";
 import type { WorkflowContext, WorkflowRunStatus } from "./types.js";
 
@@ -40,11 +42,13 @@ function safeMetadata(metadata: ReadonlyMap<string, unknown>): Record<string, un
       safe[key] = value;
     }
   }
-  const selection = metadata.get(PI_MODEL);
-  if (selection && typeof selection === "object" && "model" in selection) {
-    const model = selection.model;
-    if (model && typeof model === "object" && "provider" in model && "id" in model && typeof model.provider === "string" && typeof model.id === "string") {
-      safe[PI_MODEL] = `${model.provider}/${model.id}`;
+  for (const role of [DEVELOPER_MODEL, REVIEWER_MODEL] as const) {
+    const selection = metadata.get(piModelKey(role));
+    if (selection && typeof selection === "object" && "model" in selection) {
+      const model = selection.model;
+      if (model && typeof model === "object" && "provider" in model && "id" in model && typeof model.provider === "string" && typeof model.id === "string") {
+        safe[piModelKey(role)] = `${model.provider}/${model.id}`;
+      }
     }
   }
   return safe;

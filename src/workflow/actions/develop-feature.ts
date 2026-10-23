@@ -1,9 +1,8 @@
 import type { Action } from "../types.js";
-import { getReviewFeedback, PI_MODEL } from "../metadata.js";
+import { DEVELOPER_MODEL, getReviewFeedback } from "../metadata.js";
 import { requireFeaturePrompt, requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
-import { implementFeature, selectPiModel } from "./implement-feature.js";
-
-type PiSelection = Awaited<ReturnType<typeof selectPiModel>>;
+import { implementFeature } from "./implement-feature.js";
+import { getPiModel } from "./select-model.js";
 
 export function implementationPrompt(prompt: string, feedback: string[]): string {
   return feedback.length
@@ -17,11 +16,7 @@ export const developFeatureAction: Action<FactoryOptions> = {
   async execute(options) {
     const prompt = requireFeaturePrompt(options);
     const repositoryPath = requireRepositoryPath(options);
-    let selectedModel = options.context.metadata.get(PI_MODEL) as PiSelection | undefined;
-    if (!selectedModel) {
-      selectedModel = await selectPiModel();
-      options.context.metadata.set(PI_MODEL, selectedModel);
-    }
+    const selectedModel = getPiModel(options.context.metadata, DEVELOPER_MODEL);
     await implementFeature(implementationPrompt(prompt, getReviewFeedback(options.context.metadata)), repositoryPath, selectedModel);
   },
 };

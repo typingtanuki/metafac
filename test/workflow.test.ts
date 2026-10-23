@@ -18,7 +18,9 @@ import { cleanRepositoryCheck } from "../src/workflow/checks/clean-repository.js
 import { reviewRepositoryCheck } from "../src/workflow/checks/review-repository.js";
 import { reviewApprovedCheck } from "../src/workflow/checks/review-approved.js";
 import { reviewRetryLimitCheck } from "../src/workflow/checks/review-retry-limit.js";
-import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, FINDING_BEAD_IDS, getReviewFeedback, LAST_REVIEW_FEEDBACK, PI_MODEL, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, REVIEW_APPROVED, REVIEW_RETRIES } from "../src/workflow/metadata.js";
+import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDING_BEAD_IDS, getReviewFeedback, LAST_REVIEW_FEEDBACK, piModelKey, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, REVIEW_APPROVED, REVIEWER_MODEL, REVIEW_RETRIES } from "../src/workflow/metadata.js";
+import { getPiModel, selectModelAction, type PiSelection } from "../src/workflow/actions/select-model.js";
+import { selectModelStep } from "../src/workflow/steps/select-model.js";
 import { featureWorkflow } from "../src/workflow/feature-workflow.js";
 import { availableWorkflows } from "../src/workflow/catalog.js";
 import { reviewWorkflow } from "../src/workflow/review-workflow.js";
@@ -62,7 +64,8 @@ const reviewMetadata = () => new Map<string, unknown>([
   [REQUEST_REVIEW_FEEDBACK, []],
   [LAST_REVIEW_FEEDBACK, ""],
   [REVIEW_RETRIES, 0],
-  [PI_MODEL, { model: {}, modelRuntime: {} }],
+  [piModelKey(DEVELOPER_MODEL), { model: { id: "developer-model" }, modelRuntime: {} }],
+  [piModelKey(REVIEWER_MODEL), { model: { id: "reviewer-model" }, modelRuntime: {} }],
 ]);
 
 test("quality and request reviews are separate graph steps and either can route back to development", async () => {
@@ -85,7 +88,8 @@ test("quality and request reviews are separate graph steps and either can route 
       {
         name: "Quality review",
         description: "Checks code quality and standards only.",
-        action: reviewFeatureAction("quality", async (_prompt, _path, _model, priorFeedback) => {
+        action: reviewFeatureAction("quality", async (_prompt, _path, model, priorFeedback) => {
+          assert.equal(model.model.id, "reviewer-model");
           qualityReviews++;
           assert.ok(!priorFeedback.some((item) => item.startsWith("Request finding")));
           return qualityReviews === 1 ? "CHANGES_REQUIRED: Quality finding" : "OK";
@@ -96,7 +100,8 @@ test("quality and request reviews are separate graph steps and either can route 
       {
         name: "Request review",
         description: "Checks request compliance only.",
-        action: reviewFeatureAction("request", async (_prompt, _path, _model, priorFeedback) => {
+        action: reviewFeatureAction("request", async (_prompt, _path, model, priorFeedback) => {
+          assert.equal(model.model.id, "reviewer-model");
           requestReviews++;
           assert.ok(!priorFeedback.some((item) => item.startsWith("Quality finding")));
           return requestReviews === 1 ? "CHANGES_REQUIRED: Request finding" : "OK";
@@ -243,7 +248,7 @@ test("feature workflow keeps developer and reviewer as distinct graph steps", ()
   assert.deepEqual(featureWorkflow.initialMetadata?.get(REQUEST_REVIEW_FEEDBACK), []);
   assert.deepEqual(featureWorkflow.steps.map(({ name }) => name), [
     "Enter feature request", "Enter repository path", "Detect Beads", "Check clean repository",
-    "Create feature bead", "Develop feature", "Review code quality", "Review request compliance", "Commit feature", "Close feature bead",
+    "Select developer model", "Select reviewer model", "Create feature bead", "Develop feature", "Review code quality", "Review request compliance", "Commit feature", "Close feature bead",
   ]);
   assert.ok(featureWorkflow.steps.every((step) => step.name && step.description));
   const develop = featureWorkflow.steps.find((step) => step.name === "Develop feature")!;
@@ -255,6 +260,20 @@ test("feature workflow keeps developer and reviewer as distinct graph steps", ()
   assert.deepEqual(quality.next && typeof quality.next !== "string" ? [quality.next.onPass, quality.next.onFailure] : [], ["Review request compliance", "Develop feature"]);
   assert.ok(request.action && request.postExecutionGate);
   assert.deepEqual(request.next && typeof request.next !== "string" ? [request.next.onPass, request.next.onFailure] : [], ["Commit feature", "Develop feature"]);
+});
+
+test("model selection steps store independent models by role identifier", async () => {
+  const context = testContext();
+  const developerModel = { model: { id: "developer-model" }, modelRuntime: {} } as unknown as PiSelection;
+  const reviewerModel = { model: { id: "reviewer-model" }, modelRuntime: {} } as unknown as PiSelection;
+  await selectModelAction(DEVELOPER_MODEL, async () => developerModel).execute({ context });
+  await selectModelAction(REVIEWER_MODEL, async () => reviewerModel).execute({ context });
+  assert.equal(getPiModel(context.metadata, DEVELOPER_MODEL), developerModel);
+  assert.equal(getPiModel(context.metadata, REVIEWER_MODEL), reviewerModel);
+  assert.notEqual(getPiModel(context.metadata, DEVELOPER_MODEL), getPiModel(context.metadata, REVIEWER_MODEL));
+  const step = selectModelStep<object>(REVIEWER_MODEL, "Review");
+  assert.equal(step.name, "Select reviewer model");
+  assert.equal(step.next, "Review");
 });
 
 test("workflow chooser and preview display descriptions and graph routes", () => {
@@ -324,7 +343,7 @@ test("run context persists step history and only safe metadata references", asyn
     name: "Persistent context",
     description: "Records only safe workflow state.",
     startStep: "Record references",
-    initialMetadata: new Map([[PI_MODEL, { model: { provider: "test", id: "model-1" }, modelRuntime: { apiKey: "do-not-persist-model-secret" } }]]),
+    initialMetadata: new Map([[piModelKey(DEVELOPER_MODEL), { model: { provider: "test", id: "developer-model" }, modelRuntime: { apiKey: "do-not-persist-model-secret" } }], [piModelKey(REVIEWER_MODEL), { model: { provider: "test", id: "reviewer-model" }, modelRuntime: { apiKey: "do-not-persist-review-secret" } }]]),
     steps: [
       {
         name: "Record references",
@@ -354,7 +373,7 @@ test("run context persists step history and only safe metadata references", asyn
   assert.deepEqual(stored.steps.map(({ name, status }) => [name, status]), [
     ["Record references", "succeeded"], ["Skipped step", "skipped"],
   ]);
-  assert.deepEqual(stored.metadata, { beadId: "factory-safe", commitId: "abc123", findingBeadIds: ["factory-finding-1"], piModel: "test/model-1" });
+  assert.deepEqual(stored.metadata, { beadId: "factory-safe", commitId: "abc123", findingBeadIds: ["factory-finding-1"], "piModel:developer": "test/developer-model", "piModel:reviewer": "test/reviewer-model" });
   assert.ok(!JSON.stringify(stored).includes("do-not-persist"));
   assert.ok((await recentWorkflowRuns(100)).some(({ id }) => id === run.id));
 
@@ -445,7 +464,7 @@ test("closed-bead review parses findings, stores them, and creates one linked bu
   try {
     const bead = { id: "factory-a", title: "Finished feature", description: "Does the thing", acceptance_criteria: "It works" };
     const model = { model: {}, modelRuntime: {} };
-    const options = { repositoryPath: path, bead, findings: [], context: testContext(new Map<string, unknown>([[PI_MODEL, model]])) };
+    const options = { repositoryPath: path, bead, findings: [], context: testContext(new Map<string, unknown>([[piModelKey(REVIEWER_MODEL), model]])) };
     let called = false;
     await reviewClosedBeadAction(async (repositoryPath, selected, selectedModel) => {
       called = true;
@@ -596,7 +615,7 @@ if (args.includes("close")) {
 test("review workflow is available alongside feature implementation", () => {
   assert.ok(availableWorkflows.includes(reviewWorkflow));
   assert.deepEqual(reviewWorkflow.steps.map(({ name }) => name), [
-    "Choose repository", "Choose closed bead", "Select review model", "Review implementation", "Create finding beads",
+    "Choose repository", "Choose closed bead", "Select reviewer model", "Review implementation", "Create finding beads",
   ]);
   assert.ok(reviewWorkflow.steps.at(-1)?.preExecutionSwitch);
 });

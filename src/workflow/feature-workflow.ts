@@ -9,6 +9,8 @@ import { commitStep } from "./steps/commit.js";
 import { closeBeadStep } from "./steps/close-bead.js";
 import { promptForFeatureStep } from "./steps/prompt-for-feature.js";
 import { promptForRepositoryStep } from "./steps/prompt-for-repository.js";
+import { selectModelStep } from "./steps/select-model.js";
+import { DEVELOPER_MODEL, REVIEWER_MODEL } from "./metadata.js";
 import type { FactoryOptions } from "./steps/types.js";
 
 export const featureWorkflow: Workflow<FactoryOptions> = {
@@ -24,5 +26,5 @@ export const featureWorkflow: Workflow<FactoryOptions> = {
     [LAST_REVIEW_FEEDBACK, ""],
     [REVIEW_RETRIES, 0],
   ]),
-  steps: [promptForFeatureStep, promptForRepositoryStep, beadsDetectionStep, cleanRepositoryStep, createBeadStep, developFeatureStep, reviewCodeQualityStep, reviewRequestComplianceStep, commitStep, closeBeadStep],
+  steps: [promptForFeatureStep, promptForRepositoryStep, beadsDetectionStep, cleanRepositoryStep, selectModelStep<FactoryOptions>(DEVELOPER_MODEL, "Select reviewer model"), selectModelStep<FactoryOptions>(REVIEWER_MODEL, "Create feature bead"), createBeadStep, developFeatureStep, reviewCodeQualityStep, reviewRequestComplianceStep, commitStep, closeBeadStep],
 };

@@ -1,10 +1,8 @@
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { Action } from "../types.js";
-import { PI_MODEL } from "../metadata.js";
+import { REVIEWER_MODEL } from "../metadata.js";
 import { requireClosedBead, requireReviewRepository, type ReviewBeadOptions, type ReviewFinding } from "../review-bead-types.js";
-import type { selectPiModel } from "./implement-feature.js";
-
-type PiSelection = Awaited<ReturnType<typeof selectPiModel>>;
+import { getPiModel, type PiSelection } from "./select-model.js";
 
 export function parseReviewFindings(output: string): ReviewFinding[] {
   const json = output.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
@@ -23,8 +21,7 @@ export const reviewClosedBeadAction = (
   name: "Review implementation against bead",
   description: "Checks whether the current checkout implements the selected closed bead.",
   async execute(options) {
-    const model = options.context.metadata.get(PI_MODEL) as PiSelection | undefined;
-    if (!model) throw new Error("Cannot review implementation: no pi model is recorded");
+    const model = getPiModel(options.context.metadata, REVIEWER_MODEL);
     options.findings = await reviewer(requireReviewRepository(options), requireClosedBead(options), model);
     if (!options.findings.length) console.log("Review complete: no implementation issues found.");
   },

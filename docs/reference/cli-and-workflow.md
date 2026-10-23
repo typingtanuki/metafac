@@ -15,7 +15,7 @@
 | `pnpm typecheck` | Run TypeScript type checking. |
 | `pnpm test` | Run the Node.js test suite through `tsx`. |
 
-The CLI first prompts for a workflow, displays its name, description, and graph, and asks whether to continue or go back. The selected workflow then runs its input steps. **Implement feature** asks for the feature prompt and target repository path before repository checks, and asks for one pi model inside development. **Review closed feature bead** asks for a repository, a closed bead, and one pi model. There are no positional CLI arguments.
+The CLI first prompts for a workflow, displays its name, description, and graph, and asks whether to continue or go back. The selected workflow then runs its input steps. **Implement feature** asks for the feature prompt and target repository path, then selects separate developer and reviewer models after repository checks. **Review closed feature bead** asks for a repository, a closed bead, and one reviewer model. There are no positional CLI arguments.
 
 ## Workflow steps
 
@@ -27,8 +27,10 @@ The workflow is defined in `src/workflow/feature-workflow.ts`; its step objects 
 | `Enter repository path` | Its action uses Inquirer to collect the target path. |
 | `Detect Beads` | A pre-execution switch runs `bd -C <repo> where --json`. If available, its action records `beadsEnabled=true`; otherwise the step skips and the workflow default remains false. |
 | `Check clean repository` | A pre-execution gate uses Git to validate the repository and rejects staged, unstaged, or untracked changes. |
-| `Create feature bead` | A pre-execution switch checks the Beads metadata; when enabled, its action creates a `feature` bead with the prompt as its description and stores its ID. |
-| `Develop feature` | Its action selects one pi model, implements the request once, then routes to the separate review step. On graph re-entry it uses the feedback recorded in metadata. |
+| `Select developer model` | Its action stores the chosen pi model under the `developer` identifier in run context. |
+| `Select reviewer model` | Its action stores an independent model under the `reviewer` identifier. |
+| `Create feature bead` | A pre-execution switch checks the Beads metadata; when enabled, its action creates or recovers the matching `feature` bead and stores its ID. |
+| `Develop feature` | Its action retrieves the model selected for `developer`, implements the request, then routes to the separate review step. On graph re-entry it uses the feedback recorded in metadata. |
 | `Review code quality` | Checks code quality and repository standards. Approval advances to request-compliance review; feedback returns to development. |
 | `Review request compliance` | Checks whether the implementation fulfills the user's request. Approval advances to commit; feedback returns to development. Review failures across both steps are limited to five before the workflow fails. |
 | `Commit feature` | Its action stages all target-repository changes and commits them with a generated Conventional Commit subject. When available, the Beads ID is appended in parentheses. |
@@ -38,7 +40,7 @@ A failed gate or action stops the workflow. A switch that returns an explanation
 
 ## Review closed feature bead workflow
 
-This workflow lives in `src/workflow/review-workflow.ts`. It lists `bd` issues with status `closed` from the selected repository, loads the selected issue details, and uses a pi model with read-only repository tools to assess the current checkout (including working-tree changes) against the bead description, acceptance criteria, and design. The model must return a JSON array of findings; an invalid response fails before any follow-up issue is created. Each finding becomes an open priority-2 `bug` bead linked to the reviewed bead with `discovered-from`. If there are no findings, the creation step is skipped. It does not modify the source repository or the selected closed bead.
+This workflow lives in `src/workflow/review-workflow.ts`. It lists `bd` issues with status `closed` from the selected repository, loads the selected issue details, selects the model under the `reviewer` identifier, and uses it with read-only repository tools to assess the current checkout (including working-tree changes) against the bead description, acceptance criteria, and design. The model must return a JSON array of findings; an invalid response fails before any follow-up issue is created. Each finding becomes an open priority-2 `bug` bead linked to the reviewed bead with `discovered-from`. If there are no findings, the creation step is skipped. It does not modify the source repository or the selected closed bead.
 
 ## Workflow composition API
 
@@ -57,8 +59,9 @@ Run records are stored atomically under `~/.software-factory/runs/` (or `SOFTWAR
 | Key constant | Stored value | Consumer |
 | --- | --- | --- |
 | `BEADS_ENABLED` (`"beadsEnabled"`) | boolean | `create-bead` and `close-bead`; persisted in run history |
-| `BEAD_ID` (`"beadId"`) | string, when selected or created | commit, close, and run-history reference |\n| `BEAD_CLOSED` (`"beadClosed"`) | boolean, after verified closure | recovery state and run history |
-| `PI_MODEL` (`"piModel"`) | selected model and runtime | development and review steps; only provider/model identifier is persisted |
+| `BEAD_ID` (`"beadId"`) | string, when selected or created | commit, close, and run-history reference |
+| `BEAD_CLOSED` (`"beadClosed"`) | boolean, after verified closure | recovery state and run history |
+| `PI_MODEL` (`"piModel:<role>"`) | selected model and runtime under `developer` or `reviewer` | generator and reviewer retrieve their own model; only provider/model identifiers are persisted |
 | `REVIEW_APPROVED` (`"reviewApproved"`) | boolean | current review transition |
 | `QUALITY_REVIEW_FEEDBACK` (`"qualityReviewFeedback"`) | string array | quality reviewer context and next development attempt |
 | `REQUEST_REVIEW_FEEDBACK` (`"requestReviewFeedback"`) | string array | request-compliance reviewer context and next development attempt |

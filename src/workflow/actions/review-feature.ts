@@ -1,10 +1,8 @@
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { Action } from "../types.js";
-import { LAST_REVIEW_FEEDBACK, PI_MODEL, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, REVIEW_APPROVED, REVIEW_RETRIES } from "../metadata.js";
+import { LAST_REVIEW_FEEDBACK, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, REVIEW_APPROVED, REVIEW_RETRIES, REVIEWER_MODEL } from "../metadata.js";
 import { requireFeaturePrompt, requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
-import type { selectPiModel } from "./implement-feature.js";
-
-type PiSelection = Awaited<ReturnType<typeof selectPiModel>>;
+import { getPiModel, type PiSelection } from "./select-model.js";
 
 export const reviewFeatureAction = (
   scope: "quality" | "request" = "request",
@@ -13,8 +11,7 @@ export const reviewFeatureAction = (
   name: scope === "quality" ? "Review code quality" : "Review request compliance",
   description: scope === "quality" ? "Checks code quality and adherence to repository standards." : "Checks that the implementation matches the user's request.",
   async execute(options) {
-    const model = options.context.metadata.get(PI_MODEL) as PiSelection | undefined;
-    if (!model) throw new Error("Cannot review implementation: no pi model is recorded");
+    const model = getPiModel(options.context.metadata, REVIEWER_MODEL);
     const feedbackKey = scope === "quality" ? QUALITY_REVIEW_FEEDBACK : REQUEST_REVIEW_FEEDBACK;
     const previousFeedback = options.context.metadata.get(feedbackKey);
     const priorFeedback = Array.isArray(previousFeedback) ? previousFeedback.filter((item): item is string => typeof item === "string") : [];
@@ -40,7 +37,7 @@ export const reviewFeatureAction = (
 export async function reviewFeature(
   prompt: string,
   repositoryPath: string,
-  { model, modelRuntime }: Awaited<ReturnType<typeof selectPiModel>>,
+  { model, modelRuntime }: PiSelection,
   priorFeedback: string[],
   scope: "quality" | "request" = "request",
 ): Promise<string> {

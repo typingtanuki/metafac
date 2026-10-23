@@ -4,7 +4,8 @@ import { reviewRepositoryCheck } from "../checks/review-repository.js";
 import { promptForReviewRepositoryAction } from "../actions/prompt-for-review-repository.js";
 import { reviewClosedBeadAction } from "../actions/review-closed-bead.js";
 import { selectClosedBeadAction } from "../actions/select-closed-bead.js";
-import { selectReviewModelAction } from "../actions/select-review-model.js";
+import { REVIEWER_MODEL } from "../metadata.js";
+import { selectModelStep } from "./select-model.js";
 import type { ReviewBeadOptions } from "../review-bead-types.js";
 
 const findingsExist: Check<ReviewBeadOptions> = {
@@ -25,15 +26,10 @@ export const selectClosedBeadStep: Step<ReviewBeadOptions> = {
   description: "Lists closed Beads issues in the repository and lets the user select one.",
   preExecutionGate: reviewRepositoryCheck,
   action: selectClosedBeadAction,
-  next: "Select review model",
+  next: "Select reviewer model",
 };
 
-export const selectReviewModelStep: Step<ReviewBeadOptions> = {
-  name: "Select review model",
-  description: "Selects one pi model for the review.",
-  action: selectReviewModelAction,
-  next: "Review implementation",
-};
+export const selectReviewModelStep = selectModelStep<ReviewBeadOptions>(REVIEWER_MODEL, "Review implementation");
 
 export const reviewImplementationStep: Step<ReviewBeadOptions> = {
   name: "Review implementation",

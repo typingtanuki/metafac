@@ -9,7 +9,7 @@ pnpm install
 pnpm start
 ```
 
-The CLI first lets you choose a workflow and review its step graph, then collects that workflow's inputs and asks for a pi model. Inspect recent run records with `pnpm start -- history`. See the [first-feature tutorial](docs/tutorials/first-feature.md).
+The CLI first lets you choose a workflow and review its step graph, then collects its inputs and offers model selection for the workflow's LLM roles. Inspect recent run records with `pnpm start -- history`. See the [first-feature tutorial](docs/tutorials/first-feature.md).
 
 ## Documentation
 

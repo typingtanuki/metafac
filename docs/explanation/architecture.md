@@ -40,11 +40,12 @@ flowchart LR
     Detect -->|Enabled: record true| Record["Record Beads metadata action"]
     Detect -->|Disabled: keep default false| Clean["Clean-repository gate"]
     Record --> Clean
-    Clean --> Create{"Beads enabled?"}
+    Clean --> ChooseDeveloper["Select developer model"]
+    ChooseDeveloper --> ChooseReviewer["Select reviewer model"]
+    ChooseReviewer --> Create{"Beads enabled?"}
     Create -->|Yes| NewIssue["Create feature bead\nwrite beadId metadata"]
-    Create -->|No| Choose
-    NewIssue --> Choose["Choose pi model once"]
-    Choose --> Implement["Develop feature step\ndeveloper action"]
+    Create -->|No| Implement["Develop feature step\ndeveloper action"]
+    NewIssue --> Implement
     Implement --> Quality["Review code quality\nstandards only"]
     Quality -->|changes required; retry limit allows| Implement
     Quality -->|fifth rejection| Failure["Workflow stops"]
@@ -63,7 +64,7 @@ The **Review closed feature bead** workflow follows a separate read-only path: i
 ```mermaid
 flowchart LR
     Start["Choose repository"] --> Closed["Select closed bead"]
-    Closed --> Model["Select pi model"]
+    Closed --> Model["Select reviewer model"]
     Model --> Review["Read-only implementation review"]
     Review -->|findings| Issues["Create one linked bug bead per finding"]
     Review -->|no findings| Done["Done"]
@@ -75,9 +76,9 @@ flowchart LR
 - **Workflow model (`src/workflow/types.ts`, `src/workflow/runner.ts`)** defines named workflows, steps, checks, actions, and a per-run context. The runner records step attempts and terminal status, follows explicit graph edges (including conditional loops), and persists a privacy-filtered local run history.
 - **Catalog and presentation (`src/workflow/catalog.ts`, `src/workflow/presentation.ts`)** list workflows with bold names and descriptions, and render their named steps and descriptions before execution.
 - **Composition (`src/workflow/steps/`, `src/workflow/feature-workflow.ts`, `src/workflow/review-workflow.ts`)** keeps step declarations separate from reusable checks (`src/workflow/checks/`) and state-changing actions (`src/workflow/actions/`). Git cleanliness and Beads availability are checks; prompts, implementation, review, issue creation, commit, and closure are actions.
-- **Pi integration (`src/workflow/actions/implement-feature.ts`, `review-feature.ts`)** selects one configured model and reuses it in separate developer and reviewer sessions. Both sessions run with the target repository as their working directory.
+- **Pi integration (`src/workflow/actions/select-model.ts`, `implement-feature.ts`, `review-feature.ts`)** selects models under role identifiers in run context. Developer calls use the `developer` selection; code reviews use the separate `reviewer` selection.
 
-The feature request and target path are collected by workflow actions and stored in workflow options. Shared step-to-step facts live in the run's `WorkflowContext.metadata`; checks receive a read-only view, while actions receive the mutable context. Persistent history stores only allowlisted references (such as Bead and commit IDs) and the selected provider/model identifier, not prompts, model runtime objects, or reviewer transcripts. `pnpm start -- history` inspects recent runs. Explicit edges ensure a consumer cannot run before its producer. Code-quality approval advances to request-compliance review; only approval from both routes to commit. A rejection by either reviewer routes back to development, and the shared gate stops after the fifth rejection, before another retry. A failed switch skips its step, while a failed gate or action fails the workflow.
+The feature request and target path are collected by workflow actions and stored in workflow options. Shared step-to-step facts live in the run's `WorkflowContext.metadata`; model-selection steps store each choice under a role identifier so generation and review can use different models. Checks receive a read-only view, while actions receive the mutable context. Persistent history stores only allowlisted references (such as Bead and commit IDs) and the selected provider/model identifier, not prompts, model runtime objects, or reviewer transcripts. `pnpm start -- history` inspects recent runs. Explicit edges ensure a consumer cannot run before its producer. Code-quality approval advances to request-compliance review; only approval from both routes to commit. A rejection by either reviewer routes back to development, and the shared gate stops after the fifth rejection, before another retry. A failed switch skips its step, while a failed gate or action fails the workflow.
 
 ## Failure and recovery boundaries
 

@@ -8,7 +8,7 @@ Use this guide as an operator runbook or as an agent procedure. The CLI prompts 
 2. Choose a workflow from the list. Read its name and description.
 3. Review the displayed step graph. Continue to run it or go back to choose another workflow.
 4. Provide workflow inputs when its input steps prompt you. For **Implement feature**, enter the feature request and target repository path.
-5. Select a model from the available pi model list when prompted.
+5. For **Implement feature**, select the developer model and reviewer model separately; the workflow remembers each by role. **Review closed feature bead** asks for one reviewer model.
 6. Follow the workflow output. The implementation first receives a code-quality and standards review, then a separate request-compliance review. Feedback from either review is sent back to development; after five failed reviews total, the workflow fails.
 7. After both reviews approve, inspect the commit in the target repository and run any project-specific checks yourself; the factory does not run them.
 
@@ -21,7 +21,7 @@ When operating this factory on behalf of a user:
 1. Start the CLI with `pnpm start` from the factory root.
 2. Choose the intended workflow, read its description and displayed steps, then choose Continue. Go back if the user should select another workflow.
 3. When workflow input steps prompt, use the user's exact feature request and repository path; do not silently substitute either.
-4. Select an available model. Let the workflow make the requested changes in the target repository; do not make separate edits while the run is in progress.
+4. Select the requested model for each role. Let the workflow make the requested changes in the target repository; do not make separate edits while the run is in progress.
 5. Let the clean-tree gate, implementation, and review loop run. Do not bypass the gate or claim review passed unless the workflow reports approval.
 6. If the workflow commits, report the commit subject and whether Beads was used. Remind the user that automated project checks are not run.
 7. If it fails or is interrupted, report the failing step. Inspect `pnpm start -- history`, then verify any recorded commit and issue with `git show <commit>` and `bd show <id>` in the target repository before taking action.

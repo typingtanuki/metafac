@@ -1,6 +1,6 @@
 # Architecture and design
 
-The factory is a local TypeScript CLI. Its input is a feature request and a path to a Git checkout. It coordinates existing tools rather than managing source code itself: Git protects the initial state and commits the result, the pi SDK runs developer and reviewer sessions in the target directory, and Beads is optional issue tracking.
+The factory is a local TypeScript CLI with two workflows: implement a feature request, or review an existing implementation against a closed Beads issue. It coordinates existing tools rather than managing source code itself: Git protects and commits implementation changes, the pi SDK runs developer/reviewer sessions, and Beads tracks work and review findings.
 
 ## System context
 
@@ -18,13 +18,13 @@ flowchart TB
     end
     Pi["<strong>pi SDK and configured model provider</strong><br/>[External system]<br/><br/>Implements and reviews repository changes"]:::externalSystem
     Git["<strong>Git</strong><br/>[External tool]<br/><br/>Validates clean state and records commit"]:::externalSystem
-    Beads["<strong>Beads CLI/database</strong><br/>[Optional external tool]<br/><br/>Tracks feature issue when enabled"]:::externalSystem
+    Beads["<strong>Beads CLI/database</strong><br/>[External tool]<br/><br/>Tracks feature issues and review findings"]:::externalSystem
 
     User -->|Enters request and chooses model| Factory
     Factory -->|Reads and writes within| Target
-    Factory -->|Creates developer and reviewer sessions| Pi
+    Factory -->|Runs implementation and review sessions| Pi
     Factory -->|Checks status and commits| Git
-    Factory -->|Detects, creates, closes issue| Beads
+    Factory -->|Reads closed issues; creates/closes issues| Beads
     class Local_Boundary boundary;
 ```
 
@@ -45,28 +45,42 @@ flowchart LR
     Create -->|No| Choose
     NewIssue --> Choose["Choose pi model once"]
     Choose --> Implement["Develop feature step\ndeveloper action"]
-    Implement --> Review["Review feature step\nreview action records approval/feedback"]
-    Review -->|not OK; retries ≤5| Implement
-    Review -->|retry count >5: gate fails| Failure["Workflow stops"]
-    Review -->|OK| Commit["Commit generated feat: subject\ninclude beadId when present"]
+    Implement --> Quality["Review code quality\nstandards only"]
+    Quality -->|changes required; retry limit allows| Implement
+    Quality -->|fifth rejection| Failure["Workflow stops"]
+    Quality -->|OK| Compliance["Review request compliance\nuser request only"]
+    Compliance -->|changes required; retry limit allows| Implement
+    Compliance -->|fifth rejection| Failure
+    Compliance -->|OK| Commit["Commit generated feat: subject\ninclude beadId when present"]
     Commit --> Close{"beadId present?"}
     Close -->|Yes| CloseIssue["Close bead"]
     Close -->|No| Done["Done"]
     CloseIssue --> Done
 ```
 
+The **Review closed feature bead** workflow follows a separate read-only path: it selects a repository and a closed bead, chooses a model, checks the current checkout against the bead's requirements, and creates linked bug beads for concrete gaps.
+
+```mermaid
+flowchart LR
+    Start["Choose repository"] --> Closed["Select closed bead"]
+    Closed --> Model["Select pi model"]
+    Model --> Review["Read-only implementation review"]
+    Review -->|findings| Issues["Create one linked bug bead per finding"]
+    Review -->|no findings| Done["Done"]
+```
+
 ## Responsibilities and data flow
 
 - **CLI (`src/index.ts`)** presents the workflow catalog, previews the selected graph, and asks whether to continue or return to selection.
-- **Workflow model (`src/workflow/types.ts`, `src/workflow/runner.ts`)** defines named workflows, steps, checks, actions, and per-run metadata. The runner evaluates switches and gates, follows explicit graph edges (including conditional loops), executes actions, runs post-execution gates, logs transitions, and stops on failure.
+- **Workflow model (`src/workflow/types.ts`, `src/workflow/runner.ts`)** defines named workflows, steps, checks, actions, and a per-run context. The runner records step attempts and terminal status, follows explicit graph edges (including conditional loops), and persists a privacy-filtered local run history.
 - **Catalog and presentation (`src/workflow/catalog.ts`, `src/workflow/presentation.ts`)** list workflows with bold names and descriptions, and render their named steps and descriptions before execution.
-- **Composition (`src/workflow/steps/`, `src/workflow/feature-workflow.ts`)** keeps step declarations separate from reusable checks (`src/workflow/checks/`) and state-changing actions (`src/workflow/actions/`). Git cleanliness and Beads availability are checks; issue creation, metadata recording, feature implementation, commit, and issue closure are actions.
+- **Composition (`src/workflow/steps/`, `src/workflow/feature-workflow.ts`, `src/workflow/review-workflow.ts`)** keeps step declarations separate from reusable checks (`src/workflow/checks/`) and state-changing actions (`src/workflow/actions/`). Git cleanliness and Beads availability are checks; prompts, implementation, review, issue creation, commit, and closure are actions.
 - **Pi integration (`src/workflow/actions/implement-feature.ts`, `review-feature.ts`)** selects one configured model and reuses it in separate developer and reviewer sessions. Both sessions run with the target repository as their working directory.
 
-The user request and target path are collected by the first two workflow actions and stored in mutable workflow options. Shared step-to-step facts (currently Beads availability and issue ID) go in per-run `WorkflowMetadata`. Checks receive a read-only metadata view and are expected not to mutate system state; actions receive one options object with the input fields and mutable metadata. Explicit edges ensure a consumer cannot run before its producer. Review approval routes to commit; requested changes route back to development. A failed switch skips its step, while a failed gate or action fails the workflow.
+The feature request and target path are collected by workflow actions and stored in workflow options. Shared step-to-step facts live in the run's `WorkflowContext.metadata`; checks receive a read-only view, while actions receive the mutable context. Persistent history stores only allowlisted references (such as Bead and commit IDs) and the selected provider/model identifier, not prompts, model runtime objects, or reviewer transcripts. `pnpm start -- history` inspects recent runs. Explicit edges ensure a consumer cannot run before its producer. Code-quality approval advances to request-compliance review; only approval from both routes to commit. A rejection by either reviewer routes back to development, and the shared gate stops after the fifth rejection, before another retry. A failed switch skips its step, while a failed gate or action fails the workflow.
 
 ## Failure and recovery boundaries
 
-A dirty checkout fails before issue creation, model selection, or AI edits. A pi or review failure prevents commit. A successful commit is followed by bead closure, so a close failure can leave a committed change with an open issue. Likewise, interruption after issue creation but before completion may leave an open issue. Check both Git status and Beads before rerunning; the factory does not automatically recover an interrupted run.
+A dirty checkout fails before issue creation, model selection, or AI edits. A pi or review failure prevents commit. A successful commit is followed by bead closure, so a close failure can leave a committed change with an open issue. Likewise, interruption after issue creation but before completion may leave an open issue. History checkpoints created IDs and offers `git show`/`bd show` inspection commands; users must verify the commit and issue before manually closing or retrying. The factory does not automatically close issues or resume interrupted runs.
 
-The workflow currently has no persistent run record, automatic project test command, or rollback after the agent edits files. A reviewer approval is not a substitute for project-specific tests or human review.
+Workflows have no automatic project test command or automatic resume. The feature workflow has no rollback after the agent edits files. Feature-bead creation reuses an existing open issue for an exact prompt; finding beads are checkpointed one at a time and deduplicated across retries by a stable external reference. Feature-bead closure checks the issue's current state before retrying. The history command offers manual recovery instructions but never changes Beads state itself. Automated review is not a substitute for project-specific tests or human review.

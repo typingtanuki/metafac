@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { after, test } from "node:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,17 +9,37 @@ import { createBeadAction } from "../src/workflow/actions/create-bead.js";
 import { closeBeadAction } from "../src/workflow/actions/close-bead.js";
 import { commitAction, conventionalCommitMessage } from "../src/workflow/actions/commit.js";
 import { implementationPrompt } from "../src/workflow/actions/develop-feature.js";
+import { createFindingBeadsAction } from "../src/workflow/actions/create-finding-beads.js";
+import { parseReviewFindings, reviewClosedBeadAction } from "../src/workflow/actions/review-closed-bead.js";
+import { parseClosedBeads } from "../src/workflow/actions/select-closed-bead.js";
+import { reviewFeatureAction } from "../src/workflow/actions/review-feature.js";
 import { beadsEnabledCheck } from "../src/workflow/checks/beads-enabled.js";
 import { cleanRepositoryCheck } from "../src/workflow/checks/clean-repository.js";
+import { reviewRepositoryCheck } from "../src/workflow/checks/review-repository.js";
 import { reviewApprovedCheck } from "../src/workflow/checks/review-approved.js";
 import { reviewRetryLimitCheck } from "../src/workflow/checks/review-retry-limit.js";
-import { BEAD_ID, BEADS_ENABLED, REVIEW_APPROVED, REVIEW_FEEDBACK, REVIEW_RETRIES } from "../src/workflow/metadata.js";
+import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, FINDING_BEAD_IDS, getReviewFeedback, LAST_REVIEW_FEEDBACK, PI_MODEL, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, REVIEW_APPROVED, REVIEW_RETRIES } from "../src/workflow/metadata.js";
 import { featureWorkflow } from "../src/workflow/feature-workflow.js";
+import { availableWorkflows } from "../src/workflow/catalog.js";
+import { reviewWorkflow } from "../src/workflow/review-workflow.js";
 import { formatWorkflowGraph, workflowChoices } from "../src/workflow/presentation.js";
 import { runWorkflow } from "../src/workflow/runner.js";
-import type { Workflow } from "../src/workflow/types.js";
+import { persistWorkflowRun, recentWorkflowRuns } from "../src/workflow/run-store.js";
+import type { Workflow, WorkflowContext } from "../src/workflow/types.js";
 
 const execFileAsync = promisify(execFile);
+const previousRunsDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;
+const testRunsDirectory = await mkdtemp(join(tmpdir(), "factory-runs-"));
+process.env.SOFTWARE_FACTORY_RUNS_DIR = testRunsDirectory;
+after(async () => {
+  if (previousRunsDirectory === undefined) delete process.env.SOFTWARE_FACTORY_RUNS_DIR;
+  else process.env.SOFTWARE_FACTORY_RUNS_DIR = previousRunsDirectory;
+  await rm(testRunsDirectory, { recursive: true, force: true });
+});
+
+function testContext(metadata = new Map<string, unknown>()): WorkflowContext {
+  return { id: "test-run", workflowName: "Test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata };
+}
 
 async function git(repositoryPath: string, ...args: string[]) {
   await execFileAsync("git", ["-C", repositoryPath, ...args]);
@@ -38,82 +58,111 @@ async function makeRepository(): Promise<string> {
 
 const reviewMetadata = () => new Map<string, unknown>([
   [REVIEW_APPROVED, false],
-  [REVIEW_FEEDBACK, []],
+  [QUALITY_REVIEW_FEEDBACK, []],
+  [REQUEST_REVIEW_FEEDBACK, []],
+  [LAST_REVIEW_FEEDBACK, ""],
   [REVIEW_RETRIES, 0],
+  [PI_MODEL, { model: {}, modelRuntime: {} }],
 ]);
 
-test("developer and reviewer are separate graph steps; feedback loops back before commit", async () => {
+test("quality and request reviews are separate graph steps and either can route back to development", async () => {
   const prompts: string[] = [];
-  let reviews = 0;
+  let qualityReviews = 0;
+  let requestReviews = 0;
   let commits = 0;
-  const workflow: Workflow<{ prompt: string }> = {
-    name: "Review cycle",
-    description: "Branches between separate development and review steps.",
+  const workflow: Workflow<{ prompt: string; repositoryPath: string }> = {
+    name: "Scoped review cycle",
+    description: "Quality and request compliance have separate review steps.",
     startStep: "Develop",
     initialMetadata: reviewMetadata(),
     steps: [
       {
         name: "Develop",
-        description: "Implements the request and recorded reviewer feedback.",
-        action: { name: "Develop action", description: "Records each implementation prompt.", execute: ({ prompt, metadata }) => { prompts.push(implementationPrompt(prompt!, Array.isArray(metadata.get(REVIEW_FEEDBACK)) ? metadata.get(REVIEW_FEEDBACK) as string[] : [])); } },
-        next: "Review",
+        description: "Implements the request and all feedback from either reviewer.",
+        action: { name: "Develop action", description: "Records prompts for each graph visit.", execute: ({ prompt, context }) => { prompts.push(implementationPrompt(prompt!, getReviewFeedback(context.metadata))); } },
+        next: "Quality review",
       },
       {
-        name: "Review",
-        description: "Reviews the implementation and writes the routing metadata.",
-        action: { name: "Review action", description: "Requests changes once, then approves.", execute: ({ metadata }) => {
-          reviews++;
-          if (reviews === 1) {
-            metadata.set(REVIEW_APPROVED, false);
-            metadata.set(REVIEW_FEEDBACK, ["Fix the null case"]);
-            metadata.set(REVIEW_RETRIES, 1);
-          } else {
-            metadata.set(REVIEW_APPROVED, true);
-          }
-        } },
+        name: "Quality review",
+        description: "Checks code quality and standards only.",
+        action: reviewFeatureAction("quality", async (_prompt, _path, _model, priorFeedback) => {
+          qualityReviews++;
+          assert.ok(!priorFeedback.some((item) => item.startsWith("Request finding")));
+          return qualityReviews === 1 ? "CHANGES_REQUIRED: Quality finding" : "OK";
+        }),
+        postExecutionGate: reviewRetryLimitCheck,
+        next: { check: reviewApprovedCheck, onPass: "Request review", onFailure: "Develop" },
+      },
+      {
+        name: "Request review",
+        description: "Checks request compliance only.",
+        action: reviewFeatureAction("request", async (_prompt, _path, _model, priorFeedback) => {
+          requestReviews++;
+          assert.ok(!priorFeedback.some((item) => item.startsWith("Quality finding")));
+          return requestReviews === 1 ? "CHANGES_REQUIRED: Request finding" : "OK";
+        }),
         postExecutionGate: reviewRetryLimitCheck,
         next: { check: reviewApprovedCheck, onPass: "Commit", onFailure: "Develop" },
       },
-      { name: "Commit", description: "Runs after review approval.", action: { name: "Commit action", description: "Records commit.", execute: () => { commits++; } } },
+      { name: "Commit", description: "Runs after both reviews approve.", action: { name: "Commit action", description: "Records commit.", execute: () => { commits++; } } },
     ],
   };
 
-  await runWorkflow(workflow, { prompt: "Add feature" });
-  assert.equal(prompts.length, 2);
+  await runWorkflow(workflow, { prompt: "Add feature", repositoryPath: "/tmp" });
+  assert.equal(prompts.length, 3);
   assert.equal(prompts[0], "Add feature");
-  assert.ok(prompts[1].includes("Fix the null case"));
-  assert.equal(reviews, 2);
+  assert.ok(prompts[1].includes("Quality finding"));
+  assert.ok(prompts[2].includes("Quality finding") && prompts[2].includes("Request finding"));
+  assert.equal(qualityReviews, 3);
+  assert.equal(requestReviews, 2);
   assert.equal(commits, 1);
 });
 
-test("review retry limit fails after five graph retries", async () => {
+test("five failed reviews across both steps stop before a sixth failure", async () => {
   let developments = 0;
-  let reviews = 0;
-  const workflow: Workflow<object> = {
-    name: "Bounded review cycle",
-    description: "Repeated review failures stop at the retry gate.",
+  let qualityReviews = 0;
+  let requestReviews = 0;
+  const feedbackSeen: string[][] = [];
+  const workflow: Workflow<{ prompt: string; repositoryPath: string }> = {
+    name: "Bounded scoped reviews",
+    description: "One shared retry limit spans both review steps.",
     startStep: "Develop",
     initialMetadata: reviewMetadata(),
     steps: [
-      { name: "Develop", description: "Implementation attempt.", action: { name: "Develop", description: "Counts attempts.", execute: () => { developments++; } }, next: "Review" },
+      { name: "Develop", description: "Implementation attempt.", action: { name: "Develop", description: "Counts attempts.", execute: () => { developments++; } }, next: "Quality review" },
       {
-        name: "Review",
+        name: "Quality review",
+        description: "Alternates failures and passes.",
+        action: reviewFeatureAction("quality", async (_prompt, _path, _model, priorFeedback) => {
+          qualityReviews++;
+          feedbackSeen.push(["quality", ...priorFeedback]);
+          assert.ok(!priorFeedback.some((item) => item.startsWith("Request finding")));
+          return qualityReviews % 2 === 1 ? `CHANGES_REQUIRED: Quality finding ${qualityReviews}` : "OK";
+        }),
+        postExecutionGate: reviewRetryLimitCheck,
+        next: { check: reviewApprovedCheck, onPass: "Request review", onFailure: "Develop" },
+      },
+      {
+        name: "Request review",
         description: "Always requests changes.",
-        action: { name: "Review", description: "Records feedback.", execute: ({ metadata }) => {
-          reviews++;
-          metadata.set(REVIEW_APPROVED, false);
-          metadata.set(REVIEW_FEEDBACK, [`Still broken ${reviews}`]);
-          metadata.set(REVIEW_RETRIES, reviews);
-        } },
+        action: reviewFeatureAction("request", async (_prompt, _path, _model, priorFeedback) => {
+          requestReviews++;
+          feedbackSeen.push(["request", ...priorFeedback]);
+          assert.ok(!priorFeedback.some((item) => item.startsWith("Quality finding")));
+          return `CHANGES_REQUIRED: Request finding ${requestReviews}`;
+        }),
         postExecutionGate: reviewRetryLimitCheck,
         next: { check: reviewApprovedCheck, onPass: "Commit", onFailure: "Develop" },
       },
-      { name: "Commit", description: "Must not run.", action: { name: "Commit", description: "Counts commits.", execute: () => assert.fail("must not commit") } },
+      { name: "Commit", description: "Must not run.", action: { name: "Commit", description: "Must not commit.", execute: () => assert.fail("must not commit") } },
     ],
   };
-  await assert.rejects(runWorkflow(workflow, {}), /Review did not approve.*after 5 retries/);
-  assert.equal(developments, 6);
-  assert.equal(reviews, 6);
+  await assert.rejects(runWorkflow(workflow, { prompt: "Add feature", repositoryPath: "/tmp" }), /Review failed 5 times.*CHANGES_REQUIRED: Quality finding 5/);
+  assert.equal(developments, 5);
+  assert.equal(qualityReviews, 5);
+  assert.equal(requestReviews, 2);
+  assert.equal(feedbackSeen.length, 7);
+  assert.ok(feedbackSeen.at(-1)![1].includes("Quality finding"));
 });
 
 test("switch failure skips action and follows the next graph edge", async () => {
@@ -190,17 +239,22 @@ test("action-collected workflow options are visible to later checks and actions"
 
 test("feature workflow keeps developer and reviewer as distinct graph steps", () => {
   assert.ok(featureWorkflow.name && featureWorkflow.description);
+  assert.deepEqual(featureWorkflow.initialMetadata?.get(QUALITY_REVIEW_FEEDBACK), []);
+  assert.deepEqual(featureWorkflow.initialMetadata?.get(REQUEST_REVIEW_FEEDBACK), []);
   assert.deepEqual(featureWorkflow.steps.map(({ name }) => name), [
     "Enter feature request", "Enter repository path", "Detect Beads", "Check clean repository",
-    "Create feature bead", "Develop feature", "Review feature", "Commit feature", "Close feature bead",
+    "Create feature bead", "Develop feature", "Review code quality", "Review request compliance", "Commit feature", "Close feature bead",
   ]);
   assert.ok(featureWorkflow.steps.every((step) => step.name && step.description));
   const develop = featureWorkflow.steps.find((step) => step.name === "Develop feature")!;
-  const review = featureWorkflow.steps.find((step) => step.name === "Review feature")!;
   assert.ok(develop.action);
-  assert.equal(develop.next, "Review feature");
-  assert.ok(review.action && review.postExecutionGate);
-  assert.deepEqual(review.next && typeof review.next !== "string" ? [review.next.onPass, review.next.onFailure] : [], ["Commit feature", "Develop feature"]);
+  const quality = featureWorkflow.steps.find((step) => step.name === "Review code quality")!;
+  const request = featureWorkflow.steps.find((step) => step.name === "Review request compliance")!;
+  assert.equal(develop.next, "Review code quality");
+  assert.ok(quality.action && quality.postExecutionGate);
+  assert.deepEqual(quality.next && typeof quality.next !== "string" ? [quality.next.onPass, quality.next.onFailure] : [], ["Review request compliance", "Develop feature"]);
+  assert.ok(request.action && request.postExecutionGate);
+  assert.deepEqual(request.next && typeof request.next !== "string" ? [request.next.onPass, request.next.onFailure] : [], ["Commit feature", "Develop feature"]);
 });
 
 test("workflow chooser and preview display descriptions and graph routes", () => {
@@ -211,7 +265,7 @@ test("workflow chooser and preview display descriptions and graph routes", () =>
   assert.ok(graph.includes("Enter feature request"));
   assert.ok(graph.includes("Collects the requested feature"));
   assert.ok(graph.includes("Next: Enter repository path"));
-  assert.ok(graph.includes("If Reviewer approved implementation passes: Commit feature; otherwise: Develop feature"));
+  assert.ok(graph.includes("If Reviewer approved implementation passes: Review request compliance; otherwise: Develop feature"));
 });
 
 test("workflow validates graph targets and bounds accidental graph cycles", async () => {
@@ -265,45 +319,338 @@ test("action failure stops workflow and prompt cancellation propagates", async (
   await assert.rejects(runWorkflow(cancelWorkflow, {}), (error) => error === cancellation);
 });
 
+test("run context persists step history and only safe metadata references", async () => {
+  const workflow: Workflow<{ prompt: string }> = {
+    name: "Persistent context",
+    description: "Records only safe workflow state.",
+    startStep: "Record references",
+    initialMetadata: new Map([[PI_MODEL, { model: { provider: "test", id: "model-1" }, modelRuntime: { apiKey: "do-not-persist-model-secret" } }]]),
+    steps: [
+      {
+        name: "Record references",
+        description: "Stores bead and commit references.",
+        action: { name: "Record", description: "Adds safe and private metadata.", execute: ({ context }) => {
+          context.metadata.set(BEAD_ID, "factory-safe");
+          context.metadata.set(COMMIT_ID, "abc123");
+          context.metadata.set(FINDING_BEAD_IDS, ["factory-finding-1"]);
+          context.metadata.set("privateValue", "do-not-persist");
+        } },
+        next: "Skipped step",
+      },
+      {
+        name: "Skipped step",
+        description: "Does not run its action.",
+        preExecutionSwitch: { name: "Skip", description: "Skip for test.", check: () => "Not needed." },
+        action: { name: "No-op", description: "Must not run.", execute: () => assert.fail("skipped action ran") },
+      },
+    ],
+  };
+  const run = await runWorkflow(workflow, { prompt: "do-not-persist-prompt" });
+  assert.match(run.id, /^[0-9a-f-]{36}$/);
+  assert.equal(run.status, "succeeded");
+  const stored: { workflowName: string; status: string; steps: { name: string; status: string }[]; metadata: Record<string, unknown> } = JSON.parse(await readFile(join(testRunsDirectory, `${run.id}.json`), "utf8"));
+  assert.equal(stored.workflowName, workflow.name);
+  assert.equal(stored.status, "succeeded");
+  assert.deepEqual(stored.steps.map(({ name, status }) => [name, status]), [
+    ["Record references", "succeeded"], ["Skipped step", "skipped"],
+  ]);
+  assert.deepEqual(stored.metadata, { beadId: "factory-safe", commitId: "abc123", findingBeadIds: ["factory-finding-1"], piModel: "test/model-1" });
+  assert.ok(!JSON.stringify(stored).includes("do-not-persist"));
+  assert.ok((await recentWorkflowRuns(100)).some(({ id }) => id === run.id));
+
+  const failedWorkflow: Workflow<object> = {
+    name: "Persist failed step",
+    description: "Stores a sanitized step error.",
+    startStep: "Fail",
+    steps: [{ name: "Fail", description: "Throws a token-bearing error.", action: { name: "Throw", description: "Failure.", execute: () => { throw new Error("provider rejected Bearer super-secret-token"); } } }],
+  };
+  await assert.rejects(runWorkflow(failedWorkflow), /provider rejected Bearer super-secret-token/);
+  const failedRun = (await recentWorkflowRuns(100)).find(({ workflowName }) => workflowName === failedWorkflow.name)!;
+  assert.equal(failedRun.status, "failed");
+  assert.equal(failedRun.steps[0]?.status, "failed");
+  assert.match(failedRun.steps[0]?.error ?? "", /Bearer \[REDACTED\]/);
+  assert.ok(!JSON.stringify(failedRun).includes("super-secret-token"));
+});
+
+test("run history retains at most one hundred records", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "factory-run-retention-"));
+  const previousDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;
+  process.env.SOFTWARE_FACTORY_RUNS_DIR = directory;
+  try {
+    for (let i = 0; i < 101; i++) {
+      const context = testContext();
+      context.id = `retained-${i}`;
+      context.startedAt = new Date(i * 1000).toISOString();
+      await persistWorkflowRun(context);
+    }
+    assert.equal((await recentWorkflowRuns(200)).length, 100);
+  } finally {
+    if (previousDirectory === undefined) delete process.env.SOFTWARE_FACTORY_RUNS_DIR;
+    else process.env.SOFTWARE_FACTORY_RUNS_DIR = previousDirectory;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("run-history persistence failures do not change workflow outcomes", async () => {
+  const blocker = join(testRunsDirectory, "not-a-directory");
+  await writeFile(blocker, "block");
+  const previousDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;
+  const previousWarn = console.warn;
+  process.env.SOFTWARE_FACTORY_RUNS_DIR = blocker;
+  console.warn = () => {};
+  const succeeds: Workflow<object> = {
+    name: "Persistence outage success",
+    description: "Still succeeds if history cannot be written.",
+    startStep: "Done",
+    steps: [{ name: "Done", description: "Completes.", action: { name: "Done", description: "No-op.", execute: () => {} } }],
+  };
+  const fails: Workflow<object> = {
+    name: "Persistence outage failure",
+    description: "Keeps the original workflow error.",
+    startStep: "Fail",
+    steps: [{ name: "Fail", description: "Throws.", action: { name: "Throw", description: "Original error.", execute: () => { throw new Error("original workflow failure"); } } }],
+  };
+  try {
+    assert.equal((await runWorkflow(succeeds)).status, "succeeded");
+    await assert.rejects(runWorkflow(fails), /original workflow failure/);
+  } finally {
+    console.warn = previousWarn;
+    if (previousDirectory === undefined) delete process.env.SOFTWARE_FACTORY_RUNS_DIR;
+    else process.env.SOFTWARE_FACTORY_RUNS_DIR = previousDirectory;
+    await rm(blocker, { force: true });
+  }
+});
+
+test("closed-bead review parses findings, stores them, and creates one linked bug per finding", async () => {
+  const beads = parseClosedBeads(JSON.stringify([
+    { id: "factory-a", title: "Finished feature", description: "Does the thing", status: "closed", acceptance_criteria: "It works" },
+    { id: "factory-b", title: "Open issue", description: "Not closed", status: "open" },
+  ]));
+  assert.deepEqual(beads, [{ id: "factory-a", title: "Finished feature", description: "Does the thing", acceptance_criteria: "It works" }]);
+  assert.deepEqual(parseReviewFindings("[]"), []);
+  assert.deepEqual(parseReviewFindings('```json\n[{"title":"Missing behavior","description":"Criterion is not implemented"}]\n```'), [
+    { title: "Missing behavior", description: "Criterion is not implemented" },
+  ]);
+  assert.throws(() => parseReviewFindings('[{"title":"","description":"No title"}]'), /JSON array of findings/);
+
+  const path = await mkdtemp(join(tmpdir(), "fake-bd-review-"));
+  const bin = join(path, "bin");
+  const log = join(path, "commands");
+  await mkdir(bin);
+  await writeFile(join(bin, "bd"), `#!/bin/sh\nprintf '%s\\n' "$*" >> "$COMMAND_LOG"\ncase " $* " in\n  *' list '*) echo '[]' ;;\n  *' create '*) count=0; [ -f "$COUNT_FILE" ] && count=$(cat "$COUNT_FILE"); count=$((count + 1)); echo "$count" > "$COUNT_FILE"; echo "factory-finding-$count" ;;\nesac\n`, { mode: 0o755 });
+  const originalPath = process.env.PATH;
+  process.env.PATH = `${bin}:${originalPath}`;
+  process.env.COMMAND_LOG = log;
+  process.env.COUNT_FILE = join(path, "count");
+  try {
+    const bead = { id: "factory-a", title: "Finished feature", description: "Does the thing", acceptance_criteria: "It works" };
+    const model = { model: {}, modelRuntime: {} };
+    const options = { repositoryPath: path, bead, findings: [], context: testContext(new Map<string, unknown>([[PI_MODEL, model]])) };
+    let called = false;
+    await reviewClosedBeadAction(async (repositoryPath, selected, selectedModel) => {
+      called = true;
+      assert.equal(repositoryPath, path);
+      assert.deepEqual(selected, bead);
+      assert.equal(selectedModel, model);
+      return [{ title: "Missing one", description: "One criterion is missing" }, { title: "Missing two", description: "Another criterion is missing" }];
+    }).execute(options);
+    assert.equal(called, true);
+    assert.equal(options.findings.length, 2);
+    await createFindingBeadsAction.execute(options);
+    const commands = (await readFile(log, "utf8")).trim().split("\n");
+    const creates = commands.filter((command) => command.includes("create"));
+    assert.equal(creates.length, 2);
+    assert.equal(commands.filter((command) => command.includes("list") && command.includes("--external-ref")).length, 2);
+    assert.ok(creates.every((command) => command.includes("-C " + path) && command.includes("--type bug") && command.includes("--deps discovered-from:factory-a") && command.includes("--external-ref") && command.includes("--silent")));
+    assert.match(creates[0]!, /Missing one/);
+    assert.match(creates[1]!, /Missing two/);
+  } finally {
+    process.env.PATH = originalPath;
+    delete process.env.COMMAND_LOG;
+    delete process.env.COUNT_FILE;
+    await rm(path, { recursive: true, force: true });
+  }
+});
+
+test("finding bead retries recover existing issues after partial creation", async () => {
+  const path = await mkdtemp(join(tmpdir(), "fake-bd-recovery-"));
+  const bin = join(path, "bin");
+  const stateFile = join(path, "state.json");
+  const log = join(path, "commands");
+  await mkdir(bin);
+  await writeFile(stateFile, "[]");
+  await writeFile(join(bin, "bd"), `#!/usr/bin/env node
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+const value = (key) => args[args.indexOf(key) + 1];
+const state = JSON.parse(fs.readFileSync(process.env.BD_STATE, "utf8"));
+fs.appendFileSync(process.env.COMMAND_LOG, args.join(" ") + "\\n");
+if (args.includes("list")) {
+  console.log(JSON.stringify(state.filter((item) => item.externalRef === value("--external-ref")).map(({ id }) => ({ id }))));
+} else if (args.includes("create")) {
+  if (value("--title") === "Second finding" && process.env.FAIL_SECOND === "1") { process.stderr.write("simulated second-create failure"); process.exit(1); }
+  const id = "factory-finding-" + (state.length + 1);
+  state.push({ id, externalRef: value("--external-ref") });
+  fs.writeFileSync(process.env.BD_STATE, JSON.stringify(state));
+  console.log(id);
+}
+`, { mode: 0o755 });
+  const originalPath = process.env.PATH;
+  process.env.PATH = `${bin}:${originalPath}`;
+  process.env.BD_STATE = stateFile;
+  process.env.COMMAND_LOG = log;
+  process.env.FAIL_SECOND = "1";
+  try {
+    const bead = { id: "factory-source", title: "Source", description: "", acceptance_criteria: "" };
+    const findings = [
+      { title: "First finding", description: "First gap" },
+      { title: "Second finding", description: "Second gap" },
+    ];
+    const firstContext = testContext();
+    firstContext.id = "partial-finding-run";
+    const firstOptions = { repositoryPath: path, bead, findings, context: firstContext };
+    await assert.rejects(async () => createFindingBeadsAction.execute(firstOptions), /created or recovered: factory-finding-1/);
+    assert.deepEqual(firstContext.metadata.get(FINDING_BEAD_IDS), ["factory-finding-1"]);
+    const savedPartial = (await recentWorkflowRuns(100)).find(({ id }) => id === firstContext.id);
+    assert.deepEqual(savedPartial?.metadata.findingBeadIds, ["factory-finding-1"]);
+
+    delete process.env.FAIL_SECOND;
+    const retryContext = testContext();
+    retryContext.id = "retried-finding-run";
+    await createFindingBeadsAction.execute({ ...firstOptions, context: retryContext });
+    assert.deepEqual(retryContext.metadata.get(FINDING_BEAD_IDS), ["factory-finding-1", "factory-finding-2"]);
+    assert.equal(JSON.parse(await readFile(stateFile, "utf8")).length, 2);
+    const commands = (await readFile(log, "utf8")).trim().split("\n");
+    assert.equal(commands.filter((command) => command.includes(" create ")).length, 3);
+    assert.equal(commands.filter((command) => command.includes(" list ")).length, 4);
+  } finally {
+    process.env.PATH = originalPath;
+    delete process.env.BD_STATE;
+    delete process.env.COMMAND_LOG;
+    delete process.env.FAIL_SECOND;
+    await rm(path, { recursive: true, force: true });
+  }
+});
+
+test("post-commit bead close recovery verifies state before retrying", async () => {
+  const path = await mkdtemp(join(tmpdir(), "fake-bd-close-recovery-"));
+  const bin = join(path, "bin");
+  const stateFile = join(path, "state.json");
+  const log = join(path, "commands");
+  const repositoryPath = await makeRepository();
+  await mkdir(bin);
+  await writeFile(stateFile, JSON.stringify({ id: "factory-close", status: "open", closeCalls: 0, failOnce: true }));
+  await writeFile(join(bin, "bd"), `#!/usr/bin/env node
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+const state = JSON.parse(fs.readFileSync(process.env.BD_STATE, "utf8"));
+fs.appendFileSync(process.env.COMMAND_LOG, args.join(" ") + "\\n");
+if (args.includes("show")) console.log(JSON.stringify([{ id: state.id, status: state.status }]));
+if (args.includes("close")) {
+  state.closeCalls++;
+  state.status = "closed";
+  const fail = state.failOnce;
+  state.failOnce = false;
+  fs.writeFileSync(process.env.BD_STATE, JSON.stringify(state));
+  if (fail) { process.stderr.write("simulated lost close response"); process.exit(1); }
+}
+`, { mode: 0o755 });
+  const originalPath = process.env.PATH;
+  process.env.PATH = `${bin}:${originalPath}`;
+  process.env.BD_STATE = stateFile;
+  process.env.COMMAND_LOG = log;
+  try {
+    await writeFile(join(repositoryPath, "feature.txt"), "implemented\n");
+    let context: WorkflowContext | undefined;
+    const workflow: Workflow<{ prompt: string; repositoryPath: string }> = {
+      name: "Post-commit recovery",
+      description: "Keeps the commit reference if bead closure fails.",
+      startStep: "Commit",
+      initialMetadata: new Map([[BEAD_ID, "factory-close"]]),
+      steps: [
+        { name: "Commit", description: "Commits changes.", action: { name: "Commit", description: "Uses normal commit action.", execute: async (options) => { context = options.context; await commitAction.execute(options); } }, next: "Close feature bead" },
+        { name: "Close feature bead", description: "Closes after commit.", action: closeBeadAction },
+      ],
+    };
+    await assert.rejects(runWorkflow(workflow, { prompt: "Add recoverable feature", repositoryPath }), /simulated lost close response/);
+    assert.ok(context);
+    const partial = (await recentWorkflowRuns(100)).find(({ id }) => id === context!.id)!;
+    assert.equal(partial.status, "failed");
+    assert.equal(partial.metadata.beadId, "factory-close");
+    assert.equal(typeof partial.metadata.commitId, "string");
+    assert.equal(partial.steps.find(({ name }) => name === "Close feature bead")?.status, "failed");
+
+    await closeBeadAction.execute({ prompt: "Add recoverable feature", repositoryPath, context: context! });
+    assert.equal(context!.metadata.get(BEAD_CLOSED), true);
+    assert.equal(JSON.parse(await readFile(stateFile, "utf8")).closeCalls, 1);
+    assert.equal((await recentWorkflowRuns(100)).find(({ id }) => id === context!.id)?.metadata.beadClosed, true);
+  } finally {
+    process.env.PATH = originalPath;
+    delete process.env.BD_STATE;
+    delete process.env.COMMAND_LOG;
+    await rm(path, { recursive: true, force: true });
+    await rm(repositoryPath, { recursive: true, force: true });
+  }
+});
+
+test("review workflow is available alongside feature implementation", () => {
+  assert.ok(availableWorkflows.includes(reviewWorkflow));
+  assert.deepEqual(reviewWorkflow.steps.map(({ name }) => name), [
+    "Choose repository", "Choose closed bead", "Select review model", "Review implementation", "Create finding beads",
+  ]);
+  assert.ok(reviewWorkflow.steps.at(-1)?.preExecutionSwitch);
+});
+
 test("Beads checks and actions use repository-scoped commands and metadata", async () => {
   const path = await mkdtemp(join(tmpdir(), "fake-bd-"));
   const bin = join(path, "bin");
   const marker = join(path, "enabled");
   const log = join(path, "commands");
   await mkdir(bin);
-  await writeFile(join(bin, "bd"), `#!/bin/sh\nprintf '%s\\n' "$*" >> "$COMMAND_LOG"\ncase "$*" in\n  *where*) if [ -f "$BEADS_MARKER" ]; then exit 0; else echo 'no beads project found' >&2; exit 1; fi ;;\n  *create*) echo factory-abc ;;\nesac\n`, { mode: 0o755 });
+  await writeFile(join(bin, "bd"), `#!/bin/sh\nprintf '%s\\n' "$*" >> "$COMMAND_LOG"\ncase "$*" in\n  *where*) if [ -f "$BEADS_MARKER" ]; then exit 0; else echo 'no beads project found' >&2; exit 1; fi ;;\n  *list*) if [ -f "$BEAD_CREATED" ]; then echo '[{"id":"factory-abc","status":"open"}]'; else echo '[]'; fi ;;\n  *create*) touch "$BEAD_CREATED"; echo factory-abc ;;\n  *show*) echo '[{"id":"factory-abc","status":"open"}]' ;;\nesac\n`, { mode: 0o755 });
   const originalPath = process.env.PATH;
   process.env.PATH = `${bin}:${originalPath}`;
   process.env.BEADS_MARKER = marker;
+  process.env.BEAD_CREATED = join(path, "created");
   process.env.COMMAND_LOG = log;
   try {
-    const options = { prompt: "Add a thing", repositoryPath: path, metadata: new Map<string, unknown>() };
+    const options = { prompt: "Add a thing", repositoryPath: path, context: testContext() };
     assert.equal(typeof await beadsEnabledCheck.check(options), "string");
     await writeFile(marker, "enabled");
     assert.equal(await beadsEnabledCheck.check(options), true);
-    options.metadata.set(BEADS_ENABLED, true);
+    options.context.metadata.set(BEADS_ENABLED, true);
     await createBeadAction.execute(options);
-    assert.equal(options.metadata.get(BEAD_ID), "factory-abc");
+    assert.equal(options.context.metadata.get(BEAD_ID), "factory-abc");
+    const recoveredContext = testContext();
+    await createBeadAction.execute({ ...options, context: recoveredContext });
+    assert.equal(recoveredContext.metadata.get(BEAD_ID), "factory-abc");
     await closeBeadAction.execute(options);
+    assert.equal(options.context.metadata.get(BEAD_CLOSED), true);
     const commands = await readFile(log, "utf8");
-    assert.match(commands, /-C .* create --title Add a thing --description Add a thing --type feature --silent/);
+    assert.equal((commands.match(/create --title/g) ?? []).length, 1);
+    assert.match(commands, /-C .* create --title Add a thing --description Add a thing --type feature --external-ref software-factory-feature:/);
+    assert.match(commands, /-C .* list --all --external-ref software-factory-feature:/);
+    assert.match(commands, /-C .* show factory-abc --json/);
     assert.match(commands, /-C .* close factory-abc --reason Implemented and committed by software factory/);
   } finally {
     process.env.PATH = originalPath;
     delete process.env.BEADS_MARKER;
+    delete process.env.BEAD_CREATED;
     delete process.env.COMMAND_LOG;
     await rm(path, { recursive: true, force: true });
   }
 });
 
-test("clean repository check returns a pure pass or failure result", async () => {
+test("repository checks validate Git without requiring review targets to be clean", async () => {
   const path = await makeRepository();
-  const metadata = new Map<string, unknown>();
+  const context = testContext();
   try {
-    assert.equal(await cleanRepositoryCheck.check({ repositoryPath: path, prompt: "Feature", metadata }), true);
+    assert.equal(await reviewRepositoryCheck.check({ repositoryPath: path, context }), true);
+    assert.equal(await cleanRepositoryCheck.check({ repositoryPath: path, prompt: "Feature", context }), true);
     await writeFile(join(path, "dirty.txt"), "dirty");
-    assert.match(String(await cleanRepositoryCheck.check({ repositoryPath: path, prompt: "Feature", metadata })), /uncommitted changes/);
-    assert.equal(metadata.size, 0);
+    assert.equal(await reviewRepositoryCheck.check({ repositoryPath: path, context }), true);
+    assert.match(String(await cleanRepositoryCheck.check({ repositoryPath: path, prompt: "Feature", context })), /uncommitted changes/);
+    assert.equal(context.metadata.size, 0);
   } finally {
     await rm(path, { recursive: true, force: true });
   }
@@ -315,11 +662,17 @@ test("commit action creates a Conventional Commit with the metadata bead ID", as
     assert.equal(conventionalCommitMessage("Add profile settings"), "feat: add profile settings");
     assert.equal(conventionalCommitMessage("Add profile settings", "factory-abc"), "feat: add profile settings (factory-abc)");
     await writeFile(join(path, "feature.txt"), "done");
-    const metadata = new Map([[BEAD_ID, "factory-abc"]]);
-    await commitAction.execute({ prompt: "Add profile settings", repositoryPath: path, metadata });
+    const context = testContext(new Map([[BEAD_ID, "factory-abc"]]));
+    await commitAction.execute({ prompt: "Add profile settings", repositoryPath: path, context });
     const { stdout } = await execFileAsync("git", ["-C", path, "log", "-1", "--format=%s"]);
     assert.equal(stdout.trim(), "feat: add profile settings (factory-abc)");
-    await assert.rejects(async () => commitAction.execute({ prompt: "No changes", repositoryPath: path, metadata }), /no changes to commit/);
+    const { stdout: commitId } = await execFileAsync("git", ["-C", path, "rev-parse", "HEAD"]);
+    assert.equal(context.metadata.get(COMMIT_ID), commitId.trim());
+    await commitAction.execute({ prompt: "Add profile settings", repositoryPath: path, context });
+    const { stdout: headAfterRetry } = await execFileAsync("git", ["-C", path, "rev-parse", "HEAD"]);
+    assert.equal(headAfterRetry.trim(), commitId.trim());
+    const freshContext = testContext(new Map([[BEAD_ID, "factory-abc"]]));
+    await assert.rejects(async () => commitAction.execute({ prompt: "No changes", repositoryPath: path, context: freshContext }), /no changes to commit/);
   } finally {
     await rm(path, { recursive: true, force: true });
   }

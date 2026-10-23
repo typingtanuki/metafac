@@ -1,39 +1,48 @@
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { Action } from "../types.js";
-import { getReviewFeedback, PI_MODEL, REVIEW_APPROVED, REVIEW_FEEDBACK, REVIEW_RETRIES } from "../metadata.js";
+import { LAST_REVIEW_FEEDBACK, PI_MODEL, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, REVIEW_APPROVED, REVIEW_RETRIES } from "../metadata.js";
 import { requireFeaturePrompt, requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
 import type { selectPiModel } from "./implement-feature.js";
 
 type PiSelection = Awaited<ReturnType<typeof selectPiModel>>;
 
-export const reviewFeatureAction: Action<FactoryOptions> = {
-  name: "Review feature",
-  description: "Reviews the implementation and records approval or actionable feedback for graph routing.",
+export const reviewFeatureAction = (
+  scope: "quality" | "request" = "request",
+  reviewer: typeof reviewFeature = reviewFeature,
+): Action<FactoryOptions> => ({
+  name: scope === "quality" ? "Review code quality" : "Review request compliance",
+  description: scope === "quality" ? "Checks code quality and adherence to repository standards." : "Checks that the implementation matches the user's request.",
   async execute(options) {
-    const model = options.metadata.get(PI_MODEL) as PiSelection | undefined;
+    const model = options.context.metadata.get(PI_MODEL) as PiSelection | undefined;
     if (!model) throw new Error("Cannot review implementation: no pi model is recorded");
-    const result = await reviewFeature(
+    const feedbackKey = scope === "quality" ? QUALITY_REVIEW_FEEDBACK : REQUEST_REVIEW_FEEDBACK;
+    const previousFeedback = options.context.metadata.get(feedbackKey);
+    const priorFeedback = Array.isArray(previousFeedback) ? previousFeedback.filter((item): item is string => typeof item === "string") : [];
+    const result = await reviewer(
       requireFeaturePrompt(options),
       requireRepositoryPath(options),
       model,
-      getReviewFeedback(options.metadata),
+      priorFeedback,
+      scope,
     );
     const feedback = result.trim();
     if (!feedback) throw new Error("Reviewer returned an empty response");
     const approved = feedback === "OK";
-    options.metadata.set(REVIEW_APPROVED, approved);
+    options.context.metadata.set(REVIEW_APPROVED, approved);
     if (!approved) {
-      options.metadata.set(REVIEW_FEEDBACK, [...getReviewFeedback(options.metadata), feedback]);
-      options.metadata.set(REVIEW_RETRIES, Number(options.metadata.get(REVIEW_RETRIES) ?? 0) + 1);
+      options.context.metadata.set(feedbackKey, [...priorFeedback, feedback]);
+      options.context.metadata.set(LAST_REVIEW_FEEDBACK, feedback);
+      options.context.metadata.set(REVIEW_RETRIES, Number(options.context.metadata.get(REVIEW_RETRIES) ?? 0) + 1);
     }
   },
-};
+});
 
 export async function reviewFeature(
   prompt: string,
   repositoryPath: string,
   { model, modelRuntime }: Awaited<ReturnType<typeof selectPiModel>>,
   priorFeedback: string[],
+  scope: "quality" | "request" = "request",
 ): Promise<string> {
   const { session } = await createAgentSession({
     cwd: repositoryPath,
@@ -51,7 +60,7 @@ export async function reviewFeature(
 
   try {
     await session.prompt(
-      `Review the current working-tree changes for this request:\n${prompt}\n\n${priorFeedback.length ? `Previous review feedback (check whether each item was actually addressed; do not repeat resolved items):\n${priorFeedback.map((item, index) => `${index + 1}. ${item}`).join("\n")}\n\n` : ""}Inspect the diff and relevant surrounding code. Reply exactly "OK" only if the request is implemented and all outstanding feedback is addressed. Otherwise reply with "CHANGES_REQUIRED:" followed by a numbered list of specific, actionable corrections, citing file paths and exact expected behavior. Avoid vague advice and do not request work outside the original request.`,
+      `Review the current working-tree changes. ${scope === "quality" ? "Check code quality and adherence to repository standards only (readability, maintainability, conventions, and appropriate tests); do not assess whether the change fulfills the request." : `Check only whether the implementation fulfills the user's request; do not assess general code quality or standards. Request: ${prompt}`}\n\n${priorFeedback.length ? `Previous review feedback (check whether each item was actually addressed; do not repeat resolved items):\n${priorFeedback.map((item, index) => `${index + 1}. ${item}`).join("\n")}\n\n` : ""}Inspect the diff and relevant surrounding code. Reply exactly "OK" only if this review's criteria pass and outstanding feedback in this scope is addressed. Otherwise reply with "CHANGES_REQUIRED:" followed by a numbered list of specific, actionable corrections, citing file paths and exact expected behavior. Avoid vague advice and do not request work outside the original request.`,
     );
     const message = [...session.messages].reverse().find((entry) => entry.role === "assistant");
     if (!message || message.stopReason === "error" || message.stopReason === "aborted") {

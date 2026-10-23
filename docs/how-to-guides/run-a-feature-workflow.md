@@ -9,10 +9,10 @@ Use this guide as an operator runbook or as an agent procedure. The CLI prompts 
 3. Review the displayed step graph. Continue to run it or go back to choose another workflow.
 4. Provide workflow inputs when its input steps prompt you. For **Implement feature**, enter the feature request and target repository path.
 5. Select a model from the available pi model list when prompted.
-6. Follow the workflow output. The implementation is reviewed, and reviewer feedback is sent back to the developer for up to five retries.
-7. After review approval, inspect the commit in the target repository and run any project-specific checks yourself; the factory does not run them.
+6. Follow the workflow output. The implementation first receives a code-quality and standards review, then a separate request-compliance review. Feedback from either review is sent back to development; after five failed reviews total, the workflow fails.
+7. After both reviews approve, inspect the commit in the target repository and run any project-specific checks yourself; the factory does not run them.
 
-Cancel an Inquirer question with Ctrl+C. Avoid killing the process during a commit. If the process exits after creating a Beads issue but before closing it, the issue can remain open; check the issue in that repository before retrying.
+Cancel an Inquirer question with Ctrl+C. Avoid killing the process during a commit. If a run fails or is interrupted, inspect `pnpm start -- history` for its Bead and commit references, then verify them with `bd show <id>` and `git show <commit>`. History suggests manual recovery commands but never changes Beads state. An exact feature prompt reuses its matching open issue; do not rerun until you have checked the repository and issue.
 
 ## Agent procedure
 
@@ -24,14 +24,14 @@ When operating this factory on behalf of a user:
 4. Select an available model. Let the workflow make the requested changes in the target repository; do not make separate edits while the run is in progress.
 5. Let the clean-tree gate, implementation, and review loop run. Do not bypass the gate or claim review passed unless the workflow reports approval.
 6. If the workflow commits, report the commit subject and whether Beads was used. Remind the user that automated project checks are not run.
-7. If it fails or is interrupted, report the failing step. If an issue may have been created, inspect Beads in the target repository so an open issue is not mistaken for a completed feature.
+7. If it fails or is interrupted, report the failing step. Inspect `pnpm start -- history`, then verify any recorded commit and issue with `git show <commit>` and `bd show <id>` in the target repository before taking action.
 
-Do not automatically retry a failed workflow without checking repository status and any open Beads issue first. Do not overwrite, reset, or clean user changes.
+Do not automatically retry a failed workflow without checking repository status and Beads first. A matching open feature issue is reused; a matching closed issue stops creation for inspection. Do not overwrite, reset, or clean user changes.
 
 ## Expected outcomes
 
 - **Dirty repository:** workflow stops before implementation.
 - **No configured pi models:** model selection fails; configure credentials and retry.
-- **Reviewer requests changes:** its actionable feedback and previous feedback history are sent to the next implementation attempt. The loop stops after five retries if it does not converge.
+- **Either review requests changes:** its scoped actionable feedback and previous feedback history are sent to development. The workflow stops on the fifth rejected review, before a sixth retry cycle.
 - **Commit succeeds:** changes are committed with a generated `feat:` subject; when Beads is enabled, the Beads issue ID is included and the issue is closed afterward.
 - **Beads is not enabled:** the workflow skips issue creation and closure and commits without a Beads ID.

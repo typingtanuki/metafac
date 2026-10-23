@@ -1,6 +1,6 @@
 # Software Factory
 
-A TypeScript command-line tool that runs a feature request through a repository workflow: inspect Beads support, verify a clean Git tree, create a Beads issue when available, implement and review the change with the pi SDK, commit it, and close the issue.
+A TypeScript command-line tool with interactive repository workflows: implement a feature from a request, or review a closed Beads issue against the current implementation and open follow-up beads for gaps.
 
 ## Quick start
 
@@ -9,7 +9,7 @@ pnpm install
 pnpm start
 ```
 
-The CLI first lets you choose a workflow and review its step graph, then collects that workflow's inputs and asks for a pi model. See the [first-feature tutorial](docs/tutorials/first-feature.md).
+The CLI first lets you choose a workflow and review its step graph, then collects that workflow's inputs and asks for a pi model. Inspect recent run records with `pnpm start -- history`. See the [first-feature tutorial](docs/tutorials/first-feature.md).
 
 ## Documentation
 
@@ -18,6 +18,7 @@ The CLI first lets you choose a workflow and review its step graph, then collect
 
 ### How-to guides
 - [Run a feature workflow](docs/how-to-guides/run-a-feature-workflow.md) — written for both people and coding agents; the agent skill is at [`.agents/skills/software-factory/SKILL.md`](.agents/skills/software-factory/SKILL.md).
+- [Review implementation against a closed bead](docs/how-to-guides/review-closed-bead.md).
 
 ### Reference
 - [CLI and workflow reference](docs/reference/cli-and-workflow.md)

@@ -6,7 +6,7 @@ import type { FactoryOptions } from "./types.js";
 const beadsEnabledSwitch: Check<FactoryOptions> = {
   name: "Beads enabled",
   description: "Runs issue creation only when the detection step recorded an enabled Beads workspace.",
-  check: ({ metadata }) => metadata.get(BEADS_ENABLED) === true ? true : "Beads are not enabled.",
+  check: ({ context }) => context.metadata.get(BEADS_ENABLED) === true ? true : "Beads are not enabled.",
 };
 
 export const createBeadStep: Step<FactoryOptions> = {

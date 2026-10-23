@@ -6,7 +6,7 @@ import type { FactoryOptions } from "./types.js";
 const beadCreatedSwitch: Check<FactoryOptions> = {
   name: "Bead created",
   description: "Runs issue closure only if this workflow created an issue in an enabled Beads workspace.",
-  check: ({ metadata }) => metadata.get(BEADS_ENABLED) === true && typeof metadata.get(BEAD_ID) === "string"
+  check: ({ context }) => context.metadata.get(BEADS_ENABLED) === true && typeof context.metadata.get(BEAD_ID) === "string"
     ? true
     : "No Beads issue was created.",
 };

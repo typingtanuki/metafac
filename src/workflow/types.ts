@@ -1,7 +1,35 @@
 export type CheckResult = true | string;
 export type WorkflowMetadata = Map<string, unknown>;
-export type CheckOptions<T extends object> = Readonly<Partial<T>> & { metadata: ReadonlyMap<string, unknown> };
-export type ActionOptions<T extends object> = Partial<T> & { metadata: WorkflowMetadata };
+export type StepRunStatus = "running" | "succeeded" | "skipped" | "failed" | "cancelled";
+export type WorkflowRunStatus = "running" | "succeeded" | "failed" | "cancelled";
+
+export type StepRunRecord = {
+  name: string;
+  attempt: number;
+  status: StepRunStatus;
+  startedAt: string;
+  finishedAt?: string;
+  error?: string;
+};
+
+export type WorkflowContext = {
+  id: string;
+  workflowName: string;
+  startedAt: string;
+  finishedAt?: string;
+  status: WorkflowRunStatus;
+  error?: string;
+  steps: StepRunRecord[];
+  metadata: WorkflowMetadata;
+};
+
+export type WorkflowContextView = Omit<Readonly<WorkflowContext>, "metadata" | "steps"> & {
+  metadata: ReadonlyMap<string, unknown>;
+  steps: readonly Readonly<StepRunRecord>[];
+};
+
+export type CheckOptions<T extends object> = Readonly<Partial<T>> & { context: WorkflowContextView };
+export type ActionOptions<T extends object> = Partial<T> & { context: WorkflowContext };
 
 export type Check<T extends object> = {
   name: string;

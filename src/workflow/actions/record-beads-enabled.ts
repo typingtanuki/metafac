@@ -5,7 +5,7 @@ import type { FactoryOptions } from "../steps/types.js";
 export const recordBeadsEnabledAction: Action<FactoryOptions> = {
   name: "Record Beads availability",
   description: "Stores that Beads is enabled so later workflow steps can use it.",
-  execute({ metadata }) {
-    metadata.set(BEADS_ENABLED, true);
+  execute({ context }) {
+    context.metadata.set(BEADS_ENABLED, true);
   },
 };

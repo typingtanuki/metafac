@@ -5,5 +5,5 @@ import type { FactoryOptions } from "../steps/types.js";
 export const reviewApprovedCheck: Check<FactoryOptions> = {
   name: "Reviewer approved implementation",
   description: "Routes an approved implementation to commit and requested changes back to development.",
-  check: ({ metadata }) => metadata.get(REVIEW_APPROVED) === true ? true : "Reviewer requested changes.",
+  check: ({ context }) => context.metadata.get(REVIEW_APPROVED) === true ? true : "Reviewer requested changes.",
 };

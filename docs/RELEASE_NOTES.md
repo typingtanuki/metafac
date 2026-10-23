@@ -26,3 +26,5 @@ This project has no Git tags or published release boundaries yet. The entries be
 - Split step declarations, pure checks, and state-changing actions into separate workflow folders; added validation and tests for skip, failure, and dependency behavior.
 - Added workflow selection and graph confirmation before execution; moved feature prompt and repository path collection into Inquirer-backed workflow steps.
 - Split implementation and review into separate steps and routed feedback retries through a bounded graph cycle.
+- Added a persistent per-run context with step outcomes, a privacy-filtered local history capped at 100 records, and `pnpm start -- history` with manual recovery instructions.
+- Checkpointed Beads and commit references; made finding creation idempotent across retries and feature-bead closure safe to retry after partial failure.

@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { Action } from "../types.js";
-import { BEAD_ID } from "../metadata.js";
+import { BEAD_ID, COMMIT_ID } from "../metadata.js";
+import { checkpointWorkflowRun } from "../run-store.js";
 import { requireFeaturePrompt, requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
 
 const execFileAsync = promisify(execFile);
@@ -19,13 +20,23 @@ export const commitAction: Action<FactoryOptions> = {
   async execute(options) {
     const repositoryPath = requireRepositoryPath(options);
     const prompt = requireFeaturePrompt(options);
-    const { metadata } = options;
-    const beadId = metadata.get(BEAD_ID);
+    const beadId = options.context.metadata.get(BEAD_ID);
     const message = conventionalCommitMessage(prompt, typeof beadId === "string" ? beadId : undefined);
+    const previousCommitId = options.context.metadata.get(COMMIT_ID);
+    if (typeof previousCommitId === "string") {
+      await execFileAsync("git", ["-C", repositoryPath, "cat-file", "-e", `${previousCommitId}^{commit}`]);
+      const { stdout: remainingChanges } = await execFileAsync("git", ["-C", repositoryPath, "status", "--porcelain"]);
+      if (remainingChanges.trim()) throw new Error(`Run already recorded commit ${previousCommitId}, but repository changes remain; inspect them before recovering`);
+      console.log(`Already committed: ${previousCommitId}`);
+      return;
+    }
     await execFileAsync("git", ["-C", repositoryPath, "add", "-A"]);
     const { stdout } = await execFileAsync("git", ["-C", repositoryPath, "status", "--porcelain"]);
     if (!stdout.trim()) throw new Error("Implementation produced no changes to commit");
     await execFileAsync("git", ["-C", repositoryPath, "commit", "-m", message]);
+    const { stdout: commitId } = await execFileAsync("git", ["-C", repositoryPath, "rev-parse", "HEAD"]);
+    options.context.metadata.set(COMMIT_ID, commitId.trim());
+    await checkpointWorkflowRun(options.context);
     console.log(`Committed: ${message}`);
   },
 };

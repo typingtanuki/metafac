@@ -5,16 +5,17 @@
 - Node.js 22.19 or newer (required by the pi coding-agent package).
 - pnpm for the documented install and scripts.
 - pi credentials for at least one available model.
-- The `bd` CLI is needed for Beads issue tracking. If it is missing or no workspace is found, the Beads detection switch skips issue management and logs the reason.
+- The `bd` CLI is needed for Beads issue tracking. **Implement feature** skips its optional Beads lifecycle when no workspace is found; **Review closed feature bead** requires a Beads workspace with at least one closed issue.
 
 | Command | Purpose |
 | --- | --- |
 | `pnpm install` | Install dependencies. |
-| `pnpm start` | Run the interactive feature workflow. |
+| `pnpm start` | Choose and run an interactive feature or implementation-review workflow. |
+| `pnpm start -- history [limit]` | Inspect recent workflow runs (10 by default; at most the newest 100 are retained). |
 | `pnpm typecheck` | Run TypeScript type checking. |
 | `pnpm test` | Run the Node.js test suite through `tsx`. |
 
-The CLI first prompts for a workflow, displays its name, description, and graph, and asks whether to continue or go back. The selected workflow then runs its input steps. **Implement feature** asks for the feature prompt and target repository path before repository checks, and asks for one pi model inside development. There are no positional CLI arguments.
+The CLI first prompts for a workflow, displays its name, description, and graph, and asks whether to continue or go back. The selected workflow then runs its input steps. **Implement feature** asks for the feature prompt and target repository path before repository checks, and asks for one pi model inside development. **Review closed feature bead** asks for a repository, a closed bead, and one pi model. There are no positional CLI arguments.
 
 ## Workflow steps
 
@@ -28,34 +29,45 @@ The workflow is defined in `src/workflow/feature-workflow.ts`; its step objects 
 | `Check clean repository` | A pre-execution gate uses Git to validate the repository and rejects staged, unstaged, or untracked changes. |
 | `Create feature bead` | A pre-execution switch checks the Beads metadata; when enabled, its action creates a `feature` bead with the prompt as its description and stores its ID. |
 | `Develop feature` | Its action selects one pi model, implements the request once, then routes to the separate review step. On graph re-entry it uses the feedback recorded in metadata. |
-| `Review feature` | Its action reviews one implementation and records approval or feedback. A post-execution gate enforces at most five retries; a graph transition routes approval to commit or feedback back to development. |
+| `Review code quality` | Checks code quality and repository standards. Approval advances to request-compliance review; feedback returns to development. |
+| `Review request compliance` | Checks whether the implementation fulfills the user's request. Approval advances to commit; feedback returns to development. Review failures across both steps are limited to five before the workflow fails. |
 | `Commit feature` | Its action stages all target-repository changes and commits them with a generated Conventional Commit subject. When available, the Beads ID is appended in parentheses. |
 | `Close feature bead` | A pre-execution switch checks that an issue ID exists; its action closes the issue after a successful commit. |
 
 A failed gate or action stops the workflow. A switch that returns an explanation skips that step, then execution follows its configured `next` edge. Therefore a failed commit does not close a bead. If closing the bead fails after the Git commit, the code is committed but the workflow reports failure and the bead may remain open.
 
+## Review closed feature bead workflow
+
+This workflow lives in `src/workflow/review-workflow.ts`. It lists `bd` issues with status `closed` from the selected repository, loads the selected issue details, and uses a pi model with read-only repository tools to assess the current checkout (including working-tree changes) against the bead description, acceptance criteria, and design. The model must return a JSON array of findings; an invalid response fails before any follow-up issue is created. Each finding becomes an open priority-2 `bug` bead linked to the reviewed bead with `discovered-from`. If there are no findings, the creation step is skipped. It does not modify the source repository or the selected closed bead.
+
 ## Workflow composition API
 
 A `Workflow<T>` in `src/workflow/types.ts` has a name, description, a `startStep`, and a graph of named `Step<T>` values. Every step has a description, optional `next` edge or conditional transition, and one or more stages: pre-execution gate, pre-execution switch, action, or post-execution gate. TypeScript requires at least one stage; the runner also validates names, graph edges, and stage presence at runtime. `src/workflow/catalog.ts` lists workflows shown at startup, and the user can review a text rendering of each graph before execution.
 
-A `Check<T>` has a name, description, and `check(options)` function. It returns `true` for pass or a non-empty explanation string for failure/skip. Checks receive `metadata` as a `ReadonlyMap` and must not mutate system state. For a gate, a string fails the workflow; for a switch, a string skips that step and allows dependent steps to continue.
+A `Check<T>` has a name, description, and `check(options)` function. It returns `true` for pass or a non-empty explanation string for failure/skip. Checks receive a read-only `context` view, including metadata as a `ReadonlyMap`, and must not mutate system state. For a gate, a string fails the workflow; for a switch, a string skips that step and allows dependent steps to continue.
 
-An `Action<T>` has a name, description, and `execute(options)` function. It receives exactly one options object, containing the workflow input fields and mutable metadata. Actions may change the system or throw to fail the workflow.
+An `Action<T>` has a name, description, and `execute(options)` function. It receives exactly one options object, containing the workflow input fields and mutable `context`. Actions may change the system or throw to fail the workflow.
 
-`runWorkflow(workflow, input)` creates per-run metadata from `workflow.initialMetadata` and passes the input plus metadata to every check and action. The runner follows explicit `next` edges; conditional transitions route on a pure check's pass/failure result. Cycles are allowed and bounded by `maxStepExecutions` (default 100). The feature workflow starts with `beadsEnabled=false`; the detecting step records true when its switch passes and its action runs.
+`runWorkflow(workflow, input)` creates a `WorkflowContext` with a stable run ID, timestamps, terminal status, step-attempt history, and a metadata map initialized from `workflow.initialMetadata`. Actions receive the mutable context; checks receive a read-only context view. The runner follows explicit `next` edges; conditional transitions route on a pure check's pass/failure result. Cycles are allowed and bounded by `maxStepExecutions` (default 100). The feature workflow starts with `beadsEnabled=false`; the detecting step records true in `context.metadata` when its switch passes and its action runs.
 
-`WorkflowMetadata` is `Map<string, unknown>`. Existing keys are exported from `src/workflow/metadata.ts`:
+Run records are stored atomically under `~/.software-factory/runs/` (or `SOFTWARE_FACTORY_RUNS_DIR` when set), with private file permissions; the newest 100 are kept. `pnpm start -- history [limit]` lists recent status, step attempts, safe references, and manual recovery instructions for incomplete runs. Bead and commit IDs are checkpointed immediately after creation. Repeating an exact feature prompt reuses its matching open issue; finding creation uses a stable external reference to avoid duplicates when the same finding is retried, and closure checks whether a bead is already closed before issuing another close. These lookups are not atomic across concurrent runs. History persists only allowlisted references, review counters, and the selected provider/model identifier: prompts, model runtime objects, reviewer feedback, and arbitrary metadata are excluded. Error messages are truncated and common credential patterns are redacted. History persistence is best-effort and cannot change a workflow's success or failure.
+
+`WorkflowMetadata` is `Map<string, unknown>` held at `context.metadata`. Existing keys are exported from `src/workflow/metadata.ts`:
 
 | Key constant | Stored value | Consumer |
 | --- | --- | --- |
-| `BEADS_ENABLED` (`"beadsEnabled"`) | boolean | `create-bead` and `close-bead` |
-| `BEAD_ID` (`"beadId"`) | string, when created | commit and close steps |
-| `PI_MODEL` (`"piModel"`) | selected model and runtime | development and review steps |
-| `REVIEW_APPROVED` (`"reviewApproved"`) | boolean | review transition |
-| `REVIEW_FEEDBACK` (`"reviewFeedback"`) | string array | next development attempt and reviewer context |
-| `REVIEW_RETRIES` (`"reviewRetries"`) | number | review retry-limit gate |
+| `BEADS_ENABLED` (`"beadsEnabled"`) | boolean | `create-bead` and `close-bead`; persisted in run history |
+| `BEAD_ID` (`"beadId"`) | string, when selected or created | commit, close, and run-history reference |\n| `BEAD_CLOSED` (`"beadClosed"`) | boolean, after verified closure | recovery state and run history |
+| `PI_MODEL` (`"piModel"`) | selected model and runtime | development and review steps; only provider/model identifier is persisted |
+| `REVIEW_APPROVED` (`"reviewApproved"`) | boolean | current review transition |
+| `QUALITY_REVIEW_FEEDBACK` (`"qualityReviewFeedback"`) | string array | quality reviewer context and next development attempt |
+| `REQUEST_REVIEW_FEEDBACK` (`"requestReviewFeedback"`) | string array | request-compliance reviewer context and next development attempt |
+| `LAST_REVIEW_FEEDBACK` (`"lastReviewFeedback"`) | string | details from the most recent rejected review, shown if the retry gate fails |
+| `REVIEW_RETRIES` (`"reviewRetries"`) | number | shared retry-limit gate across both review steps; persisted |
+| `COMMIT_ID` (`"commitId"`) | string | commit reference in run history |
+| `FINDING_BEAD_IDS` (`"findingBeadIds"`) | string array | created review-finding references in run history |
 
-Connect steps with `next` edges; conditional transitions name both pass and failure destinations. Metadata is shared by all steps, so graph paths should route through each producer before a consumer.
+Connect steps with `next` edges; conditional transitions name both pass and failure destinations. Context metadata is shared by all steps, so graph paths should route through each producer before a consumer.
 
 ## Commit format
 

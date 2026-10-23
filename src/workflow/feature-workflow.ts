@@ -1,10 +1,10 @@
 import type { Workflow } from "./types.js";
-import { BEADS_ENABLED, REVIEW_APPROVED, REVIEW_FEEDBACK, REVIEW_RETRIES } from "./metadata.js";
+import { BEADS_ENABLED, LAST_REVIEW_FEEDBACK, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, REVIEW_APPROVED, REVIEW_RETRIES } from "./metadata.js";
 import { beadsDetectionStep } from "./steps/beads-detection.js";
 import { cleanRepositoryStep } from "./steps/clean-repository.js";
 import { createBeadStep } from "./steps/create-bead.js";
 import { developFeatureStep } from "./steps/develop-feature.js";
-import { reviewFeatureStep } from "./steps/review-feature.js";
+import { reviewCodeQualityStep, reviewRequestComplianceStep } from "./steps/review-feature.js";
 import { commitStep } from "./steps/commit.js";
 import { closeBeadStep } from "./steps/close-bead.js";
 import { promptForFeatureStep } from "./steps/prompt-for-feature.js";
@@ -19,8 +19,10 @@ export const featureWorkflow: Workflow<FactoryOptions> = {
   initialMetadata: new Map<string, unknown>([
     [BEADS_ENABLED, false],
     [REVIEW_APPROVED, false],
-    [REVIEW_FEEDBACK, []],
+    [QUALITY_REVIEW_FEEDBACK, []],
+    [REQUEST_REVIEW_FEEDBACK, []],
+    [LAST_REVIEW_FEEDBACK, ""],
     [REVIEW_RETRIES, 0],
   ]),
-  steps: [promptForFeatureStep, promptForRepositoryStep, beadsDetectionStep, cleanRepositoryStep, createBeadStep, developFeatureStep, reviewFeatureStep, commitStep, closeBeadStep],
+  steps: [promptForFeatureStep, promptForRepositoryStep, beadsDetectionStep, cleanRepositoryStep, createBeadStep, developFeatureStep, reviewCodeQualityStep, reviewRequestComplianceStep, commitStep, closeBeadStep],
 };

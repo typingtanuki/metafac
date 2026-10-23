@@ -17,11 +17,11 @@ export const developFeatureAction: Action<FactoryOptions> = {
   async execute(options) {
     const prompt = requireFeaturePrompt(options);
     const repositoryPath = requireRepositoryPath(options);
-    let selectedModel = options.metadata.get(PI_MODEL) as PiSelection | undefined;
+    let selectedModel = options.context.metadata.get(PI_MODEL) as PiSelection | undefined;
     if (!selectedModel) {
       selectedModel = await selectPiModel();
-      options.metadata.set(PI_MODEL, selectedModel);
+      options.context.metadata.set(PI_MODEL, selectedModel);
     }
-    await implementFeature(implementationPrompt(prompt, getReviewFeedback(options.metadata)), repositoryPath, selectedModel);
+    await implementFeature(implementationPrompt(prompt, getReviewFeedback(options.context.metadata)), repositoryPath, selectedModel);
   },
 };

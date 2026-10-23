@@ -1,6 +1,6 @@
 # Persist workflow execution history
 
-**Status:** Proposed; not scheduled.
+**Status:** Complete.
 
 ## Problem
 
@@ -8,10 +8,12 @@ Workflow metadata and step output exist only during a process run. After interru
 
 ## Scope
 
-Define a small local record of run identity, step transitions, selected model, bead ID when present, and terminal status. Keep prompt and model output storage privacy-conscious and configurable; do not persist sensitive credentials.
+The runner now creates a persistent `WorkflowContext` with run identity, timestamps, step attempts, terminal status, and mutable step metadata. It stores an allowlisted subset of metadata and Beads/commit references locally; prompts, model runtime objects, reviewer feedback, and arbitrary metadata are not written. Only the selected provider/model identifier is retained.
 
 ## Acceptance criteria
 
-- Users can identify which steps completed or failed for a run.
+- Users can inspect recent runs with `pnpm start -- history [limit]` and identify completed, skipped, running, or failed step attempts.
 - Records support diagnosing an interrupted run without pretending it can safely resume automatically.
-- Sensitive values are excluded, and retention/cleanup behavior is documented.
+- Records are atomically updated under `~/.software-factory/runs/` (override with `SOFTWARE_FACTORY_RUNS_DIR`), private to the user, and capped at 100.
+- Prompts, model runtime objects, and arbitrary metadata are excluded; only the selected provider/model identifier is retained, and common credential patterns are redacted from truncated error messages.
+- Persistence failures warn but do not change the workflow result.

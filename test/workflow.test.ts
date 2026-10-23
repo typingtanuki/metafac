@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { writeFile } from "node:fs/promises";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { BEAD_ID, BEADS_ENABLED, closeFeatureBead, createFeatureBead, detectBeads } from "../src/beads.js";
 import { commitChanges, conventionalCommitMessage } from "../src/commit.js";
 import { assertCleanRepository } from "../src/git.js";
 import { runReviewLoop, runWorkflow } from "../src/workflow.js";
@@ -57,6 +57,47 @@ test("review loop aborts after five implementation retries", async () => {
   assert.equal(reviews, 6);
 });
 
+test("workflow metadata is shared between ordered steps", async () => {
+  const seen: unknown[] = [];
+  await runWorkflow(
+    [
+      { id: "detect", run: async (_context, metadata) => { metadata.set(BEADS_ENABLED, true); } },
+      { id: "create", dependsOn: ["detect"], run: async (_context, metadata) => { metadata.set(BEAD_ID, "factory-abc"); } },
+      { id: "commit", dependsOn: ["create"], run: async (_context, metadata) => { seen.push(metadata.get(BEAD_ID)); } },
+    ],
+    {},
+  );
+  assert.deepEqual(seen, ["factory-abc"]);
+});
+
+test("Beads detection, create and close use repository-scoped bd commands", async () => {
+  const path = await mkdtemp(join(tmpdir(), "fake-bd-"));
+  const bin = join(path, "bin");
+  const marker = join(path, "enabled");
+  const log = join(path, "commands");
+  await mkdir(bin);
+  await writeFile(join(bin, "bd"), `#!/bin/sh\nprintf '%s\\n' "$*" >> "$COMMAND_LOG"\ncase "$*" in\n  *where*) if [ -f "$BEADS_MARKER" ]; then exit 0; else echo 'no beads project found' >&2; exit 1; fi ;;\n  *create*) echo factory-abc ;;\nesac\n`, { mode: 0o755 });
+  const originalPath = process.env.PATH;
+  process.env.PATH = `${bin}:${originalPath}`;
+  process.env.BEADS_MARKER = marker;
+  process.env.COMMAND_LOG = log;
+  try {
+    assert.equal(await detectBeads(path), false);
+    await writeFile(marker, "enabled");
+    assert.equal(await detectBeads(path), true);
+    assert.equal(await createFeatureBead(path, "Add a thing"), "factory-abc");
+    await closeFeatureBead(path, "factory-abc");
+    const commands = await readFile(log, "utf8");
+    assert.match(commands, /-C .* create --title Add a thing --description Add a thing --type feature --silent/);
+    assert.match(commands, /-C .* close factory-abc --reason Implemented and committed by software factory/);
+  } finally {
+    process.env.PATH = originalPath;
+    delete process.env.BEADS_MARKER;
+    delete process.env.COMMAND_LOG;
+    await rm(path, { recursive: true, force: true });
+  }
+});
+
 test("workflow logs each step transition", async () => {
   const logs: string[] = [];
   const originalLog = console.log;
@@ -101,6 +142,7 @@ test("commit tool creates a Conventional Commit and handles missing changes", as
   const path = await makeRepository();
   try {
     assert.equal(conventionalCommitMessage("Add profile settings"), "feat: add profile settings");
+    assert.equal(conventionalCommitMessage("Add profile settings", "factory-abc"), "feat: add profile settings (factory-abc)");
     await writeFile(join(path, "feature.txt"), "done");
     assert.equal(await commitChanges(path, "Add profile settings"), "feat: add profile settings");
     const { stdout } = await execFileAsync("git", ["-C", path, "log", "-1", "--format=%s"]);

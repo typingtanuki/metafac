@@ -1,4 +1,5 @@
 import { input } from "@inquirer/prompts";
+import { BEAD_ID, BEADS_ENABLED, closeFeatureBead, createFeatureBead, detectBeads } from "./beads.js";
 import { commitChanges } from "./commit.js";
 import { assertCleanRepository } from "./git.js";
 import { implementFeature, selectModel } from "./implement.js";
@@ -17,14 +18,30 @@ async function main(): Promise<void> {
     await runWorkflow(
       [
         {
+          id: "detect-beads",
+          run: async ({ repositoryPath }, metadata) => {
+            metadata.set(BEADS_ENABLED, await detectBeads(repositoryPath));
+          },
+        },
+        {
           id: "clean-repository",
+          dependsOn: ["detect-beads"],
           run: async ({ repositoryPath }) => {
             await assertCleanRepository(repositoryPath);
           },
         },
         {
-          id: "select-model",
+          id: "create-bead",
           dependsOn: ["clean-repository"],
+          run: async ({ prompt, repositoryPath }, metadata) => {
+            if (metadata.get(BEADS_ENABLED) === true) {
+              metadata.set(BEAD_ID, await createFeatureBead(repositoryPath, prompt));
+            }
+          },
+        },
+        {
+          id: "select-model",
+          dependsOn: ["create-bead"],
           run: async () => {
             implementation = await selectModel();
           },
@@ -52,9 +69,20 @@ async function main(): Promise<void> {
         {
           id: "commit",
           dependsOn: ["implement"],
-          run: async ({ prompt, repositoryPath }) => {
-            const message = await commitChanges(repositoryPath, prompt);
+          run: async ({ prompt, repositoryPath }, metadata) => {
+            const beadId = metadata.get(BEAD_ID);
+            const message = await commitChanges(repositoryPath, prompt, typeof beadId === "string" ? beadId : undefined);
             console.log(`Committed: ${message}`);
+          },
+        },
+        {
+          id: "close-bead",
+          dependsOn: ["commit"],
+          run: async ({ repositoryPath }, metadata) => {
+            const beadId = metadata.get(BEAD_ID);
+            if (metadata.get(BEADS_ENABLED) === true && typeof beadId === "string") {
+              await closeFeatureBead(repositoryPath, beadId);
+            }
           },
         },
       ],

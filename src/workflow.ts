@@ -23,15 +23,18 @@ export async function runReviewLoop(
   }
 }
 
+export type WorkflowMetadata = Map<string, unknown>;
+
 export type WorkflowNode<T> = {
   id: string;
   dependsOn?: string[];
-  run: (context: T) => Promise<void>;
+  run: (context: T, metadata: WorkflowMetadata) => Promise<void>;
 };
 
 export async function runWorkflow<T>(nodes: WorkflowNode<T>[], context: T): Promise<void> {
   const pending = new Map(nodes.map((node) => [node.id, node]));
   const completed = new Set<string>();
+  const metadata: WorkflowMetadata = new Map();
 
   while (pending.size) {
     const ready = [...pending.values()].filter((node) =>
@@ -41,7 +44,7 @@ export async function runWorkflow<T>(nodes: WorkflowNode<T>[], context: T): Prom
     for (const node of ready) {
       console.log(`[workflow] ${node.id}: started`);
       try {
-        await node.run(context);
+        await node.run(context, metadata);
       } catch (error) {
         console.error(`[workflow] ${node.id}: failed (${error instanceof Error ? error.message : String(error)})`);
         throw error;

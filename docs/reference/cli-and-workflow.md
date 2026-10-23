@@ -42,6 +42,10 @@ A failed gate or action stops the workflow. A switch that returns an explanation
 
 This workflow lives in `src/workflow/review-workflow.ts`. It lists `bd` issues with status `closed` from the selected repository, loads the selected issue details, selects the model under the `reviewer` identifier, and uses it with read-only repository tools to assess the current checkout (including working-tree changes) against the bead description, acceptance criteria, and design. The model must return a JSON array of findings; an invalid response fails before any follow-up issue is created. Each finding becomes an open priority-2 `bug` bead linked to the reviewed bead with `discovered-from`. If there are no findings, the creation step is skipped. It does not modify the source repository or the selected closed bead.
 
+## Host resource integration
+
+`src/integrations/system-resources.ts` exports read-only host snapshots (`getSystemResources`), filesystem capacity (`getDiskUsage`), workflow actions that store each result in metadata, and a pure minimum-available-space check. `examples/system-resources-workflow.ts` shows how to compose them into a typed workflow; `pnpm test` covers the structured results and check behavior.
+
 ## Workflow composition API
 
 A `Workflow<T>` in `src/workflow/types.ts` has a name, description, a `startStep`, and a graph of named `Step<T>` values. Every step has a description, optional `next` edge or conditional transition, and one or more stages: pre-execution gate, pre-execution switch, action, or post-execution gate. TypeScript requires at least one stage; the runner also validates names, graph edges, and stage presence at runtime. `src/workflow/catalog.ts` lists workflows shown at startup, and the user can review a text rendering of each graph before execution.

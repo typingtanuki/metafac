@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import test from "node:test";
+import { DISK_USAGE, SYSTEM_RESOURCES, collectDiskUsageAction, collectSystemResourcesAction, getDiskUsage, getSystemResources, minimumAvailableDiskCheck } from "../src/integrations/system-resources.js";
+import type { WorkflowContext } from "../src/workflow/types.js";
+import { systemResourcesWorkflow } from "../examples/system-resources-workflow.js";
+
+function workflowContext(): WorkflowContext {
+  return { id: "test", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map() };
+}
+
+test("system resource snapshot contains validated host values and is stored by its action", async () => {
+  const snapshot = getSystemResources();
+  assert.ok(snapshot.hostname.length > 0);
+  assert.ok(snapshot.cpuCount > 0);
+  assert.ok(snapshot.totalMemoryBytes > 0);
+  assert.ok(snapshot.freeMemoryBytes >= 0 && snapshot.freeMemoryBytes <= snapshot.totalMemoryBytes);
+  assert.ok(snapshot.loadAverage.every(Number.isFinite));
+
+  const context = workflowContext();
+  await collectSystemResourcesAction.execute({ context });
+  const collected = context.metadata.get(SYSTEM_RESOURCES) as typeof snapshot | undefined;
+  assert.ok(collected);
+  assert.equal(collected.cpuCount, snapshot.cpuCount);
+  assert.ok(collected.totalMemoryBytes > 0);
+  assert.equal(systemResourcesWorkflow.steps.length, 3);
+});
+
+test("disk usage returns structured filesystem data and the check reads metadata only", async () => {
+  const path = await mkdtemp(join(tmpdir(), "factory-disk-"));
+  try {
+    const usage = await getDiskUsage(path);
+    assert.equal(usage.path, resolve(path));
+    assert.ok(usage.totalBytes > 0);
+    assert.ok(usage.usedBytes >= 0);
+    assert.ok(usage.availableBytes >= 0);
+    assert.ok(usage.usedBytes + usage.availableBytes <= usage.totalBytes);
+    assert.ok(usage.capacityPercent >= 0 && usage.capacityPercent <= 100);
+    await assert.rejects(getDiskUsage("  "), /Disk path is required/);
+    await assert.rejects(getDiskUsage(join(path, "missing")));
+
+    const context = workflowContext();
+    await collectDiskUsageAction.execute({ context, diskPath: path });
+    assert.equal((context.metadata.get(DISK_USAGE) as typeof usage).path, usage.path);
+    const checkContext = { ...context, metadata: context.metadata };
+    const storedUsage = context.metadata.get(DISK_USAGE);
+    assert.equal(minimumAvailableDiskCheck.check({ context: checkContext, minimumAvailableBytes: 0 }), true);
+    assert.match(String(minimumAvailableDiskCheck.check({ context: checkContext, minimumAvailableBytes: Number.MAX_SAFE_INTEGER })), /Only .* bytes are available/);
+    assert.equal(context.metadata.get(DISK_USAGE), storedUsage);
+  } finally {
+    await rm(path, { recursive: true, force: true });
+  }
+});

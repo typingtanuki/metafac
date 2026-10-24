@@ -71,14 +71,15 @@ test("Jira adapter uses authenticated REST requests for create, read, and close"
   Object.assign(process.env, { JIRA_URL: "https://jira.example.test", JIRA_PROJECT: "OPS", JIRA_EMAIL: "agent@example.test", JIRA_API_TOKEN: "secret-token" });
   try {
     const requests: Array<{ url: string; method: string }> = [];
-    let status = "Open";
+    let status = "Not Done";
+    let statusCategory = "indeterminate";
     const tracker = createTaskTracker("jira", { request: async (input, init) => {
       const url = String(input); const method = init?.method ?? "GET"; requests.push({ url, method });
       if (method === "POST" && url.endsWith("/issue")) return Response.json({ key: "OPS-1" }, { status: 201 });
       if (url.includes("/transitions") && method === "GET") return Response.json({ transitions: [{ id: "done", name: "Done" }] });
-      if (url.includes("/transitions") && method === "POST") { status = "Done"; return new Response(null, { status: 204 }); }
+      if (url.includes("/transitions") && method === "POST") { status = "Done"; statusCategory = "done"; return new Response(null, { status: 204 }); }
       if (method === "POST") return new Response(null, { status: 204 });
-      return Response.json({ key: "OPS-1", fields: { summary: "Build", status: { name: status } } });
+      return Response.json({ key: "OPS-1", fields: { summary: "Build", status: { name: status, statusCategory: { key: statusCategory } } } });
     } });
     assert.equal((await tracker.create({ repositoryPath: path, title: "Build" })).id, "OPS-1");
     assert.equal((await tracker.read({ repositoryPath: path, taskId: "OPS-1" })).title, "Build");

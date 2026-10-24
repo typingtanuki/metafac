@@ -10,7 +10,7 @@ const MAX_OUTPUT = 1024 * 1024;
 export const TASK_TRACKER_RESULT = "taskTrackerResult";
 
 export type TaskTrackerProvider = "beads" | "github-projects" | "jira";
-export type TaskRecord = { id: string; title: string; status: string; url?: string };
+export type TaskRecord = { id: string; title: string; status: string; statusCategory?: string; url?: string };
 export type TaskTrackerOptions = {
   repositoryPath: string;
   title?: string;
@@ -214,7 +214,7 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
         return { id: item.id, title: item.content?.title ?? "", status: item.content?.state?.toLowerCase() ?? "open", url: item.content?.url };
       }
       const result = await jiraRequest(options, config, runtime, "GET", `/issue/${encodeURIComponent(id)}?fields=summary,status`);
-      return { id: result.key, title: result.fields.summary, status: result.fields.status.name, url: `${config.taskTracker?.jiraUrl ?? process.env.JIRA_URL}/browse/${result.key}` };
+      return { id: result.key, title: result.fields.summary, status: result.fields.status.name, statusCategory: result.fields.status.statusCategory?.key, url: `${config.taskTracker?.jiraUrl ?? process.env.JIRA_URL}/browse/${result.key}` };
     },
     async close(options) {
       const current = await this.read(options);
@@ -233,7 +233,7 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
         const result = await response.json() as any;
         if (result.errors?.length) throw new Error("GitHub Projects close failed; verify project access and token permissions");
       }
-      else if (provider === "jira" && !/done|close|resolve|complete/i.test(current.status)) {
+      else if (provider === "jira" && current.statusCategory !== "done") {
         const config = await configFor(options.repositoryPath);
         const transitions = await jiraRequest(options, config, runtime, "GET", `/issue/${encodeURIComponent(current.id)}/transitions`);
         const close = transitions.transitions?.find((item: any) => /done|close|resolve/i.test(item.name));

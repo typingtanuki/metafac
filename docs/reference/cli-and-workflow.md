@@ -46,6 +46,10 @@ This workflow lives in `src/workflow/review-workflow.ts`. It lists `bd` issues w
 
 `src/integrations/system-resources.ts` exports read-only host snapshots (`getSystemResources`), filesystem capacity (`getDiskUsage`), workflow actions that store each result in metadata, and a pure minimum-available-space check. `examples/system-resources-workflow.ts` shows how to compose them into a typed workflow; `pnpm test` covers the structured results and check behavior.
 
+## Host diagnostics
+
+`src/integrations/host-diagnostics.ts` combines the resource snapshot with a bounded process listing (`ps -eo pid=,comm=` on POSIX or `tasklist /FO CSV /NH` on Windows). It records only process IDs and names, not command-line arguments. The action stores results in workflow metadata; `processCountCheck` is pure. `examples/host-diagnostics-workflow.ts` demonstrates the composition.
+
 ## SSH integration
 
 `src/integrations/ssh.ts` exports a readiness check, remote-command action, and upload/download actions. They use the user's existing OpenSSH config or agent credentials, require strict known-host verification, disable agent forwarding, and impose a maximum five-minute process timeout. A remote command is intentionally interpreted by the remote shell; use only explicit trusted commands. File-transfer paths are restricted to absolute remote paths without shell metacharacters. `examples/ssh-workflow.ts` shows the typed workflow composition; tests use fake `ssh`/`scp` executables and never contact a host.

@@ -50,6 +50,10 @@ This workflow lives in `src/workflow/review-workflow.ts`. It lists `bd` issues w
 
 `src/integrations/host-diagnostics.ts` combines the resource snapshot with a bounded process listing (`ps -eo pid=,comm=` on POSIX or `tasklist /FO CSV /NH` on Windows). It records only process IDs and names, not command-line arguments. The action stores results in workflow metadata; `processCountCheck` is pure. `examples/host-diagnostics-workflow.ts` demonstrates the composition.
 
+## Network diagnostics
+
+`src/integrations/network-diagnostics.ts` exposes bounded DNS resolution and TCP-handshake probes that return structured success/error results instead of interpolating into a shell. The paired checks read those results from workflow metadata; actions execute the probes. `examples/network-diagnostics-workflow.ts` composes DNS validation before the TCP probe.
+
 ## SSH integration
 
 `src/integrations/ssh.ts` exports a readiness check, remote-command action, and upload/download actions. They use the user's existing OpenSSH config or agent credentials, require strict known-host verification, disable agent forwarding, and impose a maximum five-minute process timeout. A remote command is intentionally interpreted by the remote shell; use only explicit trusted commands. File-transfer paths are restricted to absolute remote paths without shell metacharacters. `examples/ssh-workflow.ts` shows the typed workflow composition; tests use fake `ssh`/`scp` executables and never contact a host.

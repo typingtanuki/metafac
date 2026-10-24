@@ -58,6 +58,13 @@ This workflow lives in `src/workflow/review-workflow.ts`. It lists `bd` issues w
 
 `src/integrations/ssh.ts` exports a readiness check, remote-command action, and upload/download actions. They use the user's existing OpenSSH config or agent credentials, require strict known-host verification, disable agent forwarding, and impose a maximum five-minute process timeout. A remote command is intentionally interpreted by the remote shell; use only explicit trusted commands. File-transfer paths are restricted to absolute remote paths without shell metacharacters. `examples/ssh-workflow.ts` shows the typed workflow composition; tests use fake `ssh`/`scp` executables and never contact a host.
 
+## Workflow authoring guides
+
+- [Add a workflow step](../how-to-guides/add-a-workflow-step.md)
+- [Write a pure check](../how-to-guides/write-pure-checks.md)
+- [Write a workflow action](../how-to-guides/write-workflow-actions.md)
+- [Compose and register a workflow](../how-to-guides/compose-workflows.md)
+
 ## Workflow composition API
 
 A `Workflow<T>` in `src/workflow/types.ts` has a name, description, a `startStep`, and a graph of named `Step<T>` values. Every step has a description, optional `next` edge or conditional transition, and one or more stages: pre-execution gate, pre-execution switch, action, or post-execution gate. TypeScript requires at least one stage; the runner also validates names, graph edges, and stage presence at runtime. `src/workflow/catalog.ts` lists workflows shown at startup, and the user can review a text rendering of each graph before execution.

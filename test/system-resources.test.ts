@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { DISK_USAGE, SYSTEM_RESOURCES, collectDiskUsageAction, collectSystemResourcesAction, getDiskUsage, getSystemResources, minimumAvailableDiskCheck } from "../src/integrations/system-resources.js";
 import type { WorkflowContext } from "../src/workflow/types.js";
+import { runWorkflow } from "../src/workflow/runner.js";
 import { systemResourcesWorkflow } from "../examples/system-resources-workflow.js";
 
 function workflowContext(): WorkflowContext {
@@ -49,6 +50,17 @@ test("disk usage returns structured filesystem data and the check reads metadata
     assert.equal(minimumAvailableDiskCheck.check({ context: checkContext, minimumAvailableBytes: 0 }), true);
     assert.match(String(minimumAvailableDiskCheck.check({ context: checkContext, minimumAvailableBytes: Number.MAX_SAFE_INTEGER })), /Only .* bytes are available/);
     assert.equal(context.metadata.get(DISK_USAGE), storedUsage);
+
+    const previousRunsDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;
+    process.env.SOFTWARE_FACTORY_RUNS_DIR = join(path, "workflow-history");
+    try {
+      const run = await runWorkflow(systemResourcesWorkflow, { diskPath: path, minimumAvailableBytes: 0 });
+      assert.equal(run.status, "succeeded");
+      assert.ok(run.metadata.has(SYSTEM_RESOURCES));
+    } finally {
+      if (previousRunsDirectory === undefined) delete process.env.SOFTWARE_FACTORY_RUNS_DIR;
+      else process.env.SOFTWARE_FACTORY_RUNS_DIR = previousRunsDirectory;
+    }
   } finally {
     await rm(path, { recursive: true, force: true });
   }

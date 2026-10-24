@@ -36,9 +36,10 @@ test("JUnit uses Gradle wrapper and invalid options fail before launching a proc
   try {
     await writeFile(join(root, "build.gradle"), "testImplementation 'org.junit.jupiter:junit-jupiter'");
     await writeFile(join(root, "gradlew"), "");
+    await writeFile(join(root, "gradlew.bat"), "");
     assert.equal(await detectTestFramework(root), "junit");
     await runUnitTests({ projectPath: root, framework: "junit" }, { run: async (file, args) => {
-      assert.equal(file, "./gradlew"); assert.deepEqual(args, ["test"]); return { exitCode: 0 };
+      assert.equal(file, process.platform === "win32" ? "gradlew.bat" : "./gradlew"); assert.deepEqual(args, ["test"]); return { exitCode: 0 };
     } });
     await assert.rejects(runUnitTests({ projectPath: root, framework: "node", timeoutMs: 500 }), /timeout/);
   } finally { await rm(root, { recursive: true, force: true }); }

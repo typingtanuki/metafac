@@ -3,6 +3,7 @@ import { access, readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { Action, Step } from "../workflow/types.js";
+import { processDiagnostics } from "./process-diagnostics.js";
 
 const execFileAsync = promisify(execFile);
 const MAX_TIMEOUT_MS = 300_000;
@@ -75,7 +76,7 @@ export async function runUnitTests(options: UnitTestOptions, runtime: UnitTestRu
   else if (await exists(join(root, "pom.xml"))) { file = "mvn"; args = ["-B", "test"]; }
   else throw new Error("JUnit tests require a Gradle wrapper or Maven project");
   const result = await (runtime.run ?? run)(file, args, root, timeout);
-  return { framework, passed: result.exitCode === 0, exitCode: result.exitCode, summary: result.exitCode === 0 ? `${framework} tests passed` : `${framework} tests failed (exit ${result.exitCode})` };
+  return { framework, passed: result.exitCode === 0, exitCode: result.exitCode, summary: result.exitCode === 0 ? `${framework} tests passed` : `${framework} tests failed (exit ${result.exitCode})${processDiagnostics(result)}` };
 }
 export const runUnitTestsAction: Action<UnitTestOptions> = { name: "Run unit tests", description: "Detects the configured test framework and runs tests without embedding framework commands in the workflow.", async execute(options) { options.context.metadata.set(UNIT_TEST_RESULT, await runUnitTests({ ...options, projectPath: options.projectPath ?? "" })); } };
 export const runUnitTestsStep: Step<UnitTestOptions> = { name: "Run unit tests", description: "Runs the detected project's unit-test suite.", action: runUnitTestsAction };

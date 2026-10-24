@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { Action, Step } from "../workflow/types.js";
+import { processDiagnostics } from "./process-diagnostics.js";
 
 const execFileAsync = promisify(execFile);
 const MAX_TIMEOUT_MS = 300_000;
@@ -70,7 +71,7 @@ export async function runCompiler(options: CompilerOptions, runtime: CompilerRun
   }
   try {
     const result = await (runtime.run ?? run)(file, args, root, timeout);
-    return { compiler, passed: result.exitCode === 0, exitCode: result.exitCode, summary: result.exitCode === 0 ? `${compiler} build passed` : `${compiler} build failed (exit ${result.exitCode})` };
+    return { compiler, passed: result.exitCode === 0, exitCode: result.exitCode, summary: result.exitCode === 0 ? `${compiler} build passed` : `${compiler} build failed (exit ${result.exitCode})${processDiagnostics(result)}` };
   } finally { if (output) await rm(output, { recursive: true, force: true }); }
 }
 export const compileProjectAction: Action<CompilerOptions> = { name: "Compile project", description: "Detects the project's compiler or an explicitly selected tool and runs a bounded build.", async execute(options) { options.context.metadata.set(COMPILER_RESULT, await runCompiler({ ...options, projectPath: options.projectPath ?? "" })); } };

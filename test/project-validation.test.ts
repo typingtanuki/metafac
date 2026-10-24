@@ -47,8 +47,9 @@ test("failed project validation routes back to development, includes failure fee
       name: "Validation retry", description: "Checks fail before proceeding and retry after development.", startStep: "Validate project",
       initialMetadata: new Map([[PROJECT_VALIDATION_RETRIES, 0]]),
       steps: [
-        createProjectValidationStep({ compiler: { run: async () => ({ exitCode: ++builds === 1 ? 2 : 0 }) } }),
-        { name: "Develop feature", description: "Receives validation feedback.", action: { name: "develop", description: "records feedback", execute: ({ context }) => { assert.match(String(context.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /tsc build failed/); } }, next: "Validate project" },
+        createProjectValidationStep({ compiler: { run: async () => ({ exitCode: ++builds === 1 ? 2 : 0, stderr: builds === 1 ? "src/app.ts(1): missing type" : "" }) } }),
+        { name: "Develop feature", description: "Receives validation feedback.", action: { name: "develop", description: "records feedback", execute: ({ context }) => { assert.match(String(context.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /tsc build failed/);
+        assert.match(String(context.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /src\/app\.ts\(1\): missing type/); } }, next: "Validate project" },
         { name: "Commit feature", description: "Reached only after validation passes.", action: { name: "commit", description: "records commit", execute: () => { assert.equal(builds, 2); } } },
       ],
     };

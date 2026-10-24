@@ -23,6 +23,7 @@ The CLI first lets you choose a workflow and review its step graph, then collect
 - [Use provider-neutral pull-request steps](docs/how-to-guides/use-pull-request-steps.md).
 - [Use safe Git workflow steps](docs/how-to-guides/use-git-workflow-steps.md).
 - [Use project-aware linter steps](docs/how-to-guides/use-linter-steps.md).
+- [Use project-aware unit-test steps](docs/how-to-guides/use-unit-test-steps.md).
 
 ### Reference
 - [CLI and workflow reference](docs/reference/cli-and-workflow.md)

@@ -11,6 +11,9 @@ import {
   REVIEW_APPROVED,
   REVIEWER_MODEL,
   REVIEW_RETRIES,
+  TASK_TRACKER_CLOSED,
+  TASK_TRACKER_ID,
+  TASK_TRACKER_PROVIDER,
   piModelKey,
 } from "./metadata.js";
 import type { WorkflowContext, WorkflowRunStatus } from "./types.js";
@@ -34,7 +37,7 @@ function runsDirectory(): string {
 
 function safeMetadata(metadata: ReadonlyMap<string, unknown>): Record<string, unknown> {
   const safe: Record<string, unknown> = {};
-  for (const key of [BEADS_ENABLED, BEAD_ID, BEAD_CLOSED, COMMIT_ID, FINDING_BEAD_IDS, REVIEW_APPROVED, REVIEW_RETRIES]) {
+  for (const key of [BEADS_ENABLED, BEAD_ID, BEAD_CLOSED, COMMIT_ID, FINDING_BEAD_IDS, REVIEW_APPROVED, REVIEW_RETRIES, TASK_TRACKER_CLOSED, TASK_TRACKER_ID, TASK_TRACKER_PROVIDER]) {
     const value = metadata.get(key);
     if (typeof value === "boolean" || (typeof value === "string" && value.length < 500) || (typeof value === "number" && Number.isFinite(value))) {
       safe[key] = value;

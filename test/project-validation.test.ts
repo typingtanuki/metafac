@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { createProjectValidationAction, createProjectValidationStep, projectValidationsPassed, projectValidationRetryLimit, runProjectValidations } from "../src/integrations/project-validation.js";
+import { PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RETRIES, PROJECT_VALIDATION_RESULTS } from "../src/workflow/metadata.js";
+import { runWorkflow } from "../src/workflow/runner.js";
+import type { Workflow, WorkflowContext } from "../src/workflow/types.js";
+
+async function project() { return mkdtemp(join(tmpdir(), "factory-validation-")); }
+function context(): WorkflowContext { return { id: "test", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map() }; }
+
+test("project validation runs each detected adapter and normalizes failures", async () => {
+  const root = await project();
+  try {
+    await writeFile(join(root, "tsconfig.json"), "{}");
+    await writeFile(join(root, "eslint.config.js"), "export default [];\n");
+    await writeFile(join(root, "package.json"), JSON.stringify({ scripts: { test: "node --import tsx --test" } }));
+    const results = await runProjectValidations(root, {
+      compiler: { run: async () => ({ exitCode: 0 }) },
+      linter: { run: async () => ({ exitCode: 1 }) },
+      tests: { run: async () => ({ exitCode: 0 }) },
+    });
+    assert.equal(results.compile?.passed, true);
+    assert.equal(results.lint?.passed, false);
+    assert.equal(results.tests?.passed, true);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("no configured tool is a clean skip and the pure check rejects a failed result", async () => {
+  const root = await project();
+  try {
+    assert.deepEqual(await runProjectValidations(root), {});
+    assert.equal(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, {}]]) } }), true);
+    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { compile: { passed: false, summary: "tsc failed" } }]]) } })), /tsc failed/);
+    assert.match(String(projectValidationRetryLimit({ context: { metadata: new Map([[PROJECT_VALIDATION_RETRIES, 5]]) } })), /five times/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("failed project validation routes back to development, includes failure feedback, and can proceed after it passes", async () => {
+  const root = await project();
+  try {
+    await writeFile(join(root, "tsconfig.json"), "{}");
+    let builds = 0;
+    const workflow: Workflow<{ repositoryPath: string }> = {
+      name: "Validation retry", description: "Checks fail before proceeding and retry after development.", startStep: "Validate project",
+      initialMetadata: new Map([[PROJECT_VALIDATION_RETRIES, 0]]),
+      steps: [
+        createProjectValidationStep({ compiler: { run: async () => ({ exitCode: ++builds === 1 ? 2 : 0 }) } }),
+        { name: "Develop feature", description: "Receives validation feedback.", action: { name: "develop", description: "records feedback", execute: ({ context }) => { assert.match(String(context.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /tsc build failed/); } }, next: "Validate project" },
+        { name: "Commit feature", description: "Reached only after validation passes.", action: { name: "commit", description: "records commit", execute: () => { assert.equal(builds, 2); } } },
+      ],
+    };
+    const result = await runWorkflow(workflow, { repositoryPath: root });
+    assert.equal(result.status, "succeeded");
+    assert.equal(builds, 2);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("validation action checkpoints aggregate failure feedback and increments bounded retry state", async () => {
+  const root = await project();
+  try {
+    await writeFile(join(root, "tsconfig.json"), "{}");
+    const ctx = context();
+    await createProjectValidationAction({ compiler: { run: async () => ({ exitCode: 1 }) } }).execute({ repositoryPath: root, context: ctx });
+    assert.equal(ctx.metadata.get(PROJECT_VALIDATION_RETRIES), 1);
+    assert.match(String(ctx.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /tsc build failed/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

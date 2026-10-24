@@ -1,5 +1,6 @@
-import type { Check, Step } from "../types.js";
+import type { Step } from "../types.js";
 import { createFindingBeadsAction } from "../actions/create-finding-beads.js";
+import { approveFindingsStep, createFindingApprovalSwitch } from "../actions/approve-review-findings.js";
 import { reviewRepositoryCheck } from "../checks/review-repository.js";
 import { promptForReviewRepositoryAction } from "../actions/prompt-for-review-repository.js";
 import { reviewClosedBeadAction } from "../actions/review-closed-bead.js";
@@ -7,12 +8,6 @@ import { selectClosedBeadAction } from "../actions/select-closed-bead.js";
 import { REVIEWER_MODEL } from "../metadata.js";
 import { selectModelStep } from "./select-model.js";
 import type { ReviewBeadOptions } from "../review-bead-types.js";
-
-const findingsExist: Check<ReviewBeadOptions> = {
-  name: "Review found issues",
-  description: "Creates follow-up beads only when the implementation review found gaps.",
-  check: ({ findings }) => findings?.length ? true : "No implementation issues were found.",
-};
 
 export const reviewRepositoryStep: Step<ReviewBeadOptions> = {
   name: "Choose repository",
@@ -35,12 +30,14 @@ export const reviewImplementationStep: Step<ReviewBeadOptions> = {
   name: "Review implementation",
   description: "Checks the current checkout against the selected bead and records actionable gaps.",
   action: reviewClosedBeadAction(),
-  next: "Create finding beads",
+  next: "Approve findings",
 };
+
+export { approveFindingsStep };
 
 export const createFindingBeadsStep: Step<ReviewBeadOptions> = {
   name: "Create finding beads",
-  description: "Creates one open, source-linked bug bead for every review finding.",
-  preExecutionSwitch: findingsExist,
+  description: "Creates one open, source-linked bug bead for every approved review finding.",
+  preExecutionSwitch: createFindingApprovalSwitch,
   action: createFindingBeadsAction(),
 };

@@ -71,18 +71,21 @@ test("Jira adapter uses authenticated REST requests for create, read, and close"
   Object.assign(process.env, { JIRA_URL: "https://jira.example.test", JIRA_PROJECT: "OPS", JIRA_EMAIL: "agent@example.test", JIRA_API_TOKEN: "secret-token" });
   try {
     const requests: Array<{ url: string; method: string }> = [];
+    let status = "Open";
     const tracker = createTaskTracker("jira", { request: async (input, init) => {
       const url = String(input); const method = init?.method ?? "GET"; requests.push({ url, method });
       if (method === "POST" && url.endsWith("/issue")) return Response.json({ key: "OPS-1" }, { status: 201 });
-      if (url.includes("/transitions")) return Response.json({ transitions: [{ id: "done", name: "Done" }] });
+      if (url.includes("/transitions") && method === "GET") return Response.json({ transitions: [{ id: "done", name: "Done" }] });
+      if (url.includes("/transitions") && method === "POST") { status = "Done"; return new Response(null, { status: 204 }); }
       if (method === "POST") return new Response(null, { status: 204 });
-      return Response.json({ key: "OPS-1", fields: { summary: "Build", status: { name: "Open" } } });
+      return Response.json({ key: "OPS-1", fields: { summary: "Build", status: { name: status } } });
     } });
     assert.equal((await tracker.create({ repositoryPath: path, title: "Build" })).id, "OPS-1");
     assert.equal((await tracker.read({ repositoryPath: path, taskId: "OPS-1" })).title, "Build");
     assert.equal((await tracker.close({ repositoryPath: path, taskId: "OPS-1" })).status, "closed");
+    assert.equal((await tracker.close({ repositoryPath: path, taskId: "OPS-1" })).status, "closed");
     assert.ok(requests.every(({ url }) => url.startsWith("https://jira.example.test/rest/api/3/")));
-    assert.ok(requests.some(({ url, method }) => url.includes("/transitions") && method === "POST"));
+    assert.equal(requests.filter(({ url, method }) => url.includes("/transitions") && method === "POST").length, 1);
   } finally {
     for (const [key, value] of Object.entries({ JIRA_URL: old.url, JIRA_PROJECT: old.project, JIRA_EMAIL: old.email, JIRA_API_TOKEN: old.token })) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
@@ -91,9 +94,10 @@ test("Jira adapter uses authenticated REST requests for create, read, and close"
   }
 });
 
-test("tracker rejects empty task titles before invoking an adapter", async () => {
+test("tracker rejects empty task titles and unsafe external references before invoking an adapter", async () => {
   const path = await repository();
   try {
     await assert.rejects(runTaskTrackerOperation("create", { repositoryPath: path, provider: "beads", title: " " }, { run: async () => { throw new Error("must not run"); } }), /Task title is required/);
+    await assert.rejects(createTaskTracker("jira").findByExternalRef({ repositoryPath: path, externalRef: '" OR project is not EMPTY' }), /External reference must contain only/);
   } finally { await rm(path, { recursive: true, force: true }); }
 });

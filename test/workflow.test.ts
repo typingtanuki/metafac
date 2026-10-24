@@ -248,8 +248,8 @@ test("feature workflow keeps developer and reviewer as distinct graph steps", ()
   assert.deepEqual(featureWorkflow.initialMetadata?.get(QUALITY_REVIEW_FEEDBACK), []);
   assert.deepEqual(featureWorkflow.initialMetadata?.get(REQUEST_REVIEW_FEEDBACK), []);
   assert.deepEqual(featureWorkflow.steps.map(({ name }) => name), [
-    "Enter feature request", "Enter repository path", "Detect Beads", "Check clean repository",
-    "Select developer model", "Select reviewer model", "Create feature bead", "Develop feature", "Review code quality", "Review request compliance", "Commit feature", "Close feature bead",
+    "Enter feature request", "Enter repository path", "Detect Beads", "Detect task tracker", "Check clean repository",
+    "Select developer model", "Select reviewer model", "Create feature task", "Develop feature", "Review code quality", "Review request compliance", "Validate project", "Commit feature", "Close feature task",
   ]);
   assert.ok(featureWorkflow.steps.every((step) => step.name && step.description));
   const develop = featureWorkflow.steps.find((step) => step.name === "Develop feature")!;
@@ -260,7 +260,7 @@ test("feature workflow keeps developer and reviewer as distinct graph steps", ()
   assert.ok(quality.action && quality.postExecutionGate);
   assert.deepEqual(quality.next && typeof quality.next !== "string" ? [quality.next.onPass, quality.next.onFailure] : [], ["Review request compliance", "Develop feature"]);
   assert.ok(request.action && request.postExecutionGate);
-  assert.deepEqual(request.next && typeof request.next !== "string" ? [request.next.onPass, request.next.onFailure] : [], ["Commit feature", "Develop feature"]);
+  assert.deepEqual(request.next && typeof request.next !== "string" ? [request.next.onPass, request.next.onFailure] : [], ["Validate project", "Develop feature"]);
 });
 
 test("model selection steps store independent models by role identifier", async () => {
@@ -637,7 +637,7 @@ if (args.includes("close")) {
 test("review workflow is available alongside feature implementation", () => {
   assert.ok(availableWorkflows.includes(reviewWorkflow));
   assert.deepEqual(reviewWorkflow.steps.map(({ name }) => name), [
-    "Choose repository", "Choose closed bead", "Select reviewer model", "Review implementation", "Create finding beads",
+    "Choose repository", "Choose closed bead", "Select reviewer model", "Review implementation", "Approve findings", "Create finding beads",
   ]);
   assert.ok(reviewWorkflow.steps.at(-1)?.preExecutionSwitch);
 });

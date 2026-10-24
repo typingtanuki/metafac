@@ -17,5 +17,5 @@ export const reviewRequestComplianceStep: Step<FactoryOptions> = {
   description: "Checks that the implementation matches the user's request.",
   action: reviewFeatureAction("request"),
   postExecutionGate: reviewRetryLimitCheck,
-  next: { check: reviewApprovedCheck, onPass: "Commit feature", onFailure: "Develop feature" },
+  next: { check: reviewApprovedCheck, onPass: "Validate project", onFailure: "Develop feature" },
 };

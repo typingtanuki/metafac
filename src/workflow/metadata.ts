@@ -1,8 +1,12 @@
 export const BEADS_ENABLED = "beadsEnabled";
 export const BEAD_ID = "beadId";
 export const BEAD_CLOSED = "beadClosed";
+export const TASK_TRACKER_PROVIDER = "taskTrackerProvider";
+export const TASK_TRACKER_ID = "taskTrackerId";
+export const TASK_TRACKER_CLOSED = "taskTrackerClosed";
 export const COMMIT_ID = "commitId";
 export const FINDING_BEAD_IDS = "findingBeadIds";
+export const FINDINGS_APPROVED = "findingsApproved";
 export const PI_MODEL = "piModel";
 export const DEVELOPER_MODEL = "developer";
 export const REVIEWER_MODEL = "reviewer";
@@ -13,6 +17,9 @@ export const QUALITY_REVIEW_FEEDBACK = "qualityReviewFeedback";
 export const REQUEST_REVIEW_FEEDBACK = "requestReviewFeedback";
 export const REVIEW_RETRIES = "reviewRetries";
 export const LAST_REVIEW_FEEDBACK = "lastReviewFeedback";
+export const PROJECT_VALIDATION_RESULTS = "projectValidationResults";
+export const PROJECT_VALIDATION_RETRIES = "projectValidationRetries";
+export const PROJECT_VALIDATION_FEEDBACK = "projectValidationFeedback";
 
 function feedbackFor(metadata: ReadonlyMap<string, unknown>, key: string): string[] {
   const feedback = metadata.get(key);

@@ -1,0 +1,81 @@
+import type { Action, Check, Step } from "../workflow/types.js";
+import { PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RESULTS, PROJECT_VALIDATION_RETRIES } from "../workflow/metadata.js";
+import { detectCompiler, runCompiler, type CompileResult, type CompilerRuntime } from "./compilers.js";
+import { detectLinter, runLinter, type LintResult, type LinterRuntime } from "./linters.js";
+import { detectTestFramework, runUnitTests, type TestFramework, type UnitTestResult, type UnitTestRuntime } from "./unit-tests.js";
+
+type ProjectPath = { repositoryPath: string };
+export type ProjectValidationResults = { compile?: CompileResult; lint?: LintResult; tests?: UnitTestResult };
+export type ProjectValidationRuntime = { compiler?: CompilerRuntime; linter?: LinterRuntime; tests?: UnitTestRuntime };
+
+function unsupported(error: unknown): boolean {
+  return error instanceof Error && /No supported (build configuration|linter|test framework) detected/.test(error.message);
+}
+export async function runProjectValidations(repositoryPath: string, runtime: ProjectValidationRuntime = {}): Promise<ProjectValidationResults> {
+  if (typeof repositoryPath !== "string" || !repositoryPath.trim()) throw new Error("Repository path is required");
+  const results: ProjectValidationResults = {};
+  try {
+    const compiler = await detectCompiler(repositoryPath);
+    results.compile = await runCompiler({ projectPath: repositoryPath, compiler }, runtime.compiler);
+  } catch (error) { if (!unsupported(error)) throw error; }
+  try {
+    const linter = await detectLinter(repositoryPath);
+    results.lint = await runLinter({ projectPath: repositoryPath, tool: linter }, runtime.linter);
+  } catch (error) { if (!unsupported(error)) throw error; }
+  try {
+    const framework = await detectTestFramework(repositoryPath);
+    results.tests = await runUnitTests({ projectPath: repositoryPath, framework: framework as TestFramework }, runtime.tests);
+  } catch (error) { if (!unsupported(error)) throw error; }
+  return results;
+}
+
+export function projectValidationsPassed(options: { context: { metadata: ReadonlyMap<string, unknown> } }): true | string {
+  const results = options.context.metadata.get(PROJECT_VALIDATION_RESULTS) as ProjectValidationResults | undefined;
+  if (!results) return "Project validation did not produce results.";
+  const failures = Object.values(results).filter((result) => result && !result.passed).map((result) => result!.summary);
+  return failures.length ? `Project checks failed: ${failures.join("; ")}` : true;
+}
+
+export function projectValidationRetryLimit(options: { context: { metadata: ReadonlyMap<string, unknown> } }): true | string {
+  const failures = options.context.metadata.get(PROJECT_VALIDATION_RETRIES);
+  return typeof failures === "number" && failures >= 5 ? "Project checks failed five times; stopping before another implementation retry." : true;
+}
+
+export function createProjectValidationAction(runtime: ProjectValidationRuntime = {}): Action<ProjectPath> {
+  return {
+    name: "Validate project",
+    description: "Runs the supported compiler, linter, and test framework detected from the repository configuration.",
+    async execute(options) {
+      const results = await runProjectValidations(options.repositoryPath ?? "", runtime);
+      options.context.metadata.set(PROJECT_VALIDATION_RESULTS, results);
+      if (Object.values(results).some((result) => result && !result.passed)) {
+        const failures = Object.values(results).filter((result) => result && !result.passed).map((result) => result!.summary);
+        options.context.metadata.set(PROJECT_VALIDATION_FEEDBACK, failures.join("; "));
+        options.context.metadata.set(PROJECT_VALIDATION_RETRIES, Number(options.context.metadata.get(PROJECT_VALIDATION_RETRIES) ?? 0) + 1);
+      } else {
+        options.context.metadata.delete(PROJECT_VALIDATION_FEEDBACK);
+        if (!Object.keys(results).length) console.log("No supported project checks detected; skipping validation.");
+      }
+    },
+  };
+}
+export const projectValidationsPassedCheck: Check<ProjectPath> = {
+  name: "Project checks passed",
+  description: "Purely checks the compiler, linter, and test results stored by the validation action.",
+  check: projectValidationsPassed,
+};
+export const projectValidationRetryLimitCheck: Check<ProjectPath> = {
+  name: "Project validation retry limit",
+  description: "Stops implementation retries after five validation failures.",
+  check: projectValidationRetryLimit,
+};
+export function createProjectValidationStep(runtime: ProjectValidationRuntime = {}): Step<ProjectPath> {
+  return {
+    name: "Validate project",
+    description: "Runs detected build, lint, and unit-test checks before review and commit.",
+    action: createProjectValidationAction(runtime),
+    postExecutionGate: projectValidationRetryLimitCheck,
+    next: { check: projectValidationsPassedCheck, onPass: "Commit feature", onFailure: "Develop feature" },
+  };
+}
+export const projectValidationStep = createProjectValidationStep();

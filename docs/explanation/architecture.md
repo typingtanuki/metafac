@@ -38,8 +38,9 @@ flowchart LR
     Prompt --> Repo["Repository-input action"]
     Repo --> Detect{"Beads switch\ncheck workspace"}
     Detect -->|Enabled: record true| Record["Record Beads metadata action"]
-    Detect -->|Disabled: keep default false| Clean["Clean-repository gate"]
-    Record --> Clean
+    Detect -->|Disabled: keep default false| Tracker["Detect configured task tracker"]
+    Record --> Tracker
+    Tracker --> Clean["Clean-repository gate"]
     Clean --> ChooseDeveloper["Select developer model"]
     ChooseDeveloper --> ChooseReviewer["Select reviewer model"]
     ChooseReviewer --> Create{"Beads enabled?"}
@@ -52,9 +53,11 @@ flowchart LR
     Quality -->|OK| Compliance["Review request compliance\nuser request only"]
     Compliance -->|changes required; retry limit allows| Implement
     Compliance -->|fifth rejection| Failure
-    Compliance -->|OK| Commit["Commit generated feat: subject\ninclude beadId when present"]
-    Commit --> Close{"beadId present?"}
-    Close -->|Yes| CloseIssue["Close bead"]
+    Compliance -->|OK| Validate["Detected compile/lint/test checks"]
+    Validate -->|failure; retries remain| Implement
+    Validate -->|checks pass or none detected| Commit["Commit generated feat: subject\ninclude task ID when present"]
+    Commit --> Close{"task ID present?"}
+    Close -->|Yes| CloseIssue["Close task via selected tracker"]
     Close -->|No| Done["Done"]
     CloseIssue --> Done
 ```
@@ -66,7 +69,9 @@ flowchart LR
     Start["Choose repository"] --> Closed["Select closed bead"]
     Closed --> Model["Select reviewer model"]
     Model --> Review["Read-only implementation review"]
-    Review -->|findings| Issues["Create one linked bug bead per finding"]
+    Review -->|findings| Approve{"Operator approves findings?"}
+    Approve -->|Yes| Issues["Create one linked bug bead per finding"]
+    Approve -->|No| Done
     Review -->|no findings| Done["Done"]
 ```
 
@@ -78,10 +83,10 @@ flowchart LR
 - **Composition (`src/workflow/steps/`, `src/workflow/feature-workflow.ts`, `src/workflow/review-workflow.ts`)** keeps step declarations separate from reusable checks (`src/workflow/checks/`) and state-changing actions (`src/workflow/actions/`). Git cleanliness and Beads availability are checks; prompts, implementation, review, issue creation, commit, and closure are actions.
 - **Pi integration (`src/workflow/actions/select-model.ts`, `implement-feature.ts`, `review-feature.ts`)** selects models under role identifiers in run context. Developer calls use the `developer` selection; code reviews use the separate `reviewer` selection. Reviewer sessions are limited to read-only tools with MCP tools excluded.
 
-The feature request and target path are collected by workflow actions and stored in workflow options. Shared step-to-step facts live in the run's `WorkflowContext.metadata`; model-selection steps store each choice under a role identifier so generation and review can use different models. Checks receive a read-only view, while actions receive the mutable context. Persistent history stores only allowlisted references (such as Bead and commit IDs) and the selected provider/model identifier, not prompts, model runtime objects, or reviewer transcripts. `pnpm start -- history` inspects recent runs. Explicit edges ensure a consumer cannot run before its producer. Code-quality approval advances to request-compliance review; only approval from both routes to commit. A rejection by either reviewer routes back to development, and the shared gate stops after the fifth rejection, before another retry. A failed switch skips its step, while a failed gate or action fails the workflow.
+The feature request and target path are collected by workflow actions and stored in workflow options. The feature workflow selects its task tracker from project configuration or a local Beads workspace; Beads keeps its exact-prompt recovery behavior, and GitHub Projects/Jira use stable task references. Shared step-to-step facts live in the run's `WorkflowContext.metadata`; model-selection steps store each choice under a role identifier so generation and review can use different models. Checks receive a read-only view, while actions receive the mutable context. Persistent history stores only allowlisted references (such as Bead and commit IDs) and the selected provider/model identifier, not prompts, model runtime objects, or reviewer transcripts. `pnpm start -- history` inspects recent runs. Explicit edges ensure a consumer cannot run before its producer. Code-quality approval advances to request-compliance review; approval from both reviewers advances to project validation, and only passing checks route to commit. A rejection by either reviewer routes back to development, and the shared gate stops after the fifth rejection, before another retry. Failed project checks also route back to development with their summaries, up to five failures. A failed switch skips its step, while a failed gate or action fails the workflow.
 
 ## Failure and recovery boundaries
 
-A dirty checkout fails before issue creation, model selection, or AI edits. A pi or review failure prevents commit. A successful commit is followed by bead closure, so a close failure can leave a committed change with an open issue. Likewise, interruption after issue creation but before completion may leave an open issue. History checkpoints created IDs and offers `git show`/`bd show` inspection commands; users must verify the commit and issue before manually closing or retrying. The factory does not automatically close issues or resume interrupted runs.
+A dirty checkout fails before issue creation, model selection, or AI edits. A pi or review failure prevents commit. A successful commit is followed by task closure through the selected tracker, so a close failure can leave a committed change with an open task. Likewise, interruption after task creation but before completion may leave an open task. History checkpoints created IDs and offers `git show`/`bd show` inspection commands; users must verify the commit and issue before manually closing or retrying. The factory does not automatically close issues or resume interrupted runs.
 
-Workflows have no automatic project test command or automatic resume. The feature workflow has no rollback after the agent edits files. Feature-bead creation reuses an existing open issue for an exact prompt; finding beads are checkpointed one at a time and deduplicated across retries by a stable external reference. Feature-bead closure checks the issue's current state before retrying. The history command offers manual recovery instructions but never changes Beads state itself. Automated review is not a substitute for project-specific tests or human review.
+The feature workflow runs detected compile, lint, and test checks before commit. A failed check routes back to development with its summary, bounded to five validation failures; projects with no supported check configuration skip validation. Workflows still have no automatic resume. The feature workflow has no rollback after the agent edits files. Beads feature-task creation reuses an existing open issue for an exact prompt; configured GitHub Projects and Jira tasks use a stable prompt reference. Finding beads are checkpointed one at a time and deduplicated across retries by a stable external reference. Bead closure checks the issue's current state before retrying. The history command offers manual recovery instructions but never changes Beads state itself. Automated review is not a substitute for project-specific tests or human review.

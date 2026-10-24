@@ -16,10 +16,12 @@ export type TaskTrackerOptions = {
   title?: string;
   description?: string;
   taskId?: string;
+  externalRef?: string;
   provider?: TaskTrackerProvider;
   timeoutMs?: number;
 };
 export type TaskTracker = {
+  findByExternalRef(options: TaskTrackerOptions): Promise<TaskRecord | undefined>;
   create(options: TaskTrackerOptions): Promise<TaskRecord>;
   read(options: TaskTrackerOptions): Promise<TaskRecord>;
   close(options: TaskTrackerOptions): Promise<TaskRecord>;
@@ -54,22 +56,42 @@ async function configFor(repositoryPath: string): Promise<TrackerConfig> {
   }
 }
 
-export async function resolveTaskTrackerProvider(repositoryPath: string, explicit?: TaskTrackerProvider): Promise<TaskTrackerProvider> {
-  if (explicit) return explicit;
-  const config = await configFor(repositoryPath);
-  if (config.taskTracker?.provider) {
-    if (!["beads", "github-projects", "jira"].includes(config.taskTracker.provider)) throw new Error("Unknown task tracker provider in .software-factory.json");
-    return config.taskTracker.provider;
+function configuredProvider(config: TrackerConfig): TaskTrackerProvider | undefined {
+  const provider = config.taskTracker?.provider;
+  if (provider) {
+    if (!["beads", "github-projects", "jira"].includes(provider)) throw new Error("Unknown task tracker provider in .software-factory.json");
+    return provider;
   }
+  if (config.taskTracker?.projectOwner && config.taskTracker.projectNumber) return "github-projects";
+  return undefined;
+}
+
+export async function getConfiguredTaskTrackerProvider(repositoryPath: string): Promise<TaskTrackerProvider | undefined> {
+  const provider = configuredProvider(await configFor(repositoryPath));
+  if (provider) return provider;
   try { await access(resolve(repositoryPath, ".beads")); return "beads"; } catch { /* no local Beads workspace */ }
   if (process.env.JIRA_URL && process.env.JIRA_PROJECT && process.env.JIRA_EMAIL && process.env.JIRA_API_TOKEN) return "jira";
-  if (config.taskTracker?.projectOwner && config.taskTracker.projectNumber) return "github-projects";
+  return undefined;
+}
+
+export async function resolveTaskTrackerProvider(repositoryPath: string, explicit?: TaskTrackerProvider): Promise<TaskTrackerProvider> {
+  if (explicit) {
+    if (!["beads", "github-projects", "jira"].includes(explicit)) throw new Error("Unknown task tracker provider");
+    return explicit;
+  }
+  const provider = await getConfiguredTaskTrackerProvider(repositoryPath);
+  if (provider) return provider;
   throw new Error("No task tracker detected. Configure taskTracker.provider in .software-factory.json or select a provider explicitly.");
 }
 
 function required(value: unknown, message: string): string {
   if (typeof value !== "string" || !value.trim() || value.includes("\0")) throw new Error(message);
   return value.trim();
+}
+function externalReference(value: unknown): string {
+  const reference = required(value, "External reference is required");
+  if (!/^[A-Za-z0-9_-]{1,255}$/.test(reference)) throw new Error("External reference must contain only letters, digits, underscores, or hyphens");
+  return reference;
 }
 function timeout(options: TaskTrackerOptions): number {
   const value = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -84,22 +106,6 @@ function beadsTask(json: string): TaskRecord {
     throw new Error("Beads returned invalid task data");
   }
   return { id: issue.id, title: issue.title, status: issue.status };
-}
-
-async function githubRequest(options: TaskTrackerOptions, config: TrackerConfig, runtime: TaskTrackerRuntime, method: "POST" | "GET" | "PATCH", path: string, body?: unknown): Promise<any> {
-  const owner = required(config.taskTracker?.projectOwner, "GitHub projectOwner is required in .software-factory.json");
-  const projectNumber = config.taskTracker?.projectNumber;
-  if (!Number.isInteger(projectNumber) || projectNumber! < 1) throw new Error("GitHub projectNumber is required in .software-factory.json");
-  const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
-  if (!token) throw new Error("Set GH_TOKEN or GITHUB_TOKEN to access GitHub Projects");
-  const response = await (runtime.request ?? fetch)(`https://api.github.com${path}`, {
-    method,
-    signal: AbortSignal.timeout(timeout(options)),
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(body ? { "Content-Type": "application/json" } : {}) },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  if (!response.ok) throw new Error(`GitHub Projects request failed (HTTP ${response.status})`);
-  return response.status === 204 ? undefined : response.json();
 }
 
 type GitHubProject = { id: string; items: { nodes: Array<{ id: string; content?: { title?: string; body?: string; number?: number; state?: string; url?: string } }> }; fields: { nodes: Array<{ id: string; name: string; options?: Array<{ id: string; name: string }> }> } };
@@ -142,17 +148,49 @@ async function jiraRequest(options: TaskTrackerOptions, config: TrackerConfig, r
 export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTrackerRuntime = {}): TaskTracker {
   const exec = runtime.run ?? run;
   return {
+    async findByExternalRef(options) {
+      const externalRef = externalReference(options.externalRef);
+      const config = await configFor(options.repositoryPath);
+      if (provider === "beads") {
+        const result = await exec("bd", ["-C", options.repositoryPath, "list", "--all", "--external-ref", externalRef, "--json"], options.repositoryPath, timeout(options));
+        const issues: unknown = JSON.parse(result);
+        if (!Array.isArray(issues)) throw new Error("Beads returned invalid task search data");
+        const matches = issues.map((issue) => beadsTask(JSON.stringify(issue)));
+        if (matches.length > 1) throw new Error(`Multiple Beads tasks match external reference ${externalRef}`);
+        return matches[0];
+      }
+      if (provider === "github-projects") {
+        const project = await githubProjectItem(options, config, runtime);
+        // shortcut: searches only the first 100 Project items; paginate when projects exceed this size.
+        const marker = `<!-- software-factory-ref:${externalRef} -->`;
+        const matches = project.items.nodes.filter((item) => item.content?.body?.includes(marker));
+        if (matches.length > 1) throw new Error("Multiple GitHub Project items use this workflow reference");
+        const item = matches[0];
+        return item ? { id: item.id, title: item.content?.title ?? "", status: "open" } : undefined;
+      }
+      const project = required(config.taskTracker?.jiraProject ?? process.env.JIRA_PROJECT, "Jira project key is required");
+      const jql = encodeURIComponent(`project = "${project}" AND labels = "${externalRef}"`);
+      const result = await jiraRequest(options, config, runtime, "GET", `/search?jql=${jql}&maxResults=2&fields=summary,status`);
+      if (!Array.isArray(result.issues)) throw new Error("Jira returned invalid task search data");
+      if (result.issues.length > 1) throw new Error("Multiple Jira tasks use this workflow reference");
+      const issue = result.issues[0];
+      return issue ? { id: issue.key, title: issue.fields.summary, status: issue.fields.status.name, url: `${config.taskTracker?.jiraUrl ?? process.env.JIRA_URL}/browse/${issue.key}` } : undefined;
+    },
     async create(options) {
       const title = required(options.title, "Task title is required");
       const description = options.description ?? "";
       const config = await configFor(options.repositoryPath);
       if (provider === "beads") {
-        const id = await exec("bd", ["-C", options.repositoryPath, "create", "--title", title, "--description", description, "--type", "task", "--silent"], options.repositoryPath, timeout(options));
+        const args = ["-C", options.repositoryPath, "create", "--title", title, "--description", description, "--type", "task"];
+        if (options.externalRef) args.push("--external-ref", externalReference(options.externalRef));
+        args.push("--silent");
+        const id = await exec("bd", args, options.repositoryPath, timeout(options));
         return { id: required(id, "Beads returned no task ID"), title, status: "open" };
       }
       if (provider === "github-projects") {
         const project = await githubProjectItem(options, config, runtime);
-        const mutation = `mutation { addProjectV2DraftIssue(input: { projectId: ${JSON.stringify(project.id)}, title: ${JSON.stringify(title)}, body: ${JSON.stringify(description)} }) { projectItem { id } } }`;
+        const body = options.externalRef ? `${description}\n\n<!-- software-factory-ref:${externalReference(options.externalRef)} -->` : description;
+        const mutation = `mutation { addProjectV2DraftIssue(input: { projectId: ${JSON.stringify(project.id)}, title: ${JSON.stringify(title)}, body: ${JSON.stringify(body)} }) { projectItem { id } } }`;
         const response = await (runtime.request ?? fetch)("https://api.github.com/graphql", { method: "POST", signal: AbortSignal.timeout(timeout(options)), headers: { Authorization: `Bearer ${process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? ""}`, "Content-Type": "application/json" }, body: JSON.stringify({ query: mutation }) });
         if (!response.ok) throw new Error(`GitHub Projects request failed (HTTP ${response.status})`);
         const result = await response.json() as any;
@@ -162,7 +200,7 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
         return { id, title, status: "open" };
       }
       const project = required(config.taskTracker?.jiraProject ?? process.env.JIRA_PROJECT, "Jira project key is required");
-      const result = await jiraRequest(options, config, runtime, "POST", "/issue", { fields: { project: { key: project }, summary: title, description: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: description }] }] }, issuetype: { name: "Task" } } });
+      const result = await jiraRequest(options, config, runtime, "POST", "/issue", { fields: { project: { key: project }, summary: title, ...(options.externalRef && { labels: [externalReference(options.externalRef)] }), description: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: description }] }] }, issuetype: { name: "Task" } } });
       return { id: result.key, title, status: "open", url: `${config.taskTracker?.jiraUrl ?? process.env.JIRA_URL}/browse/${result.key}` };
     },
     async read(options) {
@@ -195,7 +233,7 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
         const result = await response.json() as any;
         if (result.errors?.length) throw new Error("GitHub Projects close failed; verify project access and token permissions");
       }
-      else {
+      else if (provider === "jira" && !/done|close|resolve|complete/i.test(current.status)) {
         const config = await configFor(options.repositoryPath);
         const transitions = await jiraRequest(options, config, runtime, "GET", `/issue/${encodeURIComponent(current.id)}/transitions`);
         const close = transitions.transitions?.find((item: any) => /done|close|resolve/i.test(item.name));

@@ -30,21 +30,23 @@ The workflow is defined in `src/workflow/feature-workflow.ts`; its step objects 
 | `Enter feature request` | Its action uses Inquirer to collect the prompt and store it in workflow options. |
 | `Enter repository path` | Its action uses Inquirer to collect the target path. |
 | `Detect Beads` | A pre-execution switch runs `bd -C <repo> where --json`. If available, its action records `beadsEnabled=true`; otherwise the step skips and the workflow default remains false. |
+| `Detect task tracker` | Selects `.software-factory.json` tracker configuration, Jira environment configuration, or the detected Beads workspace. If none is available, task creation and closure are skipped. |
 | `Check clean repository` | A pre-execution gate uses Git to validate the repository and rejects staged, unstaged, or untracked changes. |
 | `Select developer model` | Its action stores the chosen pi model under the `developer` identifier in run context. |
 | `Select reviewer model` | Its action stores an independent model under the `reviewer` identifier. |
-| `Create feature bead` | A pre-execution switch checks the Beads metadata; when enabled, its action creates or recovers the matching `feature` bead and stores its ID. |
+| `Create feature task` | Creates work through the selected provider-neutral tracker. Beads retains its exact-prompt recovery behavior; configured GitHub Projects and Jira use stable references to recover a previously created work item. |
 | `Develop feature` | Its action retrieves the model selected for `developer`, implements the request, then routes to the separate review step. On graph re-entry it uses the feedback recorded in metadata. |
 | `Review code quality` | Checks code quality and repository standards. Approval advances to request-compliance review; feedback returns to development. |
-| `Review request compliance` | Checks whether the implementation fulfills the user's request. Approval advances to commit; feedback returns to development. Review failures across both steps are limited to five before the workflow fails. |
-| `Commit feature` | Its action stages all target-repository changes and commits them with a generated Conventional Commit subject. When available, the Beads ID is appended in parentheses. |
-| `Close feature bead` | A pre-execution switch checks that an issue ID exists; its action closes the issue after a successful commit. |
+| `Review request compliance` | Checks whether the implementation fulfills the user's request. Approval advances to project checks; feedback returns to development. Review failures across both steps are limited to five before the workflow fails. |
+| `Validate project` | Runs configured/detected compilation, lint, and unit tests. Failed checks route back to development with their summaries; after five validation failures the workflow stops before commit. Missing supported check configurations are skipped. |
+| `Commit feature` | Its action stages all target-repository changes and commits them with a generated Conventional Commit subject. The selected task ID is appended in parentheses when available. |
+| `Close feature task` | A pre-execution switch checks that a task ID exists; its selected tracker adapter closes the issue after a successful commit. |
 
 A failed gate or action stops the workflow. A switch that returns an explanation skips that step, then execution follows its configured `next` edge. Therefore a failed commit does not close a bead. If closing the bead fails after the Git commit, the code is committed but the workflow reports failure and the bead may remain open.
 
 ## Review closed feature bead workflow
 
-This workflow lives in `src/workflow/review-workflow.ts`. It lists `bd` issues with status `closed` from the selected repository, loads the selected issue details, selects the model under the `reviewer` identifier, and uses it with read-only repository tools to assess the current checkout (including working-tree changes) against the bead description, acceptance criteria, and design. The model must return a JSON array of findings; an invalid response fails before any follow-up issue is created. Each finding becomes an open priority-2 `bug` bead linked to the reviewed bead with `discovered-from`. If there are no findings, the creation step is skipped. It does not modify the source repository or the selected closed bead.
+This workflow lives in `src/workflow/review-workflow.ts`. It lists `bd` issues with status `closed` from the selected repository, loads the selected issue details, selects the model under the `reviewer` identifier, and uses it with read-only repository tools to assess the current checkout (including working-tree changes) against the bead description, acceptance criteria, and design. The model must return a JSON array of findings; an invalid response fails before any follow-up issue is created. The workflow previews valid findings and requires explicit approval before creating any beads. Each approved finding becomes an open priority-2 `bug` bead linked to the reviewed bead with `discovered-from`. Declined or empty findings do not create beads. It does not modify the source repository or the selected closed bead.
 
 ## Host resource integration
 

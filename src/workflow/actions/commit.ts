@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { Action } from "../types.js";
-import { BEAD_ID, COMMIT_ID } from "../metadata.js";
+import { BEAD_ID, COMMIT_ID, TASK_TRACKER_ID } from "../metadata.js";
 import { checkpointWorkflowRun } from "../run-store.js";
 import { requireFeaturePrompt, requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
 
@@ -21,7 +21,8 @@ export const commitAction: Action<FactoryOptions> = {
     const repositoryPath = requireRepositoryPath(options);
     const prompt = requireFeaturePrompt(options);
     const beadId = options.context.metadata.get(BEAD_ID);
-    const message = conventionalCommitMessage(prompt, typeof beadId === "string" ? beadId : undefined);
+    const taskId = options.context.metadata.get(TASK_TRACKER_ID);
+    const message = conventionalCommitMessage(prompt, typeof beadId === "string" ? beadId : typeof taskId === "string" ? taskId : undefined);
     const previousCommitId = options.context.metadata.get(COMMIT_ID);
     if (typeof previousCommitId === "string") {
       await execFileAsync("git", ["-C", repositoryPath, "cat-file", "-e", `${previousCommitId}^{commit}`]);

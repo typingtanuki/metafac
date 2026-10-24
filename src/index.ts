@@ -15,6 +15,7 @@ async function main(): Promise<void> {
         console.log(`${run.startedAt}  ${run.status.padEnd(9)} ${run.workflowName}  ${run.id}`);
         console.log(`  Steps: ${run.steps.map(({ name, attempt, status }) => `${name}#${attempt}:${status}`).join(", ") || "none"}`);
         if (run.metadata.beadId) console.log(`  Bead: ${run.metadata.beadId}`);
+        if (run.metadata.taskTrackerId) console.log(`  Task tracker: ${run.metadata.taskTrackerProvider ?? "unknown"} · ${run.metadata.taskTrackerId}`);
         if (run.metadata.commitId) console.log(`  Commit: ${run.metadata.commitId}`);
         if (run.metadata.findingBeadIds) console.log(`  Finding beads: ${(run.metadata.findingBeadIds as string[]).join(", ")}`);
         if (run.error) console.log(`  Error: ${run.error}`);

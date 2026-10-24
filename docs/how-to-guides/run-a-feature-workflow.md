@@ -9,7 +9,7 @@ Use this guide as an operator runbook or as an agent procedure. The CLI prompts 
 3. Review the displayed step graph. Continue to run it or go back to choose another workflow.
 4. Provide workflow inputs when its input steps prompt you. For **Implement feature**, enter the feature request and target repository path.
 5. For **Implement feature**, select the developer model and reviewer model separately; the workflow remembers each by role. **Review closed feature bead** asks for one reviewer model.
-6. Follow the workflow output. The implementation first receives a code-quality and standards review, then a separate request-compliance review. Feedback from either review is sent back to development; after five failed reviews total, the workflow fails.
+6. Follow the workflow output. The implementation first receives a code-quality and standards review, then a separate request-compliance review. Feedback from either review is sent back to development; after approval, detected compiler, lint, and unit-test checks run. A failing check sends its summary back to development, with five validation failures allowed before the workflow stops.
 7. After both reviews approve, inspect the commit in the target repository and run any project-specific checks yourself; the factory does not run them.
 
 Cancel an Inquirer question with Ctrl+C. Avoid killing the process during a commit. If a run fails or is interrupted, inspect `pnpm start -- history` for its Bead and commit references, then verify them with `bd show <id>` and `git show <commit>`. History suggests manual recovery commands but never changes Beads state. An exact feature prompt reuses its matching open issue; do not rerun until you have checked the repository and issue.
@@ -34,4 +34,5 @@ Do not automatically retry a failed workflow without checking repository status 
 - **No configured pi models:** model selection fails; configure credentials and retry.
 - **Either review requests changes:** its scoped actionable feedback and previous feedback history are sent to development. The workflow stops on the fifth rejected review, before a sixth retry cycle.
 - **Commit succeeds:** changes are committed with a generated `feat:` subject; when Beads is enabled, the Beads issue ID is included and the issue is closed afterward.
-- **Beads is not enabled:** the workflow skips issue creation and closure and commits without a Beads ID.
+- **No task tracker is configured:** the workflow skips task creation and closure. Beads is auto-detected; GitHub Projects or Jira can be selected in `.software-factory.json` as documented in [task-tracker steps](use-task-tracker-steps.md).
+- **Project checks fail:** the check summary is added to the next implementation prompt; after five failed validation attempts the workflow stops before committing.

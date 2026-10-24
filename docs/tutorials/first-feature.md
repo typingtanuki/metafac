@@ -32,7 +32,7 @@ pnpm start
 5. Pi implements the request with the developer model. Separate pi sessions review code quality/standards and request compliance with the reviewer model. If either asks for changes, the developer receives that review's feedback and retries; five rejected reviews total stop the workflow before another retry.
 7. Once both reviewers reply `OK`, the factory creates a Conventional Commit. If a Beads issue was created, its ID is included in the commit subject and the issue is closed after the commit succeeds.
 
-The factory does not run test suites automatically. You can cancel an Inquirer prompt with Ctrl+C. During pi execution, stop the CLI if you do not want it to continue; a created issue may remain open if the workflow stops before commit and close.
+After both reviews approve, the factory runs the compiler, linter, and unit-test framework detected from project configuration. A failed check routes back to development with the failure summary; five failed validation attempts stop the workflow before commit. Projects with no supported checks skip validation. You can cancel an Inquirer prompt with Ctrl+C. During pi execution, stop the CLI if you do not want it to continue; a created task may remain open if the workflow stops before commit and close.
 
 ## Check the result
 

@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createTaskTracker, resolveTaskTrackerProvider, runTaskTrackerOperation } from "../src/integrations/task-tracker.js";
+
+async function repository(): Promise<string> {
+  return mkdtemp(join(tmpdir(), "factory-task-tracker-"));
+}
+
+test("task tracker auto-detects a local Beads workspace and runs the shared lifecycle safely", async () => {
+  const path = await repository();
+  try {
+    await mkdir(join(path, ".beads"));
+    assert.equal(await resolveTaskTrackerProvider(path), "beads");
+    const calls: string[][] = [];
+    const tracker = createTaskTracker("beads", { run: async (_file, args) => {
+      calls.push(args);
+      if (args.includes("create")) return "factory-1";
+      if (args.includes("show")) return JSON.stringify({ id: "factory-1", title: "Build", status: "open" });
+      return "";
+    } });
+    const created = await tracker.create({ repositoryPath: path, title: "Build" });
+    assert.deepEqual(created, { id: "factory-1", title: "Build", status: "open" });
+    const closed = await tracker.close({ repositoryPath: path, taskId: created.id });
+    assert.equal(closed.status, "closed");
+    assert.ok(calls.some((args) => args.includes("create")));
+    assert.ok(calls.some((args) => args.includes("close")));
+  } finally { await rm(path, { recursive: true, force: true }); }
+});
+
+test("tracker config overrides auto-detection and malformed config fails closed", async () => {
+  const path = await repository();
+  try {
+    await mkdir(join(path, ".beads"));
+    await writeFile(join(path, ".software-factory.json"), JSON.stringify({ taskTracker: { provider: "jira" } }));
+    assert.equal(await resolveTaskTrackerProvider(path), "jira");
+    await writeFile(join(path, ".software-factory.json"), "{");
+    await assert.rejects(resolveTaskTrackerProvider(path), /Could not read/);
+  } finally { await rm(path, { recursive: true, force: true }); }
+});
+
+test("GitHub Projects adapter creates draft items, reads them, and marks the configured completion option", async () => {
+  const path = await repository();
+  const oldToken = process.env.GH_TOKEN;
+  process.env.GH_TOKEN = "test-token";
+  try {
+    await writeFile(join(path, ".software-factory.json"), JSON.stringify({ taskTracker: { provider: "github-projects", projectOwner: "example-org", projectNumber: 4 } }));
+    const requests: string[] = [];
+    const tracker = createTaskTracker("github-projects", { request: async (_input, init) => {
+      const query = JSON.parse(String(init?.body)).query as string;
+      requests.push(query);
+      if (query.includes("projectV2(number")) return Response.json({ data: { organization: { projectV2: { id: "PVT_1", fields: { nodes: [{ id: "status-field", name: "Status", options: [{ id: "done-option", name: "Done" }] }] }, items: { nodes: [{ id: "item-1", content: { title: "Build" } }] } } } } });
+      if (query.includes("addProjectV2DraftIssue")) return Response.json({ data: { addProjectV2DraftIssue: { projectItem: { id: "item-1" } } } });
+      return Response.json({ data: { updateProjectV2ItemFieldValue: { projectV2Item: { id: "item-1" } } } });
+    } });
+    assert.equal((await tracker.create({ repositoryPath: path, title: "Build" })).id, "item-1");
+    assert.equal((await tracker.read({ repositoryPath: path, taskId: "item-1" })).title, "Build");
+    assert.equal((await tracker.close({ repositoryPath: path, taskId: "item-1" })).status, "closed");
+    assert.ok(requests.some((query) => query.includes("updateProjectV2ItemFieldValue")));
+  } finally {
+    if (oldToken === undefined) delete process.env.GH_TOKEN; else process.env.GH_TOKEN = oldToken;
+    await rm(path, { recursive: true, force: true });
+  }
+});
+
+test("Jira adapter uses authenticated REST requests for create, read, and close", async () => {
+  const path = await repository();
+  const old = { url: process.env.JIRA_URL, project: process.env.JIRA_PROJECT, email: process.env.JIRA_EMAIL, token: process.env.JIRA_API_TOKEN };
+  Object.assign(process.env, { JIRA_URL: "https://jira.example.test", JIRA_PROJECT: "OPS", JIRA_EMAIL: "agent@example.test", JIRA_API_TOKEN: "secret-token" });
+  try {
+    const requests: Array<{ url: string; method: string }> = [];
+    const tracker = createTaskTracker("jira", { request: async (input, init) => {
+      const url = String(input); const method = init?.method ?? "GET"; requests.push({ url, method });
+      if (method === "POST" && url.endsWith("/issue")) return Response.json({ key: "OPS-1" }, { status: 201 });
+      if (url.includes("/transitions")) return Response.json({ transitions: [{ id: "done", name: "Done" }] });
+      if (method === "POST") return new Response(null, { status: 204 });
+      return Response.json({ key: "OPS-1", fields: { summary: "Build", status: { name: "Open" } } });
+    } });
+    assert.equal((await tracker.create({ repositoryPath: path, title: "Build" })).id, "OPS-1");
+    assert.equal((await tracker.read({ repositoryPath: path, taskId: "OPS-1" })).title, "Build");
+    assert.equal((await tracker.close({ repositoryPath: path, taskId: "OPS-1" })).status, "closed");
+    assert.ok(requests.every(({ url }) => url.startsWith("https://jira.example.test/rest/api/3/")));
+    assert.ok(requests.some(({ url, method }) => url.includes("/transitions") && method === "POST"));
+  } finally {
+    for (const [key, value] of Object.entries({ JIRA_URL: old.url, JIRA_PROJECT: old.project, JIRA_EMAIL: old.email, JIRA_API_TOKEN: old.token })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+    await rm(path, { recursive: true, force: true });
+  }
+});
+
+test("tracker rejects empty task titles before invoking an adapter", async () => {
+  const path = await repository();
+  try {
+    await assert.rejects(runTaskTrackerOperation("create", { repositoryPath: path, provider: "beads", title: " " }, { run: async () => { throw new Error("must not run"); } }), /Task title is required/);
+  } finally { await rm(path, { recursive: true, force: true }); }
+});

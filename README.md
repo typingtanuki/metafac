@@ -19,6 +19,7 @@ The CLI first lets you choose a workflow and review its step graph, then collect
 ### How-to guides
 - [Run a feature workflow](docs/how-to-guides/run-a-feature-workflow.md) — written for both people and coding agents; the agent skill is at [`.agents/skills/software-factory/SKILL.md`](.agents/skills/software-factory/SKILL.md).
 - [Review implementation against a closed bead](docs/how-to-guides/review-closed-bead.md).
+- [Use provider-neutral task-tracker steps](docs/how-to-guides/use-task-tracker-steps.md).
 
 ### Reference
 - [CLI and workflow reference](docs/reference/cli-and-workflow.md)

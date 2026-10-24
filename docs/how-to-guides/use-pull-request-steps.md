@@ -1,5 +1,17 @@
 # Use pull-request workflow steps
 
-Use `createPullRequestStep`, `readPullRequestStep`, and `mergePullRequestStep` to describe PR operations without embedding GitHub CLI commands in a workflow. The GitHub adapter uses the installed `gh` CLI and its existing authentication; no token is written to run history. It runs in the supplied `repositoryPath` and bounds each external command by `timeoutMs` (default 30 seconds, maximum five minutes).
+**Use this guide when:** a workflow needs to create, inspect, or merge a GitHub pull request.
 
-`create` requires `title` and accepts `body`, `base`, and `head`. `read` and `merge` require `pullRequestId`. Merging is a separate explicit step and defaults to squash; workflows may select merge or rebase. Install and authenticate `gh` with the repository permissions required for the chosen operation. Provider can be set to `github` in `.software-factory.json` under `pullRequest.provider`; GitHub is the current default implementation.
+## Compose the operation
+
+Use `createPullRequestStep`, `readPullRequestStep`, and `mergePullRequestStep`. The GitHub adapter uses the installed `gh` CLI in the supplied `repositoryPath`; it reuses existing authentication and does not write tokens to run history.
+
+- **Create:** provide `title`; `body`, `base`, and `head` are optional.
+- **Read or merge:** provide `pullRequestId`.
+- **Merge:** keep it as a separate explicit step. It defaults to squash; workflows may choose merge or rebase.
+
+## Before enabling remote changes
+
+Install and authenticate `gh` with repository permissions for the selected operation. Each command has a 30-second default timeout and a five-minute maximum. Set `pullRequest.provider` to `github` in `.software-factory.json` when configuring the provider; GitHub is currently the default implementation.
+
+Use argument-safe commands and fake the CLI in tests. Review PR creation and merge as remote mutations, and do not add merge automatically to workflows that only promise local verification. See [`test/pull-requests.test.ts`](../../test/pull-requests.test.ts).

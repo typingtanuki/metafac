@@ -1,8 +1,12 @@
 # Use task-tracker workflow steps
 
-The task-tracker integration exposes provider-neutral `createTaskStep`, `readTaskStep`, and `closeTaskStep`. Each accepts a `repositoryPath`, plus a `title` and `description` for create or `taskId` for read/close. Results are stored as `taskTrackerResult` in workflow metadata.
+**Use this guide when:** a workflow should create, read, or close tasks without depending on one tracker API.
 
-The provider is selected from `.software-factory.json` first, then detected from a local `.beads/` directory or Jira environment variables. Configure a provider explicitly when detection would be ambiguous:
+## Configure the provider
+
+The integration exposes `createTaskStep`, `readTaskStep`, and `closeTaskStep`. Supply `repositoryPath`; provide `title` and `description` for create or `taskId` for read/close. Results are stored as `taskTrackerResult` in workflow metadata.
+
+Provider selection uses `.software-factory.json` first, then a local `.beads/` workspace, then complete Jira environment configuration. Configure explicitly when you want to override detection:
 
 ```json
 {
@@ -14,6 +18,14 @@ The provider is selected from `.software-factory.json` first, then detected from
 }
 ```
 
-Supported `provider` values are `beads`, `github-projects`, and `jira`. GitHub Projects requires `GH_TOKEN` or `GITHUB_TOKEN` with project access. Its create operation creates a draft project item; close sets the project's Status field to an option named Done, Complete, or Closed. Jira uses `JIRA_URL`, `JIRA_PROJECT`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` unless URL/project key are configured in the file. Beads uses the `bd` CLI from the target repository. Feature-workflow creation uses a stable external reference to recover existing tasks after retries; GitHub Project drafts store that reference in an HTML comment in their body, and Jira uses a label. GitHub deduplication currently searches the first 100 Project items. Calls have a bounded timeout and errors omit response bodies and credentials.
+Supported providers are `beads`, `github-projects`, and `jira`.
 
-When provider selection is ambiguous, choose one explicitly in the config rather than relying on detection. The integration intentionally does not store task descriptions or credentials in workflow run history.
+## Provider requirements and behavior
+
+- **Beads:** use the `bd` CLI from the target repository.
+- **GitHub Projects:** set `GH_TOKEN` or `GITHUB_TOKEN` with project access. Create adds a draft project item; close sets the Status field to Done, Complete, or Closed.
+- **Jira:** set `JIRA_URL`, `JIRA_PROJECT`, `JIRA_EMAIL`, and `JIRA_API_TOKEN`, unless URL and project key are in the config file.
+
+The feature workflow uses stable references to recover created tasks after retries. GitHub Project drafts keep the reference in an HTML comment; Jira uses a label. GitHub recovery currently searches the first 100 project items. Calls are bounded by a timeout, and errors omit response bodies and credentials. The workflow does not save task descriptions or credentials in run history.
+
+Test adapters with injected commands or requests, not live services. For safe retries, preserve stable references and verify closure state before repeating a side effect. See [`test/task-tracker.test.ts`](../../test/task-tracker.test.ts).

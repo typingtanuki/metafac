@@ -1,5 +1,13 @@
 # Use linter workflow steps
 
-`lintProjectStep` runs a non-mutating check and stores a normalized `LintResult` in `linterResult`. It detects ESLint, Biome, Prettier, or ktlint configuration from the project. For a standalone step, if more than one is configured, specify `tool` explicitly (`eslint`, `biome`, `prettier`, or `ktlint`) so the choice is deterministic. The feature workflow runs every detected supported linter.
+**Use this guide when:** a workflow needs a non-mutating lint check for a project's configured tools.
 
-ESLint, Biome, and Prettier run through `npm exec --offline` to prevent implicit network installs; ktlint runs the installed `ktlint` executable. Install the selected tool in the project or on `PATH` before running the workflow. The default timeout is 30 seconds and the maximum is five minutes. No fix/write mode is used.
+## Select and run
+
+`lintProjectStep` stores a normalized `LintResult` in `linterResult`. Supported tools are ESLint, Biome, Prettier, and ktlint. For a standalone step, specify `tool` explicitly if multiple tools are configured. The feature workflow runs every detected supported linter.
+
+ESLint, Biome, and Prettier run through `npm exec --offline` to avoid implicit network installs; ktlint runs the installed `ktlint` executable. Install tools in the project or on `PATH` before execution. The default timeout is 30 seconds; the maximum is five minutes. No fix or write mode is used.
+
+## Handle results
+
+A nonzero tool exit is a failed result. Add a gate or conditional graph route if failure must block the next step. Missing tools, invalid timeouts, or ambiguous standalone detection fail explicitly. Use a fake command in tests; [`test/linters.test.ts`](../../test/linters.test.ts) covers detection, invocation, and failure handling.

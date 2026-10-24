@@ -1,6 +1,8 @@
 # Compose and register a workflow
 
-A workflow is a typed graph, not a YAML document. Compose named steps with explicit `next` edges, then register the workflow only if it should appear in the CLI.
+**Use this guide when:** adding a complete workflow or making one available in the CLI.
+
+Workflows are typed TypeScript graphs, not YAML documents. Compose them from named steps with explicit `next` edges.
 
 ## Define the graph
 
@@ -30,7 +32,7 @@ export const diskWorkflow: Workflow<Options> = {
 };
 ```
 
-For a conditional route, set `next` to `{ check, onPass, onFailure }`. Make both destinations real step names. Keep checks pure and actions responsible for external effects or state updates. The runner validates names, edges, reachability, and cycle limits.
+For conditional routing, set `next` to `{ check, onPass, onFailure }` and make both destination names real steps. Checks stay pure; actions perform external work or update run context.
 
 ## Register for CLI selection
 
@@ -41,15 +43,14 @@ import { diskWorkflow } from "./disk-workflow.js";
 export const availableWorkflows = [featureWorkflow, reviewWorkflow, diskWorkflow];
 ```
 
-The CLI then presents its name, description, and step graph before execution. Standalone examples under `examples/` are not automatically registered.
+The CLI then shows its name, description, and graph before execution. Files under `examples/` are standalone and are not registered automatically.
 
-## Test and validate
+## Verify
 
-Test the action/check behavior and run at least one graph through `runWorkflow` with temporary paths or fake external commands. [`examples/system-resources-workflow.ts`](../../examples/system-resources-workflow.ts) is the checked-in typed composition example. Run `pnpm typecheck && pnpm test && git diff --check`.
+Test the action and check directly, then run at least one graph with `runWorkflow` using temporary paths or fake external commands. Run `pnpm typecheck && pnpm test && git diff --check`.
 
-## Common failures
+[`examples/system-resources-workflow.ts`](../../examples/system-resources-workflow.ts) is a typed composition example.
 
-- Reusing a step name or routing to a misspelled destination fails graph validation.
-- A graph with an unreachable step is invalid.
-- A consumer step that runs before its metadata producer will fail at runtime.
-- Cycles are allowed but bounded; use explicit feedback/approval transitions and keep a retry limit.
+## Rules and common failures
+
+Use unique names, valid transition targets, and a reachable path from `startStep`. A consumer must run after its metadata producer. Cycles are allowed but bounded, so give retry routes an explicit limit. The runner rejects duplicate names, unreachable steps, invalid edges, and unbounded execution.

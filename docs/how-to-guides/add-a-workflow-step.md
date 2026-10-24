@@ -1,35 +1,36 @@
 # Add a workflow step
 
-Use this when extending an existing workflow with one named graph node.
+**Use this guide when:** an existing workflow needs one new named graph step.
 
-## Procedure
+## Steps
 
-1. Decide whether the work is a pure check or a state-changing action. Put those implementations in `src/workflow/checks/` or `src/workflow/actions/`; keep the step as composition.
-2. Define the step with the workflow's options type and give it a unique name and useful description:
+1. Decide what the step does. Keep the step declaration in `src/workflow/steps/`; put read-only decisions in `src/workflow/checks/` and state-changing work in `src/workflow/actions/`.
+2. Define the step with its workflow options type, a unique name, a user-facing description, and at least one gate, switch, action, or post-execution gate:
 
-```ts
-import type { Step } from "../../workflow/types.js";
-import { collectDiskUsageAction, type DiskUsageOptions } from "../../integrations/system-resources.js";
+   ```ts
+   import type { Step } from "../../workflow/types.js";
+   import { collectDiskUsageAction, type DiskUsageOptions } from "../../integrations/system-resources.js";
 
-export const collectDiskUsageStep: Step<DiskUsageOptions> = {
-  name: "Collect disk usage",
-  description: "Capture filesystem usage for the selected path.",
-  action: collectDiskUsageAction,
-};
-```
+   export const collectDiskUsageStep: Step<DiskUsageOptions> = {
+     name: "Collect disk usage",
+     description: "Capture filesystem usage for the selected path.",
+     action: collectDiskUsageAction,
+   };
+   ```
 
-3. Add the step to the workflow's `steps` array and connect its `next` edge to an existing step name. If it is the entry point, set `startStep` to the exact step name.
-4. Run `pnpm typecheck && pnpm test` and check that every transition target exists and every step is reachable.
+3. Add the step to the workflow's `steps` array. Connect `next` to an existing step name; if this is the entry step, update `startStep` too.
+4. For branches or retries, use a conditional `next: { check, onPass, onFailure }`. Keep graph control flow out of actions.
+5. Test the step behavior and run `pnpm typecheck && pnpm test && git diff --check`.
 
-A step must contain at least one gate, switch, action, or post-execution gate. A gate failure stops the workflow; a switch result string skips only that step. For branching or retries, use a conditional `next` transition instead of hiding graph control flow inside an action.
+## Rules
 
-## Example
+- A gate failure stops the workflow. A switch result string skips only that step and continues along the graph.
+- Validate required inputs before using them; checks and actions must not assume a prior step ran unless the graph guarantees it.
+- Do not duplicate an action just to create a branch. Reuse the action and route with graph edges.
+- The runner validates unique names, transition targets, reachability, and cycle limits.
 
-[`examples/system-resources-workflow.ts`](../../examples/system-resources-workflow.ts) composes resource-collection steps and a disk-space gate. Its integration is exercised by [`test/system-resources.test.ts`](../../test/system-resources.test.ts).
+## Example and common failures
 
-## Common failures
+[`examples/system-resources-workflow.ts`](../../examples/system-resources-workflow.ts) composes resource-collection steps and a disk-space gate. Its integration is covered by [`test/system-resources.test.ts`](../../test/system-resources.test.ts).
 
-- Duplicate names or misspelled `next` targets fail runner validation.
-- Unreachable steps fail validation even if their code is otherwise valid.
-- Missing input fields should be reported by the action/check, not assumed to exist.
-- Do not add the same action to multiple workflow steps just to implement a branch; use explicit graph edges.
+Duplicate or misspelled step names, unreachable nodes, and invalid transition targets fail workflow validation. A step that reads metadata before its producer runs fails at runtime; connect the producer first.

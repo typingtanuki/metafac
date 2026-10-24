@@ -1,8 +1,10 @@
 # Write a workflow action
 
-Actions do work that may change external state or collect a result into workflow context. Each action receives one options object, with workflow inputs and mutable `context`.
+**Use this guide when:** a workflow needs to perform work, call an external system, or record a result in run context.
 
-## Pattern
+## Validate and perform the work
+
+An action receives one options object containing workflow inputs and mutable `context`. Validate trust-boundary values before using them. Use `execFile` with an argument array rather than building shell strings.
 
 ```ts
 import type { Action } from "../../workflow/types.js";
@@ -18,17 +20,12 @@ export const collectDiskUsageAction: Action<DiskUsageOptions> = {
 };
 ```
 
-Validate values at the boundary before calling a command or changing state. Use `execFile` with an argument array rather than building a shell command. Never log credentials or command output that may contain secrets. For irreversible operations, preserve the existing recovery/checkpoint pattern rather than assuming a failed response means the side effect did not happen.
+Do not log credentials or untrusted command output that could contain secrets. For irreversible operations, preserve the existing checkpoint/recovery pattern; a failed response does not prove the side effect did not happen. Throw a useful, sanitized error rather than catching a failure and returning normally.
 
 ## Test and validate
 
-Inject or fake external commands so tests do not contact real hosts or mutate user data. Cover success, invalid input, command failure, and partial side effects where relevant. [`examples/ssh-workflow.ts`](../../examples/ssh-workflow.ts) and [`test/ssh.test.ts`](../../test/ssh.test.ts) show bounded argument-safe command and file-transfer actions; [`test/system-resources.test.ts`](../../test/system-resources.test.ts) covers an action that records a structured result.
+Inject or fake external commands so tests do not contact live hosts or mutate user data. Cover success, invalid input, command failure, and partial side effects where relevant. [`examples/ssh-workflow.ts`](../../examples/ssh-workflow.ts) and [`test/ssh.test.ts`](../../test/ssh.test.ts) show bounded argument-safe commands and file transfers; [`test/system-resources.test.ts`](../../test/system-resources.test.ts) covers storing a structured result.
 
 Run `pnpm typecheck && pnpm test && git diff --check`.
 
-## Common failures
-
-- Actions that only inspect conditions should be checks instead.
-- Passing a shell string to `exec` invites interpolation; use `execFile(program, args)`.
-- Persisting arbitrary results in history can leak secrets; run-history metadata is allowlisted, while the live context remains in memory.
-- Catching an error and returning normally hides failure from the runner; throw a safe, useful error instead.
+Actions that only inspect a condition should be checks. Persisting arbitrary results in run history can leak secrets; history metadata is allowlisted, while the live context remains in memory.

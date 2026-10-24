@@ -1,5 +1,9 @@
 # CLI and workflow reference
 
+## Supported platforms
+
+The built-in resource, disk, host, network, and SSH integrations target Linux, macOS, and Windows. Windows uses `tasklist.exe` for process listings and OpenSSH `ssh.exe`/`scp.exe` for remote operations; OpenSSH Client must be installed and on `PATH`. SSH transfers support POSIX absolute paths and Windows drive paths without spaces or shell metacharacters. The system snapshot reports `loadAverage: null` on Windows, where load average is unavailable. See the [cross-platform integration requirement](../tasks/cross-platform-integrations.md) for platform behavior and verification.
+
 ## Requirements and commands
 
 - Node.js 22.19 or newer (required by the pi coding-agent package).
@@ -48,7 +52,7 @@ This workflow lives in `src/workflow/review-workflow.ts`. It lists `bd` issues w
 
 ## Host diagnostics
 
-`src/integrations/host-diagnostics.ts` combines the resource snapshot with a bounded process listing (`ps -eo pid=,comm=` on POSIX or `tasklist /FO CSV /NH` on Windows). It records only process IDs and names, not command-line arguments. The action stores results in workflow metadata; `processCountCheck` is pure. `examples/host-diagnostics-workflow.ts` demonstrates the composition.
+`src/integrations/host-diagnostics.ts` combines the resource snapshot with a bounded process listing (`ps -eo pid=,comm=` on POSIX or `tasklist.exe /FO CSV /NH` on Windows). It records only process IDs and names, not command-line arguments. The action stores results in workflow metadata; `processCountCheck` is pure. `examples/host-diagnostics-workflow.ts` demonstrates the composition.
 
 ## Network diagnostics
 

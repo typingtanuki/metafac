@@ -22,6 +22,7 @@ The CLI first lets you choose a workflow and review its step graph, then collect
 
 ### Reference
 - [CLI and workflow reference](docs/reference/cli-and-workflow.md)
+- [Cross-platform integration requirement](docs/tasks/cross-platform-integrations.md)
 
 ### Explanation
 - [Architecture and design](docs/explanation/architecture.md)

@@ -450,7 +450,7 @@ test("run-history persistence failures do not change workflow outcomes", async (
   }
 });
 
-test("closed-bead review parses findings, stores them, and creates one linked bug per finding", async () => {
+test("closed-bead review parses findings, stores them, and creates one linked bug per finding", { skip: process.platform === "win32" ? "POSIX bd fixture is not executable on Windows" : false }, async () => {
   const beads = parseClosedBeads(JSON.stringify([
     { id: "factory-a", title: "Finished feature", description: "Does the thing", status: "closed", acceptance_criteria: "It works" },
     { id: "factory-b", title: "Open issue", description: "Not closed", status: "open" },
@@ -501,7 +501,7 @@ test("closed-bead review parses findings, stores them, and creates one linked bu
   }
 });
 
-test("finding bead retries recover existing issues after partial creation", async () => {
+test("finding bead retries recover existing issues after partial creation", { skip: process.platform === "win32" ? "POSIX bd fixture is not executable on Windows" : false }, async () => {
   const path = await mkdtemp(join(tmpdir(), "fake-bd-recovery-"));
   const bin = join(path, "bin");
   const stateFile = join(path, "state.json");
@@ -573,7 +573,7 @@ if (args.includes("show")) {
   }
 });
 
-test("post-commit bead close recovery verifies state before retrying", async () => {
+test("post-commit bead close recovery verifies state before retrying", { skip: process.platform === "win32" ? "POSIX bd fixture is not executable on Windows" : false }, async () => {
   const path = await mkdtemp(join(tmpdir(), "fake-bd-close-recovery-"));
   const bin = join(path, "bin");
   const stateFile = join(path, "state.json");
@@ -642,7 +642,7 @@ test("review workflow is available alongside feature implementation", () => {
   assert.ok(reviewWorkflow.steps.at(-1)?.preExecutionSwitch);
 });
 
-test("Beads checks and actions use repository-scoped commands and metadata", async () => {
+test("Beads checks and actions use repository-scoped commands and metadata", { skip: process.platform === "win32" ? "POSIX bd fixture is not executable on Windows" : false }, async () => {
   const path = await mkdtemp(join(tmpdir(), "fake-bd-"));
   const bin = join(path, "bin");
   const marker = join(path, "enabled");

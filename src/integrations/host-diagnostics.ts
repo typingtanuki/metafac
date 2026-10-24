@@ -10,8 +10,11 @@ const MAX_PROCESSES_OUTPUT_BYTES = 1024 * 1024;
 export type ProcessInfo = { pid: number; name: string };
 export type HostDiagnostics = { resources: SystemResources; processes: ProcessInfo[] };
 export type ProcessLimitOptions = { maximumProcesses: number };
+export type HostCommandRunner = (program: string, args: string[], options: { timeout: number; maxBuffer: number; windowsHide: true }) => Promise<{ stdout: string }>;
 
-function parseProcessList(stdout: string): ProcessInfo[] {
+const runProcess: HostCommandRunner = (program, args, options) => execFileAsync(program, args, options);
+
+function parsePosixProcessList(stdout: string): ProcessInfo[] {
   const processes = stdout.split(/\r?\n/).filter((line) => line.trim()).map((line) => {
     const match = line.trim().match(/^(\d+)\s+(.+)$/);
     if (!match) throw new Error("Host process diagnostic returned invalid output");
@@ -36,22 +39,30 @@ function parseWindowsProcessList(stdout: string): ProcessInfo[] {
   return processes;
 }
 
-async function listProcesses(): Promise<ProcessInfo[]> {
-  const windows = process.platform === "win32";
-  const executable = windows ? "tasklist" : "ps";
+export function parseHostProcessList(stdout: string, platform: NodeJS.Platform = process.platform): ProcessInfo[] {
+  return platform === "win32" ? parseWindowsProcessList(stdout) : parsePosixProcessList(stdout);
+}
+
+async function listProcesses(platform: NodeJS.Platform, runner: HostCommandRunner): Promise<ProcessInfo[]> {
+  const windows = platform === "win32";
+  const program = windows ? "tasklist.exe" : "ps";
   const args = windows ? ["/FO", "CSV", "/NH"] : ["-eo", "pid=,comm="];
   try {
-    const { stdout } = await execFileAsync(executable, args, { timeout: 5_000, maxBuffer: MAX_PROCESSES_OUTPUT_BYTES });
-    return windows ? parseWindowsProcessList(stdout) : parseProcessList(stdout);
+    const { stdout } = await runner(program, args, { timeout: 5_000, maxBuffer: MAX_PROCESSES_OUTPUT_BYTES, windowsHide: true });
+    return parseHostProcessList(stdout, platform);
   } catch (error) {
     if (error instanceof Error && /Host process diagnostic/.test(error.message)) throw error;
-    const code = error && typeof error === "object" && "code" in error ? (error as NodeJS.ErrnoException).code : undefined;
-    throw new Error(`Host process diagnostic failed${code === undefined ? "" : ` (${code})`}`);
+    const details: { code?: unknown; killed?: boolean } = error && typeof error === "object" ? error as NodeJS.ErrnoException & { killed?: boolean } : {};
+    const reason = details.killed ? "timeout" : details.code;
+    throw new Error(`Host process diagnostic failed${reason === undefined ? "" : ` (${reason})`}`);
   }
 }
 
-export async function getHostDiagnostics(): Promise<HostDiagnostics> {
-  const [resources, processes] = await Promise.all([Promise.resolve(getSystemResources()), listProcesses()]);
+export async function getHostDiagnostics(
+  runner: HostCommandRunner = runProcess,
+  platform: NodeJS.Platform = process.platform,
+): Promise<HostDiagnostics> {
+  const [resources, processes] = await Promise.all([Promise.resolve(getSystemResources()), listProcesses(platform, runner)]);
   return { resources, processes };
 }
 

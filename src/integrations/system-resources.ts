@@ -14,7 +14,7 @@ export type SystemResources = {
   totalMemoryBytes: number;
   freeMemoryBytes: number;
   uptimeSeconds: number;
-  loadAverage: number[];
+  loadAverage: number[] | null;
 };
 
 export type DiskUsage = {
@@ -37,7 +37,7 @@ export function getSystemResources(): SystemResources {
     totalMemoryBytes: totalmem(),
     freeMemoryBytes: freemem(),
     uptimeSeconds: uptime(),
-    loadAverage: loadavg(),
+    loadAverage: process.platform === "win32" ? null : loadavg(),
   };
 }
 

@@ -18,7 +18,8 @@ test("system resource snapshot contains validated host values and is stored by i
   assert.ok(snapshot.cpuCount > 0);
   assert.ok(snapshot.totalMemoryBytes > 0);
   assert.ok(snapshot.freeMemoryBytes >= 0 && snapshot.freeMemoryBytes <= snapshot.totalMemoryBytes);
-  assert.ok(snapshot.loadAverage.every(Number.isFinite));
+  if (process.platform === "win32") assert.equal(snapshot.loadAverage, null);
+  else assert.ok(snapshot.loadAverage?.every(Number.isFinite));
 
   const context = workflowContext();
   await collectSystemResourcesAction.execute({ context });

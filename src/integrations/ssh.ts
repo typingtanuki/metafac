@@ -5,6 +5,9 @@ import { resolve } from "node:path";
 import type { Action, Check } from "../workflow/types.js";
 
 const execFileAsync = promisify(execFile);
+
+export type SshProcessRunner = (binary: string, args: string[], options: { timeout: number; maxBuffer: number; windowsHide: true }) => Promise<{ stdout: string; stderr: string }>;
+const runProcess: SshProcessRunner = (binary, args, options) => execFileAsync(binary, args, options);
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TIMEOUT_MS = 300_000;
 const SSH_RESULT = "sshRemoteCommandResult";
@@ -39,8 +42,10 @@ function validateTarget(options: Partial<SshTargetOptions>): ValidatedTarget {
 }
 
 function validateRemotePath(path: unknown): string {
-  if (typeof path !== "string" || !/^\/(?:[A-Za-z0-9._-]+\/?)*$/.test(path) || path.split("/").includes("..")) {
-    throw new Error("Remote path must be an absolute path without whitespace, shell metacharacters, or '..' segments");
+  const posixPath = typeof path === "string" && /^\/(?:[A-Za-z0-9._-]+\/?)*$/.test(path);
+  const windowsPath = typeof path === "string" && /^[A-Za-z]:\/(?:[A-Za-z0-9._-]+\/?)*$/.test(path);
+  if (typeof path !== "string" || (!posixPath && !windowsPath) || path.split("/").includes("..")) {
+    throw new Error("Remote path must be absolute (POSIX or Windows drive path) without whitespace, shell metacharacters, or '..' segments");
   }
   return path;
 }
@@ -59,9 +64,10 @@ function sshOptions(target: ValidatedTarget, scp = false): string[] {
   ];
 }
 
-async function invoke(binary: "ssh" | "scp", args: string[], timeoutMs: number, operation: string): Promise<RemoteCommandResult> {
+async function invoke(binary: "ssh" | "scp", args: string[], timeoutMs: number, operation: string, runner: SshProcessRunner): Promise<RemoteCommandResult> {
   try {
-    const { stdout, stderr } = await execFileAsync(binary, args, { timeout: timeoutMs, maxBuffer: 1024 * 1024 });
+    const executable = process.platform === "win32" ? `${binary}.exe` : binary;
+    const { stdout, stderr } = await runner(executable, args, { timeout: timeoutMs, maxBuffer: 1024 * 1024, windowsHide: true });
     return { stdout, stderr };
   } catch (error) {
     const details: { code?: unknown; killed?: boolean } = error && typeof error === "object" ? error as NodeJS.ErrnoException & { killed?: boolean } : {};
@@ -70,17 +76,17 @@ async function invoke(binary: "ssh" | "scp", args: string[], timeoutMs: number, 
   }
 }
 
-export async function executeRemoteCommand(options: Partial<RemoteCommandOptions>): Promise<RemoteCommandResult> {
+export async function executeRemoteCommand(options: Partial<RemoteCommandOptions>, runner: SshProcessRunner = runProcess): Promise<RemoteCommandResult> {
   if (typeof options.command !== "string" || !options.command.trim() || options.command.includes("\0")) {
     throw new Error("Remote command is required");
   }
   const target = validateTarget(options);
-  return invoke("ssh", ["-T", ...sshOptions(target), target.destination, options.command], target.timeoutMs, "SSH command");
+  return invoke("ssh", ["-T", ...sshOptions(target), target.destination, options.command], target.timeoutMs, "SSH command", runner);
 }
 
-export async function checkSshReadiness(options: Partial<SshTargetOptions>): Promise<void> {
+export async function checkSshReadiness(options: Partial<SshTargetOptions>, runner: SshProcessRunner = runProcess): Promise<void> {
   const target = validateTarget(options);
-  await invoke("ssh", ["-T", ...sshOptions(target), target.destination, "true"], target.timeoutMs, "SSH readiness check");
+  await invoke("ssh", ["-T", ...sshOptions(target), target.destination, "exit 0"], target.timeoutMs, "SSH readiness check", runner);
 }
 
 function scpPaths(options: Partial<SshTransferOptions>, target: ValidatedTarget): { localPath: string; remotePath: string } {
@@ -90,16 +96,16 @@ function scpPaths(options: Partial<SshTransferOptions>, target: ValidatedTarget)
   return { localPath, remotePath: `${target.destination}:${remotePath}` };
 }
 
-export async function copyFileToRemote(options: Partial<SshTransferOptions>): Promise<void> {
+export async function copyFileToRemote(options: Partial<SshTransferOptions>, runner: SshProcessRunner = runProcess): Promise<void> {
   const target = validateTarget(options);
   const paths = scpPaths(options, target);
-  await invoke("scp", ["-B", ...sshOptions(target, true), paths.localPath, paths.remotePath], target.timeoutMs, "SSH upload");
+  await invoke("scp", ["-B", ...sshOptions(target, true), paths.localPath, paths.remotePath], target.timeoutMs, "SSH upload", runner);
 }
 
-export async function copyFileFromRemote(options: Partial<SshTransferOptions>): Promise<void> {
+export async function copyFileFromRemote(options: Partial<SshTransferOptions>, runner: SshProcessRunner = runProcess): Promise<void> {
   const target = validateTarget(options);
   const paths = scpPaths(options, target);
-  await invoke("scp", ["-B", ...sshOptions(target, true), paths.remotePath, paths.localPath], target.timeoutMs, "SSH download");
+  await invoke("scp", ["-B", ...sshOptions(target, true), paths.remotePath, paths.localPath], target.timeoutMs, "SSH download", runner);
 }
 
 export const sshReadinessCheck: Check<SshTargetOptions> = {
@@ -126,12 +132,12 @@ export const runRemoteCommandAction: Action<RemoteCommandOptions> = {
 
 export const copyFileToRemoteAction: Action<SshTransferOptions> = {
   name: "Copy file to remote host",
-  description: "Uploads a local file to an absolute, validated path on a declared SSH host.",
+  description: "Uploads a local file to an absolute, validated POSIX or Windows drive path on a declared SSH host.",
   execute: copyFileToRemote,
 };
 
 export const copyFileFromRemoteAction: Action<SshTransferOptions> = {
   name: "Copy file from remote host",
-  description: "Downloads a file from an absolute, validated path on a declared SSH host.",
+  description: "Downloads a file from an absolute, validated POSIX or Windows drive path on a declared SSH host.",
   execute: copyFileFromRemote,
 };

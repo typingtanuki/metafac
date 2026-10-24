@@ -16,14 +16,17 @@ test("project validation runs each detected adapter and normalizes failures", as
   try {
     await writeFile(join(root, "tsconfig.json"), "{}");
     await writeFile(join(root, "eslint.config.js"), "export default [];\n");
+    await writeFile(join(root, "biome.json"), "{}\n");
     await writeFile(join(root, "package.json"), JSON.stringify({ scripts: { test: "node --import tsx --test" } }));
+    const linterCalls: string[] = [];
     const results = await runProjectValidations(root, {
       compiler: { run: async () => ({ exitCode: 0 }) },
-      linter: { run: async () => ({ exitCode: 1 }) },
+      linter: { run: async (_file, args) => { linterCalls.push(args.join(" ")); return { exitCode: args.includes("eslint") ? 0 : 1 }; } },
       tests: { run: async () => ({ exitCode: 0 }) },
     });
     assert.equal(results.compile?.passed, true);
-    assert.equal(results.lint?.passed, false);
+    assert.deepEqual(results.lint?.map(({ passed }) => passed), [true, false]);
+    assert.equal(linterCalls.length, 2);
     assert.equal(results.tests?.passed, true);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
@@ -33,7 +36,7 @@ test("no configured tool is a clean skip and the pure check rejects a failed res
   try {
     assert.deepEqual(await runProjectValidations(root), {});
     assert.equal(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, {}]]) } }), true);
-    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { compile: { passed: false, summary: "tsc failed" } }]]) } })), /tsc failed/);
+    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { lint: [{ passed: false, summary: "eslint failed" }, { passed: true, summary: "prettier passed" }] }]]) } })), /eslint failed/);
     assert.match(String(projectValidationRetryLimit({ context: { metadata: new Map([[PROJECT_VALIDATION_RETRIES, 5]]) } })), /five times/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });

@@ -1,11 +1,11 @@
 import type { Action, Check, Step } from "../workflow/types.js";
 import { PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RESULTS, PROJECT_VALIDATION_RETRIES } from "../workflow/metadata.js";
 import { detectCompiler, runCompiler, type CompileResult, type CompilerRuntime } from "./compilers.js";
-import { detectLinter, runLinter, type LintResult, type LinterRuntime } from "./linters.js";
+import { detectLinters, runLinter, type LintResult, type LinterRuntime } from "./linters.js";
 import { detectTestFramework, runUnitTests, type TestFramework, type UnitTestResult, type UnitTestRuntime } from "./unit-tests.js";
 
 type ProjectPath = { repositoryPath: string };
-export type ProjectValidationResults = { compile?: CompileResult; lint?: LintResult; tests?: UnitTestResult };
+export type ProjectValidationResults = { compile?: CompileResult; lint?: LintResult[]; tests?: UnitTestResult };
 export type ProjectValidationRuntime = { compiler?: CompilerRuntime; linter?: LinterRuntime; tests?: UnitTestRuntime };
 
 function unsupported(error: unknown): boolean {
@@ -18,10 +18,11 @@ export async function runProjectValidations(repositoryPath: string, runtime: Pro
     const compiler = await detectCompiler(repositoryPath);
     results.compile = await runCompiler({ projectPath: repositoryPath, compiler }, runtime.compiler);
   } catch (error) { if (!unsupported(error)) throw error; }
-  try {
-    const linter = await detectLinter(repositoryPath);
-    results.lint = await runLinter({ projectPath: repositoryPath, tool: linter }, runtime.linter);
-  } catch (error) { if (!unsupported(error)) throw error; }
+  results.lint = [];
+  for (const linter of await detectLinters(repositoryPath)) {
+    results.lint.push(await runLinter({ projectPath: repositoryPath, tool: linter }, runtime.linter));
+  }
+  if (!results.lint.length) delete results.lint;
   try {
     const framework = await detectTestFramework(repositoryPath);
     results.tests = await runUnitTests({ projectPath: repositoryPath, framework: framework as TestFramework }, runtime.tests);
@@ -29,10 +30,14 @@ export async function runProjectValidations(repositoryPath: string, runtime: Pro
   return results;
 }
 
+function failedChecks(results: ProjectValidationResults): string[] {
+  return [results.compile, ...(results.lint ?? []), results.tests].filter((result) => result && !result.passed).map((result) => result!.summary);
+}
+
 export function projectValidationsPassed(options: { context: { metadata: ReadonlyMap<string, unknown> } }): true | string {
   const results = options.context.metadata.get(PROJECT_VALIDATION_RESULTS) as ProjectValidationResults | undefined;
   if (!results) return "Project validation did not produce results.";
-  const failures = Object.values(results).filter((result) => result && !result.passed).map((result) => result!.summary);
+  const failures = failedChecks(results);
   return failures.length ? `Project checks failed: ${failures.join("; ")}` : true;
 }
 
@@ -48,13 +53,13 @@ export function createProjectValidationAction(runtime: ProjectValidationRuntime 
     async execute(options) {
       const results = await runProjectValidations(options.repositoryPath ?? "", runtime);
       options.context.metadata.set(PROJECT_VALIDATION_RESULTS, results);
-      if (Object.values(results).some((result) => result && !result.passed)) {
-        const failures = Object.values(results).filter((result) => result && !result.passed).map((result) => result!.summary);
+      const failures = failedChecks(results);
+      if (failures.length) {
         options.context.metadata.set(PROJECT_VALIDATION_FEEDBACK, failures.join("; "));
         options.context.metadata.set(PROJECT_VALIDATION_RETRIES, Number(options.context.metadata.get(PROJECT_VALIDATION_RETRIES) ?? 0) + 1);
       } else {
         options.context.metadata.delete(PROJECT_VALIDATION_FEEDBACK);
-        if (!Object.keys(results).length) console.log("No supported project checks detected; skipping validation.");
+        if (!results.compile && !results.lint?.length && !results.tests) console.log("No supported project checks detected; skipping validation.");
       }
     },
   };

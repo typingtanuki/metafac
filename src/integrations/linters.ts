@@ -18,7 +18,7 @@ async function packageJson(root: string): Promise<Record<string, any>> {
   try { return JSON.parse(await readFile(join(root, "package.json"), "utf8")); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return {}; throw new Error("Could not parse project package.json"); }
 }
-export async function detectLinter(projectPath: string): Promise<LinterTool> {
+export async function detectLinters(projectPath: string): Promise<LinterTool[]> {
   const root = resolve(projectPath);
   const pkg = await packageJson(root);
   const files = await readdir(root);
@@ -29,6 +29,10 @@ export async function detectLinter(projectPath: string): Promise<LinterTool> {
   const gradlePath = await exists(join(root, "build.gradle.kts")) ? join(root, "build.gradle.kts") : join(root, "build.gradle");
   const gradleConfig = await readFile(gradlePath, "utf8").catch(() => "");
   if (files.some((file) => /^\.ktlint/.test(file)) || /ktlint/i.test(gradleConfig)) found.push("ktlint");
+  return found;
+}
+export async function detectLinter(projectPath: string): Promise<LinterTool> {
+  const found = await detectLinters(projectPath);
   if (found.length === 0) throw new Error("No supported linter detected; configure a linter or pass tool explicitly");
   if (found.length > 1) throw new Error(`Multiple linters detected (${found.join(", ")}); select one explicitly`);
   return found[0];

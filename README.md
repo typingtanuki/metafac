@@ -21,6 +21,7 @@ The CLI first lets you choose a workflow and review its step graph, then collect
 - [Review implementation against a closed bead](docs/how-to-guides/review-closed-bead.md).
 - [Use provider-neutral task-tracker steps](docs/how-to-guides/use-task-tracker-steps.md).
 - [Use provider-neutral pull-request steps](docs/how-to-guides/use-pull-request-steps.md).
+- [Use safe Git workflow steps](docs/how-to-guides/use-git-workflow-steps.md).
 
 ### Reference
 - [CLI and workflow reference](docs/reference/cli-and-workflow.md)

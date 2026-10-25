@@ -1,23 +1,13 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import type { Check } from "../types.js";
 import type { FactoryOptions } from "../steps/types.js";
-
-const execFileAsync = promisify(execFile);
+import { hasBeadsWorkspace } from "../../integrations/beads-cli.js";
 
 export const beadsEnabledCheck: Check<FactoryOptions> = {
   name: "Beads workspace available",
   description: "Checks whether the target repository has an active Beads workspace.",
   async check({ repositoryPath }) {
     if (!repositoryPath?.trim()) return "Repository path was not provided.";
-    try {
-      await execFileAsync("bd", ["-C", repositoryPath, "where", "--json"]);
-      return true;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const stderr = error && typeof error === "object" && "stderr" in error ? String(error.stderr) : "";
-      if (`${message}\n${stderr}`.includes("no beads project found")) return "No Beads workspace is configured.";
-      return `Could not check Beads support: ${message}`;
-    }
+    try { return await hasBeadsWorkspace(repositoryPath) ? true : "No Beads workspace is configured."; }
+    catch (error) { return `Could not check Beads support: ${error instanceof Error ? error.message : String(error)}`; }
   },
 };

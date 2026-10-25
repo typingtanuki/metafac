@@ -474,6 +474,11 @@ test("run detail displays sanitized attempts and references with manual recovery
   });
   assert.match(stdout, /Run 00000000-0000-4000-8000-000000000001/);
   assert.ok(!stdout.includes("do-not-display-this-prompt"));
+  const { stdout: metrics } = await execFileAsync(process.execPath, ["--import", "tsx", join(process.cwd(), "src", "index.ts"), "metrics", id], {
+    env: { ...process.env, SOFTWARE_FACTORY_RUNS_DIR: testRunsDirectory },
+  });
+  assert.match(metrics, /Metrics for run 00000000-0000-4000-8000-000000000001/);
+  assert.match(metrics, /failed: 1 \(100\.0%\)/);
 });
 
 test("run lookup distinguishes missing and corrupt records without accepting paths", async () => {

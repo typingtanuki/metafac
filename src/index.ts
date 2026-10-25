@@ -2,6 +2,7 @@ import { select } from "@inquirer/prompts";
 import { runWorkflow } from "./workflow/runner.js";
 import { availableWorkflows } from "./workflow/catalog.js";
 import { formatWorkflowGraph, formatWorkflowRunDetail, workflowChoices } from "./workflow/presentation.js";
+import { formatWorkflowMetrics } from "./workflow/metrics.js";
 import { lookupWorkflowRun, recentWorkflowRuns } from "./workflow/run-store.js";
 
 async function main(): Promise<void> {
@@ -14,6 +15,21 @@ async function main(): Promise<void> {
       if (lookup.status === "missing") throw new Error(`No workflow run found with ID ${args[1]}`);
       if (lookup.status === "corrupt") throw new Error(`Workflow run ${args[1]} is corrupt or unreadable`);
       console.log(formatWorkflowRunDetail(lookup.run));
+      return;
+    }
+    if (args[0] === "metrics") {
+      if (args.length > 2) throw new Error("Usage: pnpm start [--] metrics [limit | run-id]");
+      const selector = args[1];
+      if (!selector) {
+        console.log(formatWorkflowMetrics(await recentWorkflowRuns(10), "Metrics for the 10 most recent runs"));
+      } else if (/^\d+$/.test(selector)) {
+        console.log(formatWorkflowMetrics(await recentWorkflowRuns(Number(selector)), `Metrics for the ${selector} most recent runs`));
+      } else if (/^[0-9a-f-]{36}$/i.test(selector)) {
+        const lookup = await lookupWorkflowRun(selector);
+        if (lookup.status === "missing") throw new Error(`No workflow run found with ID ${selector}`);
+        if (lookup.status === "corrupt") throw new Error(`Workflow run ${selector} is corrupt or unreadable`);
+        console.log(formatWorkflowMetrics([lookup.run], `Metrics for run ${selector}`));
+      } else throw new Error("Usage: pnpm start [--] metrics [limit | run-id]");
       return;
     }
     if (args[0] === "history") {
@@ -46,7 +62,7 @@ async function main(): Promise<void> {
       if (!runs.length) console.log("No workflow runs found.");
       return;
     }
-    if (args[0] !== undefined) throw new Error("Usage: pnpm start [--] [history [limit] | show <run-id>]");
+    if (args[0] !== undefined) throw new Error("Usage: pnpm start [--] [history [limit] | show <run-id> | metrics [limit | run-id]]");
     while (true) {
       const workflow = await select({
         message: "Choose a workflow",

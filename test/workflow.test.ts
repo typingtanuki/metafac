@@ -20,16 +20,16 @@ import { workingTreeFingerprint } from "../src/integrations/source-snapshot.js";
 import { reviewRepositoryCheck } from "../src/workflow/checks/review-repository.js";
 import { reviewApprovedCheck } from "../src/workflow/checks/review-approved.js";
 import { reviewRetryLimitCheck } from "../src/workflow/checks/review-retry-limit.js";
-import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDING_BEAD_IDS, getReviewFeedback, LAST_REVIEW_FEEDBACK, piModelKey, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_SOURCE, REVIEW_APPROVED, REVIEWER_MODEL, REVIEW_RETRIES, VALIDATED_SOURCE } from "../src/workflow/metadata.js";
+import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDING_BEAD_IDS, getReviewFeedback, LAST_REVIEW_FEEDBACK, piModelKey, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, PROJECT_VALIDATION_EVIDENCE, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_SOURCE, REVIEW_APPROVED, REVIEWER_MODEL, REVIEW_RETRIES, VALIDATED_SOURCE } from "../src/workflow/metadata.js";
 import { getPiModel, selectModelAction, type PiSelection } from "../src/workflow/actions/select-model.js";
 import { selectModelStep } from "../src/workflow/steps/select-model.js";
 import { readOnlyReviewSessionOptions } from "../src/workflow/actions/review-session-options.js";
 import { featureWorkflow } from "../src/workflow/feature-workflow.js";
 import { availableWorkflows } from "../src/workflow/catalog.js";
 import { reviewWorkflow } from "../src/workflow/review-workflow.js";
-import { formatWorkflowGraph, workflowChoices } from "../src/workflow/presentation.js";
+import { formatWorkflowGraph, formatWorkflowRunDetail, workflowChoices } from "../src/workflow/presentation.js";
 import { runWorkflow } from "../src/workflow/runner.js";
-import { persistWorkflowRun, recentWorkflowRuns } from "../src/workflow/run-store.js";
+import { lookupWorkflowRun, persistWorkflowRun, recentWorkflowRuns } from "../src/workflow/run-store.js";
 import type { Workflow, WorkflowContext } from "../src/workflow/types.js";
 
 const execFileAsync = promisify(execFile);
@@ -434,6 +434,55 @@ test("run context persists step history and only safe metadata references", asyn
   assert.equal(failedRun.steps[0]?.status, "failed");
   assert.match(failedRun.steps[0]?.error ?? "", /Bearer \[REDACTED\]/);
   assert.ok(!JSON.stringify(failedRun).includes("super-secret-token"));
+});
+
+test("run detail displays sanitized attempts and references with manual recovery guidance", async () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  const fingerprint = `${"a".repeat(40)}:${"b".repeat(40)}`;
+  const context = testContext(new Map<string, unknown>([
+    [BEAD_ID, "factory-detail"],
+    [COMMIT_ID, "0123456789abcdef0123456789abcdef01234567"],
+    [PROJECT_VALIDATION_EVIDENCE, [{ attempt: 1, sourceFingerprint: fingerprint, sourceStable: true, checks: [{ tool: "tsc", passed: false, summary: "API_TOKEN=run-detail-secret\nBearer run-detail-bearer" }] }]],
+    ["prompt", "do-not-display-this-prompt"],
+  ]));
+  context.id = id;
+  context.workflowName = "Implement feature";
+  context.status = "failed";
+  context.error = "Validation failed Bearer run-detail-error-token";
+  context.steps = [{ name: "Validate project", attempt: 1, status: "failed", startedAt: new Date(0).toISOString(), error: "API_TOKEN=run-detail-step-secret", finishedAt: new Date(1000).toISOString() }];
+  await persistWorkflowRun(context);
+  const lookup = await lookupWorkflowRun(id);
+  assert.equal(lookup.status, "found");
+  if (lookup.status !== "found") return;
+  const detail = formatWorkflowRunDetail(lookup.run);
+  assert.match(detail, /Status: failed/);
+  assert.match(detail, /Validate project#1: failed/);
+  assert.match(detail, /factory-detail/);
+  assert.match(detail, /0123456789abcdef0123456789abcdef01234567/);
+  assert.match(detail, /Attempt 1/);
+  assert.match(detail, /tsc: failed/);
+  assert.match(detail, /Next steps \(manual; no automatic resume or changes made\)/);
+  assert.match(detail, /git show --stat/);
+  assert.ok(!detail.includes("run-detail-secret"));
+  assert.ok(!detail.includes("run-detail-bearer"));
+  assert.ok(!detail.includes("run-detail-error-token"));
+  assert.ok(!detail.includes("run-detail-step-secret"));
+  assert.ok(!detail.includes("do-not-display-this-prompt"));
+
+  const { stdout } = await execFileAsync(process.execPath, ["--import", "tsx", join(process.cwd(), "src", "index.ts"), "show", id], {
+    env: { ...process.env, SOFTWARE_FACTORY_RUNS_DIR: testRunsDirectory },
+  });
+  assert.match(stdout, /Run 00000000-0000-4000-8000-000000000001/);
+  assert.ok(!stdout.includes("do-not-display-this-prompt"));
+});
+
+test("run lookup distinguishes missing and corrupt records without accepting paths", async () => {
+  const missingId = "00000000-0000-4000-8000-000000000002";
+  const corruptId = "00000000-0000-4000-8000-000000000003";
+  assert.deepEqual(await lookupWorkflowRun(missingId), { status: "missing" });
+  await writeFile(join(testRunsDirectory, `${corruptId}.json`), "{broken json");
+  assert.deepEqual(await lookupWorkflowRun(corruptId), { status: "corrupt" });
+  assert.deepEqual(await lookupWorkflowRun("../../private"), { status: "missing" });
 });
 
 test("run history retains at most one hundred records", async () => {

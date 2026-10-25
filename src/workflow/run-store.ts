@@ -145,6 +145,28 @@ function isPersistedRun(value: unknown): value is PersistedWorkflowRun {
     !!run.metadata && typeof run.metadata === "object" && !Array.isArray(run.metadata);
 }
 
+export type WorkflowRunLookup =
+  | { status: "found"; run: PersistedWorkflowRun }
+  | { status: "missing" }
+  | { status: "corrupt" };
+
+export async function lookupWorkflowRun(id: string): Promise<WorkflowRunLookup> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { status: "missing" };
+  const normalizedId = id.toLowerCase();
+  let text: string;
+  try { text = await readFile(join(runsDirectory(), `${normalizedId}.json`), "utf8"); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { status: "missing" };
+    throw error;
+  }
+  try {
+    const value: unknown = JSON.parse(text);
+    return isPersistedRun(value) && value.id === normalizedId ? { status: "found", run: value } : { status: "corrupt" };
+  } catch {
+    return { status: "corrupt" };
+  }
+}
+
 export async function recentWorkflowRuns(limit = 10): Promise<PersistedWorkflowRun[]> {
   if (!Number.isInteger(limit) || limit < 1) throw new Error("Run history limit must be a positive integer");
   const directory = runsDirectory();

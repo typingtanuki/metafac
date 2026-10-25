@@ -65,6 +65,33 @@ test("GitHub Projects adapter creates draft items, reads them, and marks the con
   }
 });
 
+test("GitHub Projects external-reference lookup follows pagination", async () => {
+  const path = await repository();
+  const oldToken = process.env.GH_TOKEN;
+  process.env.GH_TOKEN = "test-token";
+  try {
+    await writeFile(join(path, ".software-factory.json"), JSON.stringify({ taskTracker: { provider: "github-projects", projectOwner: "example-org", projectNumber: 4 } }));
+    const queries: string[] = [];
+    const tracker = createTaskTracker("github-projects", { request: async (_input, init) => {
+      const query = JSON.parse(String(init?.body)).query as string;
+      queries.push(query);
+      const secondPage = query.includes('after: "cursor-1"');
+      return Response.json({ data: { organization: { projectV2: {
+        id: "PVT_1", fields: { nodes: [] },
+        items: {
+          nodes: secondPage ? [{ id: "item-101", content: { title: "Build", body: "<!-- software-factory-ref:retry-key -->" } }] : [],
+          pageInfo: { hasNextPage: !secondPage, endCursor: secondPage ? null : "cursor-1" },
+        },
+      } } } });
+    } });
+    assert.deepEqual(await tracker.findByExternalRef({ repositoryPath: path, externalRef: "retry-key" }), { id: "item-101", title: "Build", status: "open" });
+    assert.equal(queries.length, 2);
+  } finally {
+    if (oldToken === undefined) delete process.env.GH_TOKEN; else process.env.GH_TOKEN = oldToken;
+    await rm(path, { recursive: true, force: true });
+  }
+});
+
 test("Jira adapter uses authenticated REST requests for create, read, and close", async () => {
   const path = await repository();
   const old = { url: process.env.JIRA_URL, project: process.env.JIRA_PROJECT, email: process.env.JIRA_EMAIL, token: process.env.JIRA_API_TOKEN };

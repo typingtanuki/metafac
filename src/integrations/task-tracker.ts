@@ -114,18 +114,29 @@ async function githubProjectItem(options: TaskTrackerOptions, config: TrackerCon
   const owner = required(config.taskTracker?.projectOwner, "GitHub projectOwner is required in .software-factory.json");
   if (!process.env.GH_TOKEN && !process.env.GITHUB_TOKEN) throw new Error("Set GH_TOKEN or GITHUB_TOKEN to access GitHub Projects");
   const number = config.taskTracker?.projectNumber;
-  const query = `query { organization(login: ${JSON.stringify(owner)}) { projectV2(number: ${number}) { id title fields(first: 100) { nodes { ... on ProjectV2SingleSelectField { id name options { id name } } } } items(first: 100) { nodes { id content { ... on DraftIssue { title body } ... on Issue { number title state url } } } } } } }`;
-  const response = await (runtime.request ?? fetch)("https://api.github.com/graphql", {
-    method: "POST", signal: AbortSignal.timeout(timeout(options)),
-    headers: { Authorization: `Bearer ${process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? ""}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query }),
-  });
-  if (!response.ok) throw new Error(`GitHub Projects request failed (HTTP ${response.status})`);
-  const payload = await response.json() as any;
-  if (payload.errors?.length) throw new Error("GitHub Projects query failed; verify project access and token permissions");
-  const project = payload.data?.organization?.projectV2;
-  if (!project) throw new Error("GitHub Project was not found or is inaccessible");
-  return project;
+  const items: GitHubProject["items"]["nodes"] = [];
+  let project: Omit<GitHubProject, "items"> | undefined;
+  let cursor: string | null = null;
+  do {
+    const after = cursor === null ? "" : `, after: ${JSON.stringify(cursor)}`;
+    const query = `query { organization(login: ${JSON.stringify(owner)}) { projectV2(number: ${number}) { id title fields(first: 100) { nodes { ... on ProjectV2SingleSelectField { id name options { id name } } } } items(first: 100${after}) { nodes { id content { ... on DraftIssue { title body } ... on Issue { number title state url } } } pageInfo { hasNextPage endCursor } } } } }`;
+    const response = await (runtime.request ?? fetch)("https://api.github.com/graphql", {
+      method: "POST", signal: AbortSignal.timeout(timeout(options)),
+      headers: { Authorization: `Bearer ${process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? ""}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query }),
+    });
+    if (!response.ok) throw new Error(`GitHub Projects request failed (HTTP ${response.status})`);
+    const payload = await response.json() as any;
+    if (payload.errors?.length) throw new Error("GitHub Projects query failed; verify project access and token permissions");
+    const page = payload.data?.organization?.projectV2;
+    if (!page) throw new Error("GitHub Project was not found or is inaccessible");
+    project ??= page;
+    items.push(...page.items.nodes);
+    if (!page.items.pageInfo?.hasNextPage) break;
+    cursor = page.items.pageInfo.endCursor;
+    if (typeof cursor !== "string" || !cursor) throw new Error("GitHub Projects returned an invalid pagination cursor");
+  } while (true);
+  return { ...project!, items: { nodes: items } };
 }
 
 function jiraAuth(): string {

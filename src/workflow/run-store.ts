@@ -40,7 +40,7 @@ function runsDirectory(): string {
   return process.env.SOFTWARE_FACTORY_RUNS_DIR || join(homedir(), ".software-factory", "runs");
 }
 
-const VALIDATION_TOOLS = new Set(["tsc", "javac", "gradle", "eslint", "biome", "ktlint", "prettier", "jest", "node", "junit"]);
+const VALIDATION_TOOLS = new Set(["tsc", "javac", "gradle", "eslint", "biome", "ktlint", "prettier", "jest", "node", "junit", "osv-scanner"]);
 
 function safeValidationEvidence(value: unknown): unknown[] | undefined {
   if (!Array.isArray(value)) return undefined;

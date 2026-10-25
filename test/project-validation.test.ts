@@ -130,6 +130,28 @@ test("validation attempts persist bounded, redacted evidence without arbitrary m
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+test("configured security findings gate validation and persist source-bound evidence", async () => {
+  const root = await project();
+  try {
+    await writeFile(join(root, ".software-factory.json"), JSON.stringify({ securityScan: { provider: "osv-scanner", policy: "blocking" } }));
+    const ctx = context();
+    ctx.id = "security-validation-test";
+    const result = await createProjectValidationAction({ security: { run: async () => ({
+      exitCode: 1,
+      stdout: JSON.stringify({ results: [{ packages: [{ vulnerabilities: [{ id: "GHSA-test" }], groups: [{ ids: ["GHSA-test"] }] }] }] }),
+    }) } }).execute({ repositoryPath: root, context: ctx });
+    assert.equal(result, undefined);
+    assert.match(String(ctx.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /osv-scanner found 1 vulnerability group/);
+    const stored = JSON.parse(await readFile(join(testRunsDirectory, `${ctx.id}.json`), "utf8"));
+    const check = stored.metadata.projectValidationEvidence[0].checks[0];
+    assert.equal(check.tool, "osv-scanner");
+    assert.equal(check.passed, false);
+    assert.match(check.summary, /blocking policy/);
+    assert.ok(stored.metadata.projectValidationEvidence[0].sourceFingerprint);
+    assert.equal(stored.metadata.projectValidationEvidence[0].sourceStable, true);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("validation action checkpoints aggregate failure feedback and increments bounded retry state", async () => {
   const root = await project();
   try {

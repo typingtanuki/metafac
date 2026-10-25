@@ -25,6 +25,7 @@ The CLI first lets you choose a workflow and review its step graph, then collect
 - [Use project-aware linter steps](docs/how-to-guides/use-linter-steps.md).
 - [Use project-aware unit-test steps](docs/how-to-guides/use-unit-test-steps.md).
 - [Use project-aware compiler steps](docs/how-to-guides/use-compiler-steps.md).
+- [Use dependency security scanning](docs/how-to-guides/use-security-scan-steps.md).
 
 ### Reference
 - [CLI and workflow reference](docs/reference/cli-and-workflow.md)

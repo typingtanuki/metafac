@@ -490,6 +490,25 @@ test("run lookup distinguishes missing and corrupt records without accepting pat
   assert.deepEqual(await lookupWorkflowRun("../../private"), { status: "missing" });
 });
 
+test("history rejects invalid timestamps and step attempts", async () => {
+  const invalidTimestampId = "00000000-0000-4000-8000-000000000004";
+  const invalidAttemptId = "00000000-0000-4000-8000-000000000005";
+  const context = testContext();
+  context.id = invalidTimestampId;
+  context.steps = [{ name: "step", attempt: 1, status: "succeeded", startedAt: new Date(0).toISOString(), finishedAt: new Date(1).toISOString() }];
+  await persistWorkflowRun(context);
+  const invalidTimestamp = JSON.parse(await readFile(join(testRunsDirectory, `${invalidTimestampId}.json`), "utf8"));
+  invalidTimestamp.startedAt = "not a timestamp";
+  await writeFile(join(testRunsDirectory, `${invalidTimestampId}.json`), JSON.stringify(invalidTimestamp));
+  const invalidAttempt = { ...invalidTimestamp, id: invalidAttemptId, startedAt: new Date(0).toISOString() };
+  invalidAttempt.steps[0].attempt = 0;
+  await writeFile(join(testRunsDirectory, `${invalidAttemptId}.json`), JSON.stringify(invalidAttempt));
+
+  assert.deepEqual(await lookupWorkflowRun(invalidTimestampId), { status: "corrupt" });
+  assert.deepEqual(await lookupWorkflowRun(invalidAttemptId), { status: "corrupt" });
+  assert.ok(!(await recentWorkflowRuns(100)).some((run) => [invalidTimestampId, invalidAttemptId].includes(run.id)));
+});
+
 test("run history retains at most one hundred records", async () => {
   const directory = await mkdtemp(join(tmpdir(), "factory-run-retention-"));
   const previousDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;

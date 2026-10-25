@@ -156,13 +156,21 @@ export async function checkpointWorkflowRun(context: WorkflowContext): Promise<v
   }
 }
 
+function validTimestamp(value: unknown): value is string {
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
+}
+
 function isPersistedRun(value: unknown): value is PersistedWorkflowRun {
   if (!value || typeof value !== "object") return false;
   const run = value as Partial<PersistedWorkflowRun>;
-  return typeof run.id === "string" && typeof run.workflowName === "string" && typeof run.startedAt === "string" &&
+  return typeof run.id === "string" && typeof run.workflowName === "string" && !!run.workflowName.trim() && validTimestamp(run.startedAt) &&
+    (run.finishedAt === undefined || validTimestamp(run.finishedAt) && Date.parse(run.finishedAt) >= Date.parse(run.startedAt)) &&
+    (run.error === undefined || typeof run.error === "string") &&
     ["running", "succeeded", "failed", "cancelled"].includes(run.status ?? "") && Array.isArray(run.steps) &&
-    run.steps.every((step) => step && typeof step.name === "string" && Number.isInteger(step.attempt) &&
-      ["running", "succeeded", "skipped", "failed", "cancelled"].includes(step.status) && typeof step.startedAt === "string") &&
+    run.steps.every((step) => step && typeof step.name === "string" && !!step.name.trim() && Number.isInteger(step.attempt) && step.attempt > 0 &&
+      ["running", "succeeded", "skipped", "failed", "cancelled"].includes(step.status) && validTimestamp(step.startedAt) &&
+      (step.finishedAt === undefined || validTimestamp(step.finishedAt) && Date.parse(step.finishedAt) >= Date.parse(step.startedAt)) &&
+      (step.error === undefined || typeof step.error === "string")) &&
     !!run.metadata && typeof run.metadata === "object" && !Array.isArray(run.metadata) &&
     (run.workflowDefinitionFingerprint === undefined || typeof run.workflowDefinitionFingerprint === "string" && /^[a-f0-9]{64}$/.test(run.workflowDefinitionFingerprint));
 }

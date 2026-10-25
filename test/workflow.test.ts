@@ -509,6 +509,25 @@ test("run history retains at most one hundred records", async () => {
   }
 });
 
+test("concurrent run writes keep history within the retention limit", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "factory-run-concurrent-retention-"));
+  const previousDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;
+  process.env.SOFTWARE_FACTORY_RUNS_DIR = directory;
+  try {
+    await Promise.all(Array.from({ length: 120 }, async (_, i) => {
+      const context = testContext();
+      context.id = `concurrent-${i}`;
+      context.startedAt = new Date(i * 1000).toISOString();
+      await persistWorkflowRun(context);
+    }));
+    assert.ok((await recentWorkflowRuns(200)).length <= 100);
+  } finally {
+    if (previousDirectory === undefined) delete process.env.SOFTWARE_FACTORY_RUNS_DIR;
+    else process.env.SOFTWARE_FACTORY_RUNS_DIR = previousDirectory;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("run-history persistence failures do not change workflow outcomes", async () => {
   const blocker = join(testRunsDirectory, "not-a-directory");
   await writeFile(blocker, "block");

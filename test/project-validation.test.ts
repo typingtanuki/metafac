@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createProjectValidationAction, createProjectValidationStep, projectValidationsPassed, projectValidationRetryLimit, runProjectValidations } from "../src/integrations/project-validation.js";
@@ -8,7 +10,17 @@ import { PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RETRIES, PROJECT_VALIDA
 import { runWorkflow } from "../src/workflow/runner.js";
 import type { Workflow, WorkflowContext } from "../src/workflow/types.js";
 
-async function project() { return mkdtemp(join(tmpdir(), "factory-validation-")); }
+const execFileAsync = promisify(execFile);
+async function project() {
+  const root = await mkdtemp(join(tmpdir(), "factory-validation-"));
+  await execFileAsync("git", ["init", "-q"], { cwd: root });
+  await execFileAsync("git", ["config", "user.name", "Factory Test"], { cwd: root });
+  await execFileAsync("git", ["config", "user.email", "factory@example.test"], { cwd: root });
+  await writeFile(join(root, "baseline.txt"), "baseline\n");
+  await execFileAsync("git", ["add", "baseline.txt"], { cwd: root });
+  await execFileAsync("git", ["commit", "-qm", "chore: initialize"], { cwd: root });
+  return root;
+}
 function context(): WorkflowContext { return { id: "test", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map() }; }
 
 test("project validation runs each detected adapter and normalizes failures", async () => {
@@ -34,9 +46,11 @@ test("project validation runs each detected adapter and normalizes failures", as
 test("no configured tool is a clean skip and the pure check rejects a failed result", async () => {
   const root = await project();
   try {
-    assert.deepEqual(await runProjectValidations(root), {});
-    assert.equal(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, {}]]) } }), true);
-    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { lint: [{ passed: false, summary: "eslint failed" }, { passed: true, summary: "prettier passed" }] }]]) } })), /eslint failed/);
+    const emptyResults = await runProjectValidations(root);
+    assert.deepEqual(Object.keys(emptyResults), ["sourceFingerprint", "sourceStable"]);
+    assert.equal(emptyResults.sourceStable, true);
+    assert.equal(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { sourceFingerprint: "snapshot", sourceStable: true }]]) } }), true);
+    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { sourceFingerprint: "snapshot", sourceStable: true, lint: [{ passed: false, summary: "eslint failed" }, { passed: true, summary: "prettier passed" }] }]]) } })), /eslint failed/);
     assert.match(String(projectValidationRetryLimit({ context: { metadata: new Map([[PROJECT_VALIDATION_RETRIES, 5]]) } })), /five times/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
@@ -59,6 +73,18 @@ test("failed project validation routes back to development, includes failure fee
     const result = await runWorkflow(workflow, { repositoryPath: root });
     assert.equal(result.status, "succeeded");
     assert.equal(builds, 2);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("source changes while checks run are reported as failed validation", async () => {
+  const root = await project();
+  try {
+    await writeFile(join(root, "tsconfig.json"), "{}\n");
+    const results = await runProjectValidations(root, {
+      compiler: { run: async () => { await writeFile(join(root, "changed.ts"), "export {};\n"); return { exitCode: 0 }; } },
+    });
+    assert.equal(results.sourceStable, false);
+    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, results]]) } })), /changed while project checks ran/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

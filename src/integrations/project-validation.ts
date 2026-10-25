@@ -1,11 +1,12 @@
 import type { Action, Check, Step } from "../workflow/types.js";
-import { PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RESULTS, PROJECT_VALIDATION_RETRIES } from "../workflow/metadata.js";
+import { PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RESULTS, PROJECT_VALIDATION_RETRIES, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_SOURCE, VALIDATED_SOURCE } from "../workflow/metadata.js";
 import { detectCompiler, runCompiler, type CompileResult, type CompilerRuntime } from "./compilers.js";
+import { workingTreeFingerprint } from "./source-snapshot.js";
 import { detectLinters, runLinter, type LintResult, type LinterRuntime } from "./linters.js";
 import { detectTestFramework, runUnitTests, type TestFramework, type UnitTestResult, type UnitTestRuntime } from "./unit-tests.js";
 
 type ProjectPath = { repositoryPath: string };
-export type ProjectValidationResults = { compile?: CompileResult; lint?: LintResult[]; tests?: UnitTestResult };
+export type ProjectValidationResults = { compile?: CompileResult; lint?: LintResult[]; tests?: UnitTestResult; sourceFingerprint: string; sourceStable: boolean };
 export type ProjectValidationRuntime = { compiler?: CompilerRuntime; linter?: LinterRuntime; tests?: UnitTestRuntime };
 
 function unsupported(error: unknown): boolean {
@@ -13,7 +14,8 @@ function unsupported(error: unknown): boolean {
 }
 export async function runProjectValidations(repositoryPath: string, runtime: ProjectValidationRuntime = {}): Promise<ProjectValidationResults> {
   if (typeof repositoryPath !== "string" || !repositoryPath.trim()) throw new Error("Repository path is required");
-  const results: ProjectValidationResults = {};
+  const sourceFingerprint = await workingTreeFingerprint(repositoryPath);
+  const results: Omit<ProjectValidationResults, "sourceFingerprint" | "sourceStable"> = {};
   try {
     const compiler = await detectCompiler(repositoryPath);
     results.compile = await runCompiler({ projectPath: repositoryPath, compiler }, runtime.compiler);
@@ -27,17 +29,25 @@ export async function runProjectValidations(repositoryPath: string, runtime: Pro
     const framework = await detectTestFramework(repositoryPath);
     results.tests = await runUnitTests({ projectPath: repositoryPath, framework: framework as TestFramework }, runtime.tests);
   } catch (error) { if (!unsupported(error)) throw error; }
-  return results;
+  return { ...results, sourceFingerprint, sourceStable: sourceFingerprint === await workingTreeFingerprint(repositoryPath) };
 }
 
 function failedChecks(results: ProjectValidationResults): string[] {
-  return [results.compile, ...(results.lint ?? []), results.tests].filter((result) => result && !result.passed).map((result) => result!.summary);
+  const failures = [results.compile, ...(results.lint ?? []), results.tests].filter((result) => result && !result.passed).map((result) => result!.summary);
+  if (!results.sourceStable) failures.unshift("Source tree changed while project checks ran; review and validation must be repeated.");
+  return failures;
 }
 
 export function projectValidationsPassed(options: { context: { metadata: ReadonlyMap<string, unknown> } }): true | string {
   const results = options.context.metadata.get(PROJECT_VALIDATION_RESULTS) as ProjectValidationResults | undefined;
   if (!results) return "Project validation did not produce results.";
   const failures = failedChecks(results);
+  const qualitySource = options.context.metadata.get(QUALITY_REVIEW_SOURCE);
+  const requestSource = options.context.metadata.get(REQUEST_REVIEW_SOURCE);
+  if (typeof qualitySource === "string" && typeof requestSource === "string" &&
+      (qualitySource !== requestSource || qualitySource !== results.sourceFingerprint)) {
+    failures.unshift("The source tree checked does not match the tree reviewed; review and validation must be repeated.");
+  }
   return failures.length ? `Project checks failed: ${failures.join("; ")}` : true;
 }
 
@@ -53,6 +63,7 @@ export function createProjectValidationAction(runtime: ProjectValidationRuntime 
     async execute(options) {
       const results = await runProjectValidations(options.repositoryPath ?? "", runtime);
       options.context.metadata.set(PROJECT_VALIDATION_RESULTS, results);
+      options.context.metadata.set(VALIDATED_SOURCE, results.sourceFingerprint);
       const failures = failedChecks(results);
       if (failures.length) {
         options.context.metadata.set(PROJECT_VALIDATION_FEEDBACK, failures.join("; "));

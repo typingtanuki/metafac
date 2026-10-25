@@ -15,10 +15,12 @@ import { parseClosedBeads } from "../src/workflow/actions/select-closed-bead.js"
 import { reviewFeatureAction } from "../src/workflow/actions/review-feature.js";
 import { beadsEnabledCheck } from "../src/workflow/checks/beads-enabled.js";
 import { cleanRepositoryCheck } from "../src/workflow/checks/clean-repository.js";
+import { sourceSnapshotCurrentCheck } from "../src/workflow/checks/source-snapshot-current.js";
+import { workingTreeFingerprint } from "../src/integrations/source-snapshot.js";
 import { reviewRepositoryCheck } from "../src/workflow/checks/review-repository.js";
 import { reviewApprovedCheck } from "../src/workflow/checks/review-approved.js";
 import { reviewRetryLimitCheck } from "../src/workflow/checks/review-retry-limit.js";
-import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDING_BEAD_IDS, getReviewFeedback, LAST_REVIEW_FEEDBACK, piModelKey, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, REVIEW_APPROVED, REVIEWER_MODEL, REVIEW_RETRIES } from "../src/workflow/metadata.js";
+import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDING_BEAD_IDS, getReviewFeedback, LAST_REVIEW_FEEDBACK, piModelKey, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_SOURCE, REVIEW_APPROVED, REVIEWER_MODEL, REVIEW_RETRIES, VALIDATED_SOURCE } from "../src/workflow/metadata.js";
 import { getPiModel, selectModelAction, type PiSelection } from "../src/workflow/actions/select-model.js";
 import { selectModelStep } from "../src/workflow/steps/select-model.js";
 import { readOnlyReviewSessionOptions } from "../src/workflow/actions/review-session-options.js";
@@ -59,6 +61,15 @@ async function makeRepository(): Promise<string> {
   return path;
 }
 
+async function verifiedSourceMetadata(repositoryPath: string): Promise<Map<string, unknown>> {
+  const fingerprint = await workingTreeFingerprint(repositoryPath);
+  return new Map([
+    [QUALITY_REVIEW_SOURCE, fingerprint],
+    [REQUEST_REVIEW_SOURCE, fingerprint],
+    [VALIDATED_SOURCE, fingerprint],
+  ]);
+}
+
 const reviewMetadata = () => new Map<string, unknown>([
   [REVIEW_APPROVED, false],
   [QUALITY_REVIEW_FEEDBACK, []],
@@ -68,6 +79,10 @@ const reviewMetadata = () => new Map<string, unknown>([
   [piModelKey(DEVELOPER_MODEL), { model: { id: "developer-model" }, modelRuntime: {} }],
   [piModelKey(REVIEWER_MODEL), { model: { id: "reviewer-model" }, modelRuntime: {} }],
 ]);
+
+test("implementation prompt identifies a stale verified source snapshot", () => {
+  assert.match(implementationPrompt("Add feature", [], "", "The working tree changed."), /Source snapshot feedback:\nThe working tree changed\./);
+});
 
 test("quality and request reviews are separate graph steps and either can route back to development", async () => {
   const prompts: string[] = [];
@@ -94,7 +109,7 @@ test("quality and request reviews are separate graph steps and either can route 
           qualityReviews++;
           assert.ok(!priorFeedback.some((item) => item.startsWith("Request finding")));
           return qualityReviews === 1 ? "CHANGES_REQUIRED: Quality finding" : "OK";
-        }),
+        }, async () => "source-snapshot"),
         postExecutionGate: reviewRetryLimitCheck,
         next: { check: reviewApprovedCheck, onPass: "Request review", onFailure: "Develop" },
       },
@@ -106,7 +121,7 @@ test("quality and request reviews are separate graph steps and either can route 
           requestReviews++;
           assert.ok(!priorFeedback.some((item) => item.startsWith("Quality finding")));
           return requestReviews === 1 ? "CHANGES_REQUIRED: Request finding" : "OK";
-        }),
+        }, async () => "source-snapshot"),
         postExecutionGate: reviewRetryLimitCheck,
         next: { check: reviewApprovedCheck, onPass: "Commit", onFailure: "Develop" },
       },
@@ -122,6 +137,17 @@ test("quality and request reviews are separate graph steps and either can route 
   assert.equal(qualityReviews, 3);
   assert.equal(requestReviews, 2);
   assert.equal(commits, 1);
+});
+
+test("review records its source and cannot approve a tree that changed during review", async () => {
+  let calls = 0;
+  const context = testContext(reviewMetadata());
+  await reviewFeatureAction("quality", async () => "OK", async () => (++calls === 1 ? "before-review" : "after-review")).execute({
+    prompt: "Add feature", repositoryPath: "/tmp", context,
+  });
+  assert.equal(context.metadata.get(QUALITY_REVIEW_SOURCE), "before-review");
+  assert.equal(context.metadata.get(REVIEW_APPROVED), false);
+  assert.match(String(context.metadata.get(QUALITY_REVIEW_FEEDBACK)), /changed during review/);
 });
 
 test("five failed reviews across both steps stop before a sixth failure", async () => {
@@ -144,7 +170,7 @@ test("five failed reviews across both steps stop before a sixth failure", async 
           feedbackSeen.push(["quality", ...priorFeedback]);
           assert.ok(!priorFeedback.some((item) => item.startsWith("Request finding")));
           return qualityReviews % 2 === 1 ? `CHANGES_REQUIRED: Quality finding ${qualityReviews}` : "OK";
-        }),
+        }, async () => "source-snapshot"),
         postExecutionGate: reviewRetryLimitCheck,
         next: { check: reviewApprovedCheck, onPass: "Request review", onFailure: "Develop" },
       },
@@ -156,7 +182,7 @@ test("five failed reviews across both steps stop before a sixth failure", async 
           feedbackSeen.push(["request", ...priorFeedback]);
           assert.ok(!priorFeedback.some((item) => item.startsWith("Quality finding")));
           return `CHANGES_REQUIRED: Request finding ${requestReviews}`;
-        }),
+        }, async () => "source-snapshot"),
         postExecutionGate: reviewRetryLimitCheck,
         next: { check: reviewApprovedCheck, onPass: "Commit", onFailure: "Develop" },
       },
@@ -252,10 +278,18 @@ test("feature workflow keeps developer and reviewer as distinct graph steps", ()
     "Select developer model", "Select reviewer model", "Create feature task", "Develop feature", "Review code quality", "Review request compliance", "Validate project", "Commit feature", "Close feature task",
   ]);
   assert.ok(featureWorkflow.steps.every((step) => step.name && step.description));
+  const stepNames = new Set(featureWorkflow.steps.map(({ name }) => name));
+  for (const step of featureWorkflow.steps) {
+    const targets = typeof step.next === "string" ? [step.next] : step.next ? [step.next.onPass, step.next.onFailure] : [];
+    for (const target of targets) assert.ok(stepNames.has(target), `${step.name} targets missing step ${target}`);
+  }
   const develop = featureWorkflow.steps.find((step) => step.name === "Develop feature")!;
   assert.ok(develop.action);
   const quality = featureWorkflow.steps.find((step) => step.name === "Review code quality")!;
   const request = featureWorkflow.steps.find((step) => step.name === "Review request compliance")!;
+  const commit = featureWorkflow.steps.find((step) => step.name === "Commit feature")!;
+  assert.ok(commit.preExecutionSwitch);
+  assert.deepEqual(commit.next && typeof commit.next !== "string" ? [commit.next.onPass, commit.next.onFailure] : [], ["Close feature task", "Develop feature"]);
   assert.equal(develop.next, "Review code quality");
   assert.ok(quality.action && quality.postExecutionGate);
   assert.deepEqual(quality.next && typeof quality.next !== "string" ? [quality.next.onPass, quality.next.onFailure] : [], ["Review request compliance", "Develop feature"]);
@@ -361,6 +395,7 @@ test("run context persists step history and only safe metadata references", asyn
         action: { name: "Record", description: "Adds safe and private metadata.", execute: ({ context }) => {
           context.metadata.set(BEAD_ID, "factory-safe");
           context.metadata.set(COMMIT_ID, "abc123");
+          context.metadata.set(QUALITY_REVIEW_SOURCE, "source-tree-hash");
           context.metadata.set(FINDING_BEAD_IDS, ["factory-finding-1"]);
           context.metadata.set("privateValue", "do-not-persist");
         } },
@@ -383,7 +418,7 @@ test("run context persists step history and only safe metadata references", asyn
   assert.deepEqual(stored.steps.map(({ name, status }) => [name, status]), [
     ["Record references", "succeeded"], ["Skipped step", "skipped"],
   ]);
-  assert.deepEqual(stored.metadata, { beadId: "factory-safe", commitId: "abc123", findingBeadIds: ["factory-finding-1"], "piModel:developer": "test/developer-model", "piModel:reviewer": "test/reviewer-model" });
+  assert.deepEqual(stored.metadata, { beadId: "factory-safe", commitId: "abc123", findingBeadIds: ["factory-finding-1"], qualityReviewSourceFingerprint: "source-tree-hash", "piModel:developer": "test/developer-model", "piModel:reviewer": "test/reviewer-model" });
   assert.ok(!JSON.stringify(stored).includes("do-not-persist"));
   assert.ok((await recentWorkflowRuns(100)).some(({ id }) => id === run.id));
 
@@ -602,12 +637,14 @@ if (args.includes("close")) {
   process.env.COMMAND_LOG = log;
   try {
     await writeFile(join(repositoryPath, "feature.txt"), "implemented\n");
+    const initialMetadata = await verifiedSourceMetadata(repositoryPath);
+    initialMetadata.set(BEAD_ID, "factory-close");
     let context: WorkflowContext | undefined;
     const workflow: Workflow<{ prompt: string; repositoryPath: string }> = {
       name: "Post-commit recovery",
       description: "Keeps the commit reference if bead closure fails.",
       startStep: "Commit",
-      initialMetadata: new Map([[BEAD_ID, "factory-close"]]),
+      initialMetadata,
       steps: [
         { name: "Commit", description: "Commits changes.", action: { name: "Commit", description: "Uses normal commit action.", execute: async (options) => { context = options.context; await commitAction.execute(options); } }, next: "Close feature bead" },
         { name: "Close feature bead", description: "Closes after commit.", action: closeBeadAction },
@@ -697,13 +734,37 @@ test("repository checks validate Git without requiring review targets to be clea
   }
 });
 
+test("source changes after validation fail the commit gate and direct commit action", async () => {
+  const path = await makeRepository();
+  try {
+    await writeFile(join(path, "feature.txt"), "reviewed\n");
+    const fingerprint = await workingTreeFingerprint(path);
+    const context = testContext(new Map([
+      [QUALITY_REVIEW_SOURCE, fingerprint],
+      [REQUEST_REVIEW_SOURCE, fingerprint],
+      [VALIDATED_SOURCE, fingerprint],
+    ]));
+    assert.equal(await sourceSnapshotCurrentCheck.check({ repositoryPath: path, context }), true);
+    const { stdout: originalHead } = await execFileAsync("git", ["-C", path, "rev-parse", "HEAD"]);
+    await writeFile(join(path, "feature.txt"), "changed after checks\n");
+    assert.match(String(await sourceSnapshotCurrentCheck.check({ repositoryPath: path, context })), /changed after review or validation/);
+    await assert.rejects(async () => commitAction.execute({ prompt: "Add feature", repositoryPath: path, context }), /Source changed since review or validation/);
+    const { stdout: headAfter } = await execFileAsync("git", ["-C", path, "rev-parse", "HEAD"]);
+    assert.equal(headAfter, originalHead);
+  } finally {
+    await rm(path, { recursive: true, force: true });
+  }
+});
+
 test("commit action creates a Conventional Commit with the metadata bead ID", async () => {
   const path = await makeRepository();
   try {
     assert.equal(conventionalCommitMessage("Add profile settings"), "feat: add profile settings");
     assert.equal(conventionalCommitMessage("Add profile settings", "factory-abc"), "feat: add profile settings (factory-abc)");
     await writeFile(join(path, "feature.txt"), "done");
-    const context = testContext(new Map([[BEAD_ID, "factory-abc"]]));
+    const metadata = await verifiedSourceMetadata(path);
+    metadata.set(BEAD_ID, "factory-abc");
+    const context = testContext(metadata);
     await commitAction.execute({ prompt: "Add profile settings", repositoryPath: path, context });
     const { stdout } = await execFileAsync("git", ["-C", path, "log", "-1", "--format=%s"]);
     assert.equal(stdout.trim(), "feat: add profile settings (factory-abc)");
@@ -712,7 +773,9 @@ test("commit action creates a Conventional Commit with the metadata bead ID", as
     await commitAction.execute({ prompt: "Add profile settings", repositoryPath: path, context });
     const { stdout: headAfterRetry } = await execFileAsync("git", ["-C", path, "rev-parse", "HEAD"]);
     assert.equal(headAfterRetry.trim(), commitId.trim());
-    const freshContext = testContext(new Map([[BEAD_ID, "factory-abc"]]));
+    const freshMetadata = await verifiedSourceMetadata(path);
+    freshMetadata.set(BEAD_ID, "factory-abc");
+    const freshContext = testContext(freshMetadata);
     await assert.rejects(async () => commitAction.execute({ prompt: "No changes", repositoryPath: path, context: freshContext }), /no changes to commit/);
   } finally {
     await rm(path, { recursive: true, force: true });

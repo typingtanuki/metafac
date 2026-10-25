@@ -1,29 +1,36 @@
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { Action } from "../types.js";
-import { LAST_REVIEW_FEEDBACK, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, REVIEW_APPROVED, REVIEW_RETRIES, REVIEWER_MODEL } from "../metadata.js";
+import { LAST_REVIEW_FEEDBACK, QUALITY_REVIEW_FEEDBACK, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_FEEDBACK, REQUEST_REVIEW_SOURCE, REVIEW_APPROVED, REVIEW_RETRIES, REVIEWER_MODEL } from "../metadata.js";
 import { requireFeaturePrompt, requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
 import { getPiModel, type PiSelection } from "./select-model.js";
 import { readOnlyReviewSessionOptions } from "./review-session-options.js";
+import { workingTreeFingerprint } from "../../integrations/source-snapshot.js";
 
 export const reviewFeatureAction = (
   scope: "quality" | "request" = "request",
   reviewer: typeof reviewFeature = reviewFeature,
+  fingerprint: typeof workingTreeFingerprint = workingTreeFingerprint,
 ): Action<FactoryOptions> => ({
   name: scope === "quality" ? "Review code quality" : "Review request compliance",
   description: scope === "quality" ? "Checks code quality and adherence to repository standards." : "Checks that the implementation matches the user's request.",
   async execute(options) {
     const model = getPiModel(options.context.metadata, REVIEWER_MODEL);
     const feedbackKey = scope === "quality" ? QUALITY_REVIEW_FEEDBACK : REQUEST_REVIEW_FEEDBACK;
+    const sourceKey = scope === "quality" ? QUALITY_REVIEW_SOURCE : REQUEST_REVIEW_SOURCE;
+    const repositoryPath = requireRepositoryPath(options);
+    const reviewedSource = await fingerprint(repositoryPath);
     const previousFeedback = options.context.metadata.get(feedbackKey);
     const priorFeedback = Array.isArray(previousFeedback) ? previousFeedback.filter((item): item is string => typeof item === "string") : [];
     const result = await reviewer(
       requireFeaturePrompt(options),
-      requireRepositoryPath(options),
+      repositoryPath,
       model,
       priorFeedback,
       scope,
     );
-    const feedback = result.trim();
+    const sourceUnchanged = reviewedSource === await fingerprint(repositoryPath);
+    options.context.metadata.set(sourceKey, reviewedSource);
+    const feedback = sourceUnchanged ? result.trim() : "CHANGES_REQUIRED: The source tree changed during review; rerun the review against a stable snapshot.";
     if (!feedback) throw new Error("Reviewer returned an empty response");
     const approved = feedback === "OK";
     options.context.metadata.set(REVIEW_APPROVED, approved);

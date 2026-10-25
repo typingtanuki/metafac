@@ -1,6 +1,6 @@
 import type { Step } from "../types.js";
 import { reviewFeatureAction } from "../actions/review-feature.js";
-import { reviewApprovedCheck } from "../checks/review-approved.js";
+import { bothReviewsCoverSameSourceCheck, reviewApprovedCheck } from "../checks/review-approved.js";
 import { reviewRetryLimitCheck } from "../checks/review-retry-limit.js";
 import type { FactoryOptions } from "./types.js";
 
@@ -17,5 +17,5 @@ export const reviewRequestComplianceStep: Step<FactoryOptions> = {
   description: "Checks that the implementation matches the user's request.",
   action: reviewFeatureAction("request"),
   postExecutionGate: reviewRetryLimitCheck,
-  next: { check: reviewApprovedCheck, onPass: "Validate project", onFailure: "Develop feature" },
+  next: { check: bothReviewsCoverSameSourceCheck, onPass: "Validate project", onFailure: "Develop feature" },
 };

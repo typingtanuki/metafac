@@ -152,6 +152,23 @@ test("configured security findings gate validation and persist source-bound evid
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+test("configured container checks gate validation and persist bounded evidence", async () => {
+  const root = await project();
+  try {
+    await writeFile(join(root, ".software-factory.json"), JSON.stringify({ containerCheck: { provider: "docker", image: "node:22", command: ["npm", "test"] } }));
+    const ctx = context();
+    ctx.id = "container-validation-test";
+    await createProjectValidationAction({ container: { run: async () => ({ exitCode: 1, stderr: "test failed" }) } }).execute({ repositoryPath: root, context: ctx });
+    assert.match(String(ctx.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /docker container check failed/);
+    const stored = JSON.parse(await readFile(join(testRunsDirectory, `${ctx.id}.json`), "utf8"));
+    const check = stored.metadata.projectValidationEvidence[0].checks[0];
+    assert.equal(check.tool, "docker");
+    assert.equal(check.passed, false);
+    assert.match(check.summary, /test failed/);
+    assert.ok(stored.metadata.projectValidationEvidence[0].sourceFingerprint);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("validation action checkpoints aggregate failure feedback and increments bounded retry state", async () => {
   const root = await project();
   try {

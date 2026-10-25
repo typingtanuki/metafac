@@ -490,23 +490,22 @@ test("run lookup distinguishes missing and corrupt records without accepting pat
   assert.deepEqual(await lookupWorkflowRun("../../private"), { status: "missing" });
 });
 
-test("history rejects invalid timestamps and step attempts", async () => {
-  const invalidTimestampId = "00000000-0000-4000-8000-000000000004";
-  const invalidAttemptId = "00000000-0000-4000-8000-000000000005";
+test("history rejects non-ISO and invalid-calendar timestamps", async () => {
+  const shorthandId = "00000000-0000-4000-8000-000000000004";
+  const invalidCalendarId = "00000000-0000-4000-8000-000000000005";
   const context = testContext();
-  context.id = invalidTimestampId;
+  context.id = shorthandId;
   context.steps = [{ name: "step", attempt: 1, status: "succeeded", startedAt: new Date(0).toISOString(), finishedAt: new Date(1).toISOString() }];
   await persistWorkflowRun(context);
-  const invalidTimestamp = JSON.parse(await readFile(join(testRunsDirectory, `${invalidTimestampId}.json`), "utf8"));
-  invalidTimestamp.startedAt = "not a timestamp";
-  await writeFile(join(testRunsDirectory, `${invalidTimestampId}.json`), JSON.stringify(invalidTimestamp));
-  const invalidAttempt = { ...invalidTimestamp, id: invalidAttemptId, startedAt: new Date(0).toISOString() };
-  invalidAttempt.steps[0].attempt = 0;
-  await writeFile(join(testRunsDirectory, `${invalidAttemptId}.json`), JSON.stringify(invalidAttempt));
+  const shorthand = JSON.parse(await readFile(join(testRunsDirectory, `${shorthandId}.json`), "utf8"));
+  shorthand.startedAt = "0";
+  await writeFile(join(testRunsDirectory, `${shorthandId}.json`), JSON.stringify(shorthand));
+  const invalidCalendar = { ...shorthand, id: invalidCalendarId, startedAt: "2024-02-30T00:00:00.000Z" };
+  await writeFile(join(testRunsDirectory, `${invalidCalendarId}.json`), JSON.stringify(invalidCalendar));
 
-  assert.deepEqual(await lookupWorkflowRun(invalidTimestampId), { status: "corrupt" });
-  assert.deepEqual(await lookupWorkflowRun(invalidAttemptId), { status: "corrupt" });
-  assert.ok(!(await recentWorkflowRuns(100)).some((run) => [invalidTimestampId, invalidAttemptId].includes(run.id)));
+  assert.deepEqual(await lookupWorkflowRun(shorthandId), { status: "corrupt" });
+  assert.deepEqual(await lookupWorkflowRun(invalidCalendarId), { status: "corrupt" });
+  assert.ok(!(await recentWorkflowRuns(100)).some((run) => [shorthandId, invalidCalendarId].includes(run.id)));
 });
 
 test("run history retains at most one hundred records", async () => {

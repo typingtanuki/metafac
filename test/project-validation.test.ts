@@ -1,16 +1,24 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { after, test } from "node:test";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createProjectValidationAction, createProjectValidationStep, projectValidationsPassed, projectValidationRetryLimit, runProjectValidations } from "../src/integrations/project-validation.js";
-import { PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RETRIES, PROJECT_VALIDATION_RESULTS } from "../src/workflow/metadata.js";
+import { PROJECT_VALIDATION_EVIDENCE, PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RETRIES, PROJECT_VALIDATION_RESULTS } from "../src/workflow/metadata.js";
 import { runWorkflow } from "../src/workflow/runner.js";
 import type { Workflow, WorkflowContext } from "../src/workflow/types.js";
 
 const execFileAsync = promisify(execFile);
+const previousRunsDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;
+const testRunsDirectory = await mkdtemp(join(tmpdir(), "factory-validation-runs-"));
+process.env.SOFTWARE_FACTORY_RUNS_DIR = testRunsDirectory;
+after(async () => {
+  if (previousRunsDirectory === undefined) delete process.env.SOFTWARE_FACTORY_RUNS_DIR;
+  else process.env.SOFTWARE_FACTORY_RUNS_DIR = previousRunsDirectory;
+  await rm(testRunsDirectory, { recursive: true, force: true });
+});
 async function project() {
   const root = await mkdtemp(join(tmpdir(), "factory-validation-"));
   await execFileAsync("git", ["init", "-q"], { cwd: root });
@@ -85,6 +93,40 @@ test("source changes while checks run are reported as failed validation", async 
     });
     assert.equal(results.sourceStable, false);
     assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, results]]) } })), /changed while project checks ran/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("validation attempts persist bounded, redacted evidence without arbitrary metadata", async () => {
+  const root = await project();
+  try {
+    await writeFile(join(root, "tsconfig.json"), "{}\n");
+    const ctx = context();
+    ctx.id = "validation-evidence-test";
+    ctx.metadata.set("privateValue", "do-not-persist");
+    let calls = 0;
+    const action = createProjectValidationAction({
+      compiler: { run: async () => ++calls === 1
+        ? { exitCode: 1, stderr: `${"diagnostic ".repeat(200)}\nAPI_TOKEN=super-secret-token\nBearer super-secret-bearer` }
+        : { exitCode: 0 } },
+    });
+    await action.execute({ repositoryPath: root, context: ctx });
+    await action.execute({ repositoryPath: root, context: ctx });
+    const evidence = ctx.metadata.get(PROJECT_VALIDATION_EVIDENCE) as { attempt: number; sourceFingerprint: string; sourceStable: boolean; checks: { tool: string; passed: boolean; summary: string }[] }[];
+    assert.deepEqual(evidence.map(({ attempt }) => attempt), [1, 2]);
+    assert.equal(evidence[0]?.checks[0]?.tool, "tsc");
+    assert.equal(evidence[0]?.checks[0]?.passed, false);
+    assert.equal(evidence[1]?.checks[0]?.passed, true);
+    assert.ok(evidence[0]?.sourceFingerprint);
+    assert.equal(evidence[0]?.sourceStable, true);
+    assert.ok(evidence[0]!.checks[0]!.summary.length <= 500);
+    assert.match(evidence[0]!.checks[0]!.summary, /API_TOKEN=\[REDACTED\]/);
+    assert.match(evidence[0]!.checks[0]!.summary, /Bearer \[REDACTED\]/);
+    const stored = JSON.parse(await readFile(join(testRunsDirectory, `${ctx.id}.json`), "utf8"));
+    assert.deepEqual(stored.metadata.projectValidationEvidence, evidence);
+    assert.equal("projectValidationResults" in stored.metadata, false);
+    assert.equal("privateValue" in stored.metadata, false);
+    assert.ok(!JSON.stringify(stored).includes("super-secret-token"));
+    assert.ok(!JSON.stringify(stored).includes("do-not-persist"));
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

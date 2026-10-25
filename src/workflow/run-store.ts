@@ -7,6 +7,7 @@ import {
   BEADS_ENABLED,
   COMMIT_ID,
   DEVELOPER_MODEL,
+  PROJECT_VALIDATION_EVIDENCE,
   FINDING_BEAD_IDS,
   REVIEW_APPROVED,
   REVIEWER_MODEL,
@@ -20,6 +21,7 @@ import {
   piModelKey,
 } from "./metadata.js";
 import type { WorkflowContext, WorkflowRunStatus } from "./types.js";
+import { sanitizeDiagnosticText } from "../integrations/process-diagnostics.js";
 
 const MAX_RUN_RECORDS = 100;
 
@@ -38,6 +40,26 @@ function runsDirectory(): string {
   return process.env.SOFTWARE_FACTORY_RUNS_DIR || join(homedir(), ".software-factory", "runs");
 }
 
+const VALIDATION_TOOLS = new Set(["tsc", "javac", "gradle", "eslint", "biome", "ktlint", "prettier", "jest", "node", "junit"]);
+
+function safeValidationEvidence(value: unknown): unknown[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.slice(-100).flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const evidence = entry as Record<string, unknown>;
+    if (!Number.isInteger(evidence.attempt) || Number(evidence.attempt) < 1 || typeof evidence.sourceStable !== "boolean" ||
+        typeof evidence.sourceFingerprint !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64}):(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(evidence.sourceFingerprint) ||
+        !Array.isArray(evidence.checks)) return [];
+    const checks = evidence.checks.slice(0, 10).flatMap((check) => {
+      if (!check || typeof check !== "object") return [];
+      const item = check as Record<string, unknown>;
+      if (typeof item.tool !== "string" || !VALIDATION_TOOLS.has(item.tool) || typeof item.passed !== "boolean" || typeof item.summary !== "string") return [];
+      return [{ tool: item.tool, passed: item.passed, summary: sanitizeDiagnosticText(item.summary, 500) }];
+    });
+    return [{ attempt: evidence.attempt, sourceFingerprint: evidence.sourceFingerprint, sourceStable: evidence.sourceStable, checks }];
+  });
+}
+
 function safeMetadata(metadata: ReadonlyMap<string, unknown>): Record<string, unknown> {
   const safe: Record<string, unknown> = {};
   for (const key of [BEADS_ENABLED, BEAD_ID, BEAD_CLOSED, COMMIT_ID, FINDING_BEAD_IDS, REVIEW_APPROVED, REVIEW_RETRIES, TASK_TRACKER_CLOSED, TASK_TRACKER_ID, TASK_TRACKER_PROVIDER, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_SOURCE, VALIDATED_SOURCE]) {
@@ -48,6 +70,8 @@ function safeMetadata(metadata: ReadonlyMap<string, unknown>): Record<string, un
       safe[key] = value;
     }
   }
+  const validationEvidence = safeValidationEvidence(metadata.get(PROJECT_VALIDATION_EVIDENCE));
+  if (validationEvidence) safe[PROJECT_VALIDATION_EVIDENCE] = validationEvidence;
   for (const role of [DEVELOPER_MODEL, REVIEWER_MODEL] as const) {
     const selection = metadata.get(piModelKey(role));
     if (selection && typeof selection === "object" && "model" in selection) {

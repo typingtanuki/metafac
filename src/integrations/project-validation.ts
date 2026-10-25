@@ -1,12 +1,15 @@
 import type { Action, Check, Step } from "../workflow/types.js";
-import { PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RESULTS, PROJECT_VALIDATION_RETRIES, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_SOURCE, VALIDATED_SOURCE } from "../workflow/metadata.js";
+import { PROJECT_VALIDATION_EVIDENCE, PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RESULTS, PROJECT_VALIDATION_RETRIES, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_SOURCE, VALIDATED_SOURCE } from "../workflow/metadata.js";
 import { detectCompiler, runCompiler, type CompileResult, type CompilerRuntime } from "./compilers.js";
 import { workingTreeFingerprint } from "./source-snapshot.js";
+import { sanitizeDiagnosticText } from "./process-diagnostics.js";
+import { checkpointWorkflowRun } from "../workflow/run-store.js";
 import { detectLinters, runLinter, type LintResult, type LinterRuntime } from "./linters.js";
 import { detectTestFramework, runUnitTests, type TestFramework, type UnitTestResult, type UnitTestRuntime } from "./unit-tests.js";
 
 type ProjectPath = { repositoryPath: string };
 export type ProjectValidationResults = { compile?: CompileResult; lint?: LintResult[]; tests?: UnitTestResult; sourceFingerprint: string; sourceStable: boolean };
+export type ProjectValidationEvidence = { attempt: number; sourceFingerprint: string; sourceStable: boolean; checks: { tool: string; passed: boolean; summary: string }[] };
 export type ProjectValidationRuntime = { compiler?: CompilerRuntime; linter?: LinterRuntime; tests?: UnitTestRuntime };
 
 function unsupported(error: unknown): boolean {
@@ -32,22 +35,30 @@ export async function runProjectValidations(repositoryPath: string, runtime: Pro
   return { ...results, sourceFingerprint, sourceStable: sourceFingerprint === await workingTreeFingerprint(repositoryPath) };
 }
 
-function failedChecks(results: ProjectValidationResults): string[] {
+function failedChecks(results: ProjectValidationResults, metadata?: ReadonlyMap<string, unknown>): string[] {
   const failures = [results.compile, ...(results.lint ?? []), results.tests].filter((result) => result && !result.passed).map((result) => result!.summary);
   if (!results.sourceStable) failures.unshift("Source tree changed while project checks ran; review and validation must be repeated.");
+  const qualitySource = metadata?.get(QUALITY_REVIEW_SOURCE);
+  const requestSource = metadata?.get(REQUEST_REVIEW_SOURCE);
+  if (typeof qualitySource === "string" && typeof requestSource === "string" &&
+      (qualitySource !== requestSource || qualitySource !== results.sourceFingerprint)) {
+    failures.unshift("The source tree checked does not match the tree reviewed; review and validation must be repeated.");
+  }
   return failures;
+}
+
+function validationEvidence(results: ProjectValidationResults, attempt: number): ProjectValidationEvidence {
+  const checks: ProjectValidationEvidence["checks"] = [];
+  if (results.compile) checks.push({ tool: results.compile.compiler, passed: results.compile.passed, summary: sanitizeDiagnosticText(results.compile.summary, 500) });
+  for (const result of results.lint ?? []) checks.push({ tool: result.tool, passed: result.passed, summary: sanitizeDiagnosticText(result.summary, 500) });
+  if (results.tests) checks.push({ tool: results.tests.framework, passed: results.tests.passed, summary: sanitizeDiagnosticText(results.tests.summary, 500) });
+  return { attempt, sourceFingerprint: results.sourceFingerprint, sourceStable: results.sourceStable, checks };
 }
 
 export function projectValidationsPassed(options: { context: { metadata: ReadonlyMap<string, unknown> } }): true | string {
   const results = options.context.metadata.get(PROJECT_VALIDATION_RESULTS) as ProjectValidationResults | undefined;
   if (!results) return "Project validation did not produce results.";
-  const failures = failedChecks(results);
-  const qualitySource = options.context.metadata.get(QUALITY_REVIEW_SOURCE);
-  const requestSource = options.context.metadata.get(REQUEST_REVIEW_SOURCE);
-  if (typeof qualitySource === "string" && typeof requestSource === "string" &&
-      (qualitySource !== requestSource || qualitySource !== results.sourceFingerprint)) {
-    failures.unshift("The source tree checked does not match the tree reviewed; review and validation must be repeated.");
-  }
+  const failures = failedChecks(results, options.context.metadata);
   return failures.length ? `Project checks failed: ${failures.join("; ")}` : true;
 }
 
@@ -64,7 +75,9 @@ export function createProjectValidationAction(runtime: ProjectValidationRuntime 
       const results = await runProjectValidations(options.repositoryPath ?? "", runtime);
       options.context.metadata.set(PROJECT_VALIDATION_RESULTS, results);
       options.context.metadata.set(VALIDATED_SOURCE, results.sourceFingerprint);
-      const failures = failedChecks(results);
+      const attempt = options.context.steps.filter((step) => step.name === "Validate project").length ||
+        Number(options.context.metadata.get(PROJECT_VALIDATION_RETRIES) ?? 0) + 1;
+      const failures = failedChecks(results, options.context.metadata);
       if (failures.length) {
         options.context.metadata.set(PROJECT_VALIDATION_FEEDBACK, failures.join("; "));
         options.context.metadata.set(PROJECT_VALIDATION_RETRIES, Number(options.context.metadata.get(PROJECT_VALIDATION_RETRIES) ?? 0) + 1);
@@ -72,6 +85,11 @@ export function createProjectValidationAction(runtime: ProjectValidationRuntime 
         options.context.metadata.delete(PROJECT_VALIDATION_FEEDBACK);
         if (!results.compile && !results.lint?.length && !results.tests) console.log("No supported project checks detected; skipping validation.");
       }
+      const history = options.context.metadata.get(PROJECT_VALIDATION_EVIDENCE);
+      const attempts = Array.isArray(history) ? history.slice(-99) : [];
+      attempts.push(validationEvidence(results, attempt));
+      options.context.metadata.set(PROJECT_VALIDATION_EVIDENCE, attempts);
+      await checkpointWorkflowRun(options.context);
     },
   };
 }

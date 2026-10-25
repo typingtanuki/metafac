@@ -1,7 +1,7 @@
 allowBuilds:
-  '@google/genai': set this to true or false
-  esbuild: set this to true or false
-  protobufjs: set this to true or false
+  '@google/genai': false
+  esbuild: true
+  protobufjs: false
 minimumReleaseAgeExclude:
   - '@earendil-works/pi-agent-core@1.4.0'
   - '@earendil-works/pi-ai@1.4.0'

@@ -172,7 +172,6 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
       }
       if (provider === "github-projects") {
         const project = await githubProjectItem(options, config, runtime);
-        // shortcut: searches only the first 100 Project items; paginate when projects exceed this size.
         const marker = `<!-- software-factory-ref:${externalRef} -->`;
         const matches = project.items.nodes.filter((item) => item.content?.body?.includes(marker));
         if (matches.length > 1) throw new Error("Multiple GitHub Project items use this workflow reference");

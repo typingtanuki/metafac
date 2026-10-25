@@ -1,20 +1,114 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createPullRequestClient } from "../src/integrations/pull-requests.js";
+import { createPullRequestClient, mergePullRequestStep, pullRequestChecksPassed, type PullRequestRuntime } from "../src/integrations/pull-requests.js";
+import { PULL_REQUEST_CHECK_STATUS } from "../src/integrations/pull-requests.js";
+import type { WorkflowContext } from "../src/workflow/types.js";
 
-test("GitHub pull request client creates, reads, and explicitly merges with validated arguments", async () => {
+const SHA = "a".repeat(40);
+const NEXT_SHA = "b".repeat(40);
+const URL = "https://github.com/acme/app/pull/12";
+function pr(sha = SHA) {
+  return JSON.stringify({ number: 12, title: "Add feature", state: "OPEN", url: URL, headRefOid: sha, baseRepository: { nameWithOwner: "acme/app" } });
+}
+function successfulRuntime(onCall?: (args: string[], timeout: number) => void): PullRequestRuntime {
+  return { run: async (_file, args, _cwd, timeout) => {
+    onCall?.(args, timeout);
+    if (args[0] === "api" && args[1]?.includes("/check-runs?")) return JSON.stringify({ total_count: 1, check_runs: [{ name: "CI", status: "completed", conclusion: "success" }] });
+    if (args[0] === "api") return JSON.stringify({ state: "success", total_count: 0, statuses: [] });
+    if (args[1] === "create") return URL;
+    if (args[1] === "merge") return "";
+    return pr();
+  } };
+}
+
+test("GitHub pull request client creates, reads, checks the exact head SHA, and explicitly merges", async () => {
   const calls: string[][] = [];
-  const client = createPullRequestClient({ run: async (_file, args) => {
-    calls.push(args);
-    if (args[1] === "create") return "https://github.com/acme/app/pull/12";
-    return JSON.stringify({ number: 12, title: "Add feature", state: "OPEN", url: "https://github.com/acme/app/pull/12" });
-  } });
+  const timeouts: number[] = [];
+  const client = createPullRequestClient(successfulRuntime((args, timeout) => { calls.push(args); timeouts.push(timeout); }));
   const created = await client.create({ repositoryPath: "/repo", title: "Add feature", body: "Body", base: "main", head: "feature" });
   assert.equal(created.id, "12");
-  assert.ok(calls[0].includes("--base") && calls[0].includes("main"));
+  assert.ok(calls[0]!.includes("--base") && calls[0]!.includes("main"));
   assert.equal((await client.read({ repositoryPath: "/repo", pullRequestId: "12" })).state, "OPEN");
+  const status = await client.checks({ repositoryPath: "/repo", pullRequestId: "12" });
+  assert.equal(status.state, "success");
+  assert.equal(status.checkedSha, SHA);
+  assert.equal(status.currentHeadSha, SHA);
+  assert.deepEqual(status.checks, [{ name: "CI", state: "success" }]);
+  assert.ok(calls.some((args) => args[0] === "api" && args[1] === `repos/acme/app/commits/${SHA}/check-runs?per_page=100`));
+  assert.ok(calls.some((args) => args[0] === "api" && args[1] === `repos/acme/app/commits/${SHA}/status?per_page=100`));
+  assert.ok(timeouts.length > 0 && timeouts.every((timeout) => timeout === 30_000));
   assert.equal((await client.merge({ repositoryPath: "/repo", pullRequestId: "12", mergeMethod: "rebase" })).id, "12");
-  assert.ok(calls.some((args) => args.includes("--rebase")));
+  assert.ok(calls.some((args) => args[1] === "merge" && args.includes("--rebase") && args.includes("--match-head-commit") && args.includes(SHA)));
+});
+
+test("failed and pending checks remain distinct and prevent merge", async () => {
+  const calls: string[][] = [];
+  const failed = createPullRequestClient({ run: async (_file, args) => {
+    calls.push(args);
+    if (args[0] === "api" && args[1]?.includes("/check-runs?")) return JSON.stringify({ total_count: 1, check_runs: [{ name: "CI", status: "completed", conclusion: "failure" }] });
+    if (args[0] === "api") return JSON.stringify({ state: "failure", total_count: 0, statuses: [] });
+    return pr();
+  } });
+  assert.equal((await failed.checks({ repositoryPath: "/repo", pullRequestId: "12" })).state, "failure");
+  await assert.rejects(failed.merge({ repositoryPath: "/repo", pullRequestId: "12" }), /checks are failure/);
+  assert.equal(calls.some((args) => args[1] === "merge"), false);
+
+  const pending = createPullRequestClient({ run: async (_file, args) => {
+    if (args[0] === "api" && args[1]?.includes("/check-runs?")) return JSON.stringify({ total_count: 1, check_runs: [{ name: "CI", status: "in_progress", conclusion: null }] });
+    if (args[0] === "api") return JSON.stringify({ state: "pending", total_count: 0, statuses: [] });
+    return pr();
+  } });
+  assert.equal((await pending.checks({ repositoryPath: "/repo", pullRequestId: "12" })).state, "pending");
+  const none = createPullRequestClient({ run: async (_file, args) => {
+    if (args[0] === "api" && args[1]?.includes("/check-runs?")) return JSON.stringify({ total_count: 0, check_runs: [] });
+    if (args[0] === "api") return JSON.stringify({ state: "success", total_count: 0, statuses: [] });
+    return pr();
+  } });
+  assert.equal((await none.checks({ repositoryPath: "/repo", pullRequestId: "12" })).state, "pending");
+  const incomplete = createPullRequestClient({ run: async (_file, args) => {
+    if (args[0] === "api" && args[1]?.includes("/check-runs?")) return JSON.stringify({ total_count: 101, check_runs: [{ name: "CI", status: "completed", conclusion: "success" }] });
+    if (args[0] === "api") return JSON.stringify({ state: "success", total_count: 0, statuses: [] });
+    return pr();
+  } });
+  const incompleteStatus = await incomplete.checks({ repositoryPath: "/repo", pullRequestId: "12" });
+  assert.equal(incompleteStatus.state, "pending");
+  assert.match(incompleteStatus.reason ?? "", /incomplete check list/);
+});
+
+test("stale head-SHA check results are pending and cannot authorize merge", async () => {
+  // Return the old SHA for the first read and a new SHA for the confirming read.
+  let views = 0;
+  const changing = createPullRequestClient({ run: async (_file, args) => {
+    if (args[0] === "api" && args[1]?.includes("/check-runs?")) return JSON.stringify({ total_count: 1, check_runs: [{ name: "CI", status: "completed", conclusion: "success" }] });
+    if (args[0] === "api") return JSON.stringify({ state: "success", total_count: 0, statuses: [] });
+    if (args[1] === "merge") return "";
+    return pr(++views % 2 === 1 ? SHA : NEXT_SHA);
+  } });
+  const status = await changing.checks({ repositoryPath: "/repo", pullRequestId: "12" });
+  assert.equal(status.state, "pending");
+  assert.equal(status.checkedSha, SHA);
+  assert.equal(status.currentHeadSha, NEXT_SHA);
+  assert.match(status.reason ?? "", /head changed/);
+
+  views = 0;
+  const guarded = createPullRequestClient({ run: async (_file, args) => {
+    if (args[0] === "api" && args[1]?.includes("/check-runs?")) return JSON.stringify({ total_count: 1, check_runs: [{ name: "CI", status: "completed", conclusion: "success" }] });
+    if (args[0] === "api") return JSON.stringify({ state: "success", total_count: 0, statuses: [] });
+    if (args[1] === "merge") return "";
+    return pr(++views % 2 === 1 ? SHA : NEXT_SHA);
+  } });
+  await assert.rejects(guarded.merge({ repositoryPath: "/repo", pullRequestId: "12" }), /checks are pending/);
+  assert.equal(views, 2);
+});
+
+test("merge workflow gate requires recorded successful checks for the same SHA", () => {
+  const context: WorkflowContext = { id: "run", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map() };
+  assert.ok(mergePullRequestStep.preExecutionGate);
+  assert.match(String(pullRequestChecksPassed.check({ context })), /not been verified/);
+  context.metadata.set(PULL_REQUEST_CHECK_STATUS, { state: "success", checkedSha: SHA, currentHeadSha: SHA, checks: [{ name: "CI", state: "success" }] });
+  assert.equal(pullRequestChecksPassed.check({ context }), true);
+  context.metadata.set(PULL_REQUEST_CHECK_STATUS, { state: "success", checkedSha: SHA, currentHeadSha: NEXT_SHA, checks: [{ name: "CI", state: "success" }] });
+  assert.match(String(pullRequestChecksPassed.check({ context })), /merge is blocked/);
 });
 
 test("pull request client rejects invalid input and malformed CLI output", async () => {
@@ -24,4 +118,5 @@ test("pull request client rejects invalid input and malformed CLI output", async
   const malformed = createPullRequestClient({ run: async () => "{}" });
   await assert.rejects(malformed.read({ repositoryPath: "/repo", pullRequestId: "1" }), /incomplete/);
   await assert.rejects(client.merge({ repositoryPath: "/repo", pullRequestId: "1", mergeMethod: "bad" as "merge" }), /Invalid/);
+  await assert.rejects(client.read({ repositoryPath: "/repo", pullRequestId: "1", timeoutMs: 300_001 }), /timeout/);
 });

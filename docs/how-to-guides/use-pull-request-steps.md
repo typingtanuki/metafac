@@ -4,11 +4,11 @@
 
 ## Compose the operation
 
-Use `createPullRequestStep`, `readPullRequestStep`, and `mergePullRequestStep`. The GitHub adapter uses the installed `gh` CLI in the supplied `repositoryPath`; it reuses existing authentication and does not write tokens to run history.
+Use `createPullRequestStep`, `readPullRequestStep`, `checkPullRequestStatusStep`, and `mergePullRequestStep`. Put the check-status step before merge: it queries GitHub check runs and commit statuses for the PR head SHA, and the merge step's gate refuses missing, pending, failed, or stale results. The merge action checks live status again and passes the verified SHA to GitHub, so a head update between the check and merge is rejected. The adapter uses the installed `gh` CLI in the supplied `repositoryPath`; it reuses existing authentication and does not write tokens to run history.
 
 - **Create:** provide `title`; `body`, `base`, and `head` are optional.
 - **Read or merge:** provide `pullRequestId`.
-- **Merge:** keep it as a separate explicit step. It defaults to squash; workflows may choose merge or rebase.
+- **Check and merge:** include `checkPullRequestStatusStep` before `mergePullRequestStep`. No reported checks is pending; every reported check must succeed. Keep merge as a separate explicit step; it defaults to squash, and workflows may choose merge or rebase.
 
 ## Before enabling remote changes
 

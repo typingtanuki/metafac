@@ -17,6 +17,10 @@ function safeDisplay(value: unknown, maxLength = 500): string | undefined {
   return sanitizeDiagnosticText(value, maxLength) || undefined;
 }
 
+export function formatWorkflowProgress(previous: string | undefined, current: string, next: string): string {
+  return `[workflow] Progress — Previous: ${safeDisplay(previous, 200) ?? "Start of workflow"} | Current: ${safeDisplay(current, 200) ?? "unknown"} | Next: ${safeDisplay(next, 300) ?? "unknown"}`;
+}
+
 export function formatWorkflowRunDetail(run: PersistedWorkflowRun): string {
   const metadata = run.metadata;
   const lines = [

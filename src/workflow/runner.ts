@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ActionOptions, Check, CheckOptions, Step, StepRunRecord, Transition, Workflow, WorkflowContext } from "./types.js";
 import { persistWorkflowRun } from "./run-store.js";
+import { formatWorkflowProgress } from "./presentation.js";
 
 type CheckMode = "gate" | "switch" | "transition";
 
@@ -76,6 +77,10 @@ export async function runWorkflow<T extends object>(workflow: Workflow<T>, input
   let current: string | undefined = workflow.startStep;
   let executions = 0;
   let persistenceDisabled = false;
+  let previousStepName: string | undefined;
+  let currentStepName: string | undefined;
+  let lastStepName: string | undefined;
+  let previousToLastStep: string | undefined;
 
   const persist = async () => {
     if (persistenceDisabled) return;
@@ -93,6 +98,11 @@ export async function runWorkflow<T extends object>(workflow: Workflow<T>, input
       if (executions++ >= maxExecutions) throw new Error(`Workflow "${workflow.name}" exceeded ${maxExecutions} step executions`);
       const step: Step<T> = steps.get(current)!;
       const attempt = context.steps.filter((entry) => entry.name === step.name).length + 1;
+      currentStepName = attempt > 1 ? `${step.name} (attempt ${attempt})` : step.name;
+      const nextPreview = !step.next ? "End of workflow" : typeof step.next === "string"
+        ? step.next
+        : `If ${step.next.check.name} passes: ${step.next.onPass}; otherwise: ${step.next.onFailure}`;
+      console.log(formatWorkflowProgress(previousStepName, currentStepName, nextPreview));
       const stepRecord: StepRunRecord = { name: step.name, attempt, status: "running", startedAt: new Date().toISOString() };
       context.steps.push(stepRecord);
       await persist();
@@ -132,10 +142,15 @@ export async function runWorkflow<T extends object>(workflow: Workflow<T>, input
       }
       await persist();
       console.log(`[workflow] ${step.name}: completed`);
+      previousToLastStep = previousStepName;
+      lastStepName = step.name;
+      previousStepName = step.name;
+      currentStepName = undefined;
     }
     context.status = "succeeded";
     context.finishedAt = new Date().toISOString();
     await persist();
+    console.log(formatWorkflowProgress(previousToLastStep, lastStepName ?? "unknown", "Workflow completed"));
     console.log(`[workflow] Run ${context.id}: succeeded`);
     return context;
   } catch (error) {
@@ -143,6 +158,7 @@ export async function runWorkflow<T extends object>(workflow: Workflow<T>, input
     context.error = error instanceof Error ? error.message : String(error);
     context.finishedAt = new Date().toISOString();
     await persist();
+    console.log(formatWorkflowProgress(previousStepName, currentStepName ?? current ?? lastStepName ?? "unknown", context.status === "cancelled" ? "Workflow cancelled" : "Workflow failed"));
     console.log(`[workflow] Run ${context.id}: ${context.status}`);
     throw error;
   }

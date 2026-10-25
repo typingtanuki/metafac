@@ -26,6 +26,7 @@ export function formatWorkflowRunDetail(run: PersistedWorkflowRun): string {
   const lines = [
     `Run ${safeDisplay(run.id, 100) ?? "unknown"}`,
     `Workflow: ${safeDisplay(run.workflowName, 200) ?? "unknown"}`,
+    ...(typeof run.workflowDefinitionFingerprint === "string" ? [`Workflow definition: ${run.workflowDefinitionFingerprint}`] : []),
     `Status: ${run.status}`,
     `Started: ${safeDisplay(run.startedAt, 100) ?? "unknown"}`,
     ...(run.finishedAt ? [`Finished: ${safeDisplay(run.finishedAt, 100) ?? "unknown"}`] : []),
@@ -47,6 +48,17 @@ export function formatWorkflowRunDetail(run: PersistedWorkflowRun): string {
     if (taskId) lines.push(`  Task tracker: ${taskProvider ?? "unknown"} · ${taskId}${metadata.taskTrackerClosed === true ? " (closed)" : ""}`);
     if (commitId) lines.push(`  Commit: ${commitId}`);
     if (findingIds.length) lines.push(`  Finding beads: ${findingIds.join(", ")}`);
+  }
+  if (Array.isArray(metadata.reviewOutcomes) && metadata.reviewOutcomes.length) {
+    lines.push("Review outcomes:");
+    for (const outcome of metadata.reviewOutcomes) {
+      if (!outcome || typeof outcome !== "object") continue;
+      const value = outcome as Record<string, unknown>;
+      if ((value.scope !== "quality" && value.scope !== "request") || !Number.isInteger(value.attempt) ||
+          (value.decision !== "approved" && value.decision !== "changes-required")) continue;
+      const summary = safeDisplay(value.summary);
+      lines.push(`  ${value.scope} review #${value.attempt}: ${value.decision}${summary ? ` — ${summary}` : ""}`);
+    }
   }
   if (Array.isArray(metadata.projectValidationEvidence) && metadata.projectValidationEvidence.length) {
     lines.push("Project validation attempts:");

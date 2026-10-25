@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { ActionOptions, Check, CheckOptions, Step, StepRunRecord, Transition, Workflow, WorkflowContext } from "./types.js";
 import { persistWorkflowRun } from "./run-store.js";
+import { workflowDefinitionFingerprint } from "./definition-fingerprint.js";
+import { WORKFLOW_DEFINITION_FINGERPRINT } from "./metadata.js";
 import { formatWorkflowProgress } from "./presentation.js";
 
 type CheckMode = "gate" | "switch" | "transition";
@@ -71,6 +73,7 @@ export async function runWorkflow<T extends object>(workflow: Workflow<T>, input
     steps: [],
     metadata: new Map(workflow.initialMetadata),
   };
+  context.metadata.set(WORKFLOW_DEFINITION_FINGERPRINT, workflowDefinitionFingerprint(workflow));
   const options = { ...input, context } as ActionOptions<T>;
   const steps = new Map(workflow.steps.map((step) => [step.name, step]));
   const maxExecutions = workflow.maxStepExecutions ?? 100;

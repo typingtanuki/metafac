@@ -24,6 +24,8 @@ export const QUALITY_REVIEW_SOURCE = "qualityReviewSourceFingerprint";
 export const REQUEST_REVIEW_SOURCE = "requestReviewSourceFingerprint";
 export const VALIDATED_SOURCE = "validatedSourceFingerprint";
 export const PROJECT_VALIDATION_EVIDENCE = "projectValidationEvidence";
+export const REVIEW_OUTCOMES = "reviewOutcomes";
+export const WORKFLOW_DEFINITION_FINGERPRINT = "workflowDefinitionFingerprint";
 
 function feedbackFor(metadata: ReadonlyMap<string, unknown>, key: string): string[] {
   const feedback = metadata.get(key);

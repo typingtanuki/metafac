@@ -10,6 +10,7 @@ import {
   PROJECT_VALIDATION_EVIDENCE,
   FINDING_BEAD_IDS,
   REVIEW_APPROVED,
+  REVIEW_OUTCOMES,
   REVIEWER_MODEL,
   REVIEW_RETRIES,
   TASK_TRACKER_CLOSED,
@@ -18,6 +19,7 @@ import {
   QUALITY_REVIEW_SOURCE,
   REQUEST_REVIEW_SOURCE,
   VALIDATED_SOURCE,
+  WORKFLOW_DEFINITION_FINGERPRINT,
   piModelKey,
 } from "./metadata.js";
 import type { WorkflowContext, WorkflowRunStatus } from "./types.js";
@@ -34,6 +36,7 @@ export type PersistedWorkflowRun = {
   error?: string;
   steps: WorkflowContext["steps"];
   metadata: Record<string, unknown>;
+  workflowDefinitionFingerprint?: string;
 };
 
 function runsDirectory(): string {
@@ -60,6 +63,20 @@ function safeValidationEvidence(value: unknown): unknown[] | undefined {
   });
 }
 
+function safeReviewOutcomes(value: unknown): unknown[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.slice(-20).flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const outcome = entry as Record<string, unknown>;
+    if ((outcome.scope !== "quality" && outcome.scope !== "request") || !Number.isInteger(outcome.attempt) || Number(outcome.attempt) < 1 ||
+        (outcome.decision !== "approved" && outcome.decision !== "changes-required") || typeof outcome.sourceStable !== "boolean" ||
+        typeof outcome.sourceFingerprint !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64}):(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(outcome.sourceFingerprint) ||
+        typeof outcome.summary !== "string") return [];
+    return [{ scope: outcome.scope, attempt: outcome.attempt, decision: outcome.decision, sourceFingerprint: outcome.sourceFingerprint,
+      sourceStable: outcome.sourceStable, summary: sanitizeDiagnosticText(outcome.summary, 500) }];
+  });
+}
+
 function safeMetadata(metadata: ReadonlyMap<string, unknown>): Record<string, unknown> {
   const safe: Record<string, unknown> = {};
   for (const key of [BEADS_ENABLED, BEAD_ID, BEAD_CLOSED, COMMIT_ID, FINDING_BEAD_IDS, REVIEW_APPROVED, REVIEW_RETRIES, TASK_TRACKER_CLOSED, TASK_TRACKER_ID, TASK_TRACKER_PROVIDER, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_SOURCE, VALIDATED_SOURCE]) {
@@ -72,6 +89,8 @@ function safeMetadata(metadata: ReadonlyMap<string, unknown>): Record<string, un
   }
   const validationEvidence = safeValidationEvidence(metadata.get(PROJECT_VALIDATION_EVIDENCE));
   if (validationEvidence) safe[PROJECT_VALIDATION_EVIDENCE] = validationEvidence;
+  const reviewOutcomes = safeReviewOutcomes(metadata.get(REVIEW_OUTCOMES));
+  if (reviewOutcomes) safe[REVIEW_OUTCOMES] = reviewOutcomes;
   for (const role of [DEVELOPER_MODEL, REVIEWER_MODEL] as const) {
     const selection = metadata.get(piModelKey(role));
     if (selection && typeof selection === "object" && "model" in selection) {
@@ -97,6 +116,8 @@ function persistedRun(context: WorkflowContext): PersistedWorkflowRun {
       ...(step.error && { error: sanitizeError(step.error) }),
     })),
     metadata: safeMetadata(context.metadata),
+    ...(typeof context.metadata.get(WORKFLOW_DEFINITION_FINGERPRINT) === "string" && /^[a-f0-9]{64}$/.test(context.metadata.get(WORKFLOW_DEFINITION_FINGERPRINT) as string)
+      ? { workflowDefinitionFingerprint: context.metadata.get(WORKFLOW_DEFINITION_FINGERPRINT) as string } : {}),
   };
 }
 
@@ -142,7 +163,8 @@ function isPersistedRun(value: unknown): value is PersistedWorkflowRun {
     ["running", "succeeded", "failed", "cancelled"].includes(run.status ?? "") && Array.isArray(run.steps) &&
     run.steps.every((step) => step && typeof step.name === "string" && Number.isInteger(step.attempt) &&
       ["running", "succeeded", "skipped", "failed", "cancelled"].includes(step.status) && typeof step.startedAt === "string") &&
-    !!run.metadata && typeof run.metadata === "object" && !Array.isArray(run.metadata);
+    !!run.metadata && typeof run.metadata === "object" && !Array.isArray(run.metadata) &&
+    (run.workflowDefinitionFingerprint === undefined || typeof run.workflowDefinitionFingerprint === "string" && /^[a-f0-9]{64}$/.test(run.workflowDefinitionFingerprint));
 }
 
 export type WorkflowRunLookup =

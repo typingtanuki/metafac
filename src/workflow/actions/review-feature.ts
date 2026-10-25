@@ -1,10 +1,11 @@
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { Action } from "../types.js";
-import { LAST_REVIEW_FEEDBACK, QUALITY_REVIEW_FEEDBACK, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_FEEDBACK, REQUEST_REVIEW_SOURCE, REVIEW_APPROVED, REVIEW_RETRIES, REVIEWER_MODEL } from "../metadata.js";
+import { LAST_REVIEW_FEEDBACK, QUALITY_REVIEW_FEEDBACK, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_FEEDBACK, REQUEST_REVIEW_SOURCE, REVIEW_APPROVED, REVIEW_OUTCOMES, REVIEW_RETRIES, REVIEWER_MODEL } from "../metadata.js";
 import { requireFeaturePrompt, requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
 import { getPiModel, type PiSelection } from "./select-model.js";
 import { readOnlyReviewSessionOptions } from "./review-session-options.js";
 import { workingTreeFingerprint } from "../../integrations/source-snapshot.js";
+import { sanitizeDiagnosticText } from "../../integrations/process-diagnostics.js";
 
 export const reviewFeatureAction = (
   scope: "quality" | "request" = "request",
@@ -34,6 +35,19 @@ export const reviewFeatureAction = (
     if (!feedback) throw new Error("Reviewer returned an empty response");
     const approved = feedback === "OK";
     options.context.metadata.set(REVIEW_APPROVED, approved);
+    const priorOutcomes = options.context.metadata.get(REVIEW_OUTCOMES);
+    const outcomes = Array.isArray(priorOutcomes) ? priorOutcomes.filter((item) => item && typeof item === "object" &&
+      (item as { scope?: unknown }).scope === scope) : [];
+    const allOutcomes = Array.isArray(priorOutcomes) ? priorOutcomes : [];
+    allOutcomes.push({
+      scope,
+      attempt: outcomes.length + 1,
+      decision: sourceUnchanged && approved ? "approved" : "changes-required",
+      sourceFingerprint: reviewedSource,
+      sourceStable: sourceUnchanged,
+      summary: !sourceUnchanged ? "Source tree changed during review; rerun against a stable snapshot." : approved ? "Review approved." : sanitizeDiagnosticText(feedback, 500),
+    });
+    options.context.metadata.set(REVIEW_OUTCOMES, allOutcomes.slice(-20));
     if (!approved) {
       options.context.metadata.set(feedbackKey, [...priorFeedback, feedback]);
       options.context.metadata.set(LAST_REVIEW_FEEDBACK, feedback);

@@ -129,3 +129,7 @@ bd prime                # Refresh Beads context
 
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
 <!-- END BEADS CODEX SETUP -->
+
+<!-- BEGIN METAFAC MANAGED INSTRUCTIONS -->
+Use the metafac-workflow-author skill for workflow creation and the metafac skill for general tool guidance. Run metafac prime to inspect the available workflow patterns, steps, and utilities before writing TypeScript. Reuse existing exports, then validate the workflow using the repository's checks.
+<!-- END METAFAC MANAGED INSTRUCTIONS -->

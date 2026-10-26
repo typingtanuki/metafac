@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
@@ -506,6 +506,30 @@ test("history rejects non-ISO and invalid-calendar timestamps", async () => {
   assert.deepEqual(await lookupWorkflowRun(shorthandId), { status: "corrupt" });
   assert.deepEqual(await lookupWorkflowRun(invalidCalendarId), { status: "corrupt" });
   assert.ok(!(await recentWorkflowRuns(100)).some((run) => [shorthandId, invalidCalendarId].includes(run.id)));
+});
+
+test("run history creates private directories and files on POSIX", async () => {
+  const root = await mkdtemp(join(tmpdir(), "factory-run-permissions-"));
+  const directory = join(root, "runs");
+  const previousDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;
+  process.env.SOFTWARE_FACTORY_RUNS_DIR = directory;
+  try {
+    const context = testContext();
+    context.id = "private-run";
+    await persistWorkflowRun(context);
+    const directoryInfo = await stat(directory);
+    const fileInfo = await stat(join(directory, `${context.id}.json`));
+    assert.equal(directoryInfo.isDirectory(), true);
+    assert.equal(fileInfo.isFile(), true);
+    if (process.platform !== "win32") {
+      assert.equal(directoryInfo.mode & 0o777, 0o700);
+      assert.equal(fileInfo.mode & 0o777, 0o600);
+    }
+  } finally {
+    if (previousDirectory === undefined) delete process.env.SOFTWARE_FACTORY_RUNS_DIR;
+    else process.env.SOFTWARE_FACTORY_RUNS_DIR = previousDirectory;
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("run history retains at most one hundred records", async () => {

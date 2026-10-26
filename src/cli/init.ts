@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
-import { readFile, lstat, mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { readFile, lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -68,23 +69,62 @@ async function ensureDirectory(path: string): Promise<void> {
   } else await mkdir(path);
 }
 
+async function readInstalledSkillHash(path: string): Promise<string | undefined> {
+  if (!await pathExists(path)) return undefined;
+  const stats = await lstat(path);
+  if (stats.isSymbolicLink() || !stats.isFile()) throw new Error(`Refusing to read non-file skill metadata at ${path}`);
+  let value: unknown;
+  try { value = JSON.parse(await readFile(path, "utf8")); }
+  catch { throw new Error(`Skill ownership metadata is invalid: ${path}`); }
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`Skill ownership metadata is invalid: ${path}`);
+  const metadata = value as Record<string, unknown>;
+  if (metadata.version !== 1 || typeof metadata.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(metadata.sha256)) {
+    throw new Error(`Skill ownership metadata is invalid: ${path}`);
+  }
+  return metadata.sha256;
+}
+
+async function replaceFile(path: string, contents: string): Promise<void> {
+  const temporaryPath = join(dirname(path), `.${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporaryPath, contents, { encoding: "utf8", flag: "wx" });
+    await rename(temporaryPath, path);
+  } finally { await rm(temporaryPath, { force: true }); }
+}
+
 async function installSkill(repositoryPath: string, skillName: string): Promise<void> {
   const source = join(packageSkillsPath, skillName, "SKILL.md");
   const destinationDirectory = join(repositoryPath, ".agents", "skills", skillName);
   const destination = join(destinationDirectory, "SKILL.md");
+  const ownershipPath = join(destinationDirectory, ".metafac-skill.json");
   const contents = await readFile(source, "utf8");
+  const contentHash = createHash("sha256").update(contents).digest("hex");
   await ensureDirectory(join(repositoryPath, ".agents"));
   await ensureDirectory(join(repositoryPath, ".agents", "skills"));
   await ensureDirectory(destinationDirectory);
+
   if (await pathExists(destination)) {
     const stats = await lstat(destination);
     if (stats.isSymbolicLink() || !stats.isFile()) throw new Error(`Refusing to replace non-file skill at ${destination}`);
-    if (await readFile(destination, "utf8") !== contents) {
-      throw new Error(`Existing skill differs from metafac's ${skillName} skill; preserve it and merge updates manually: ${destination}`);
+    const installedContents = await readFile(destination, "utf8");
+    if (installedContents !== contents) {
+      const installedHash = await readInstalledSkillHash(ownershipPath);
+      const actualHash = createHash("sha256").update(installedContents).digest("hex");
+      if (installedHash !== actualHash) {
+        throw new Error(`Existing skill differs from metafac's ${skillName} skill; preserve it and merge updates manually: ${destination}`);
+      }
+      await replaceFile(destination, contents);
     }
-    return;
+  } else {
+    await writeFile(destination, contents, { encoding: "utf8", flag: "wx" });
   }
-  await writeFile(destination, contents, { encoding: "utf8", flag: "wx" });
+
+  const ownership = `${JSON.stringify({ version: 1, sha256: contentHash }, null, 2)}\n`;
+  if (await pathExists(ownershipPath)) {
+    const stats = await lstat(ownershipPath);
+    if (stats.isSymbolicLink() || !stats.isFile()) throw new Error(`Refusing to replace non-file skill metadata at ${ownershipPath}`);
+    await replaceFile(ownershipPath, ownership);
+  } else await writeFile(ownershipPath, ownership, { encoding: "utf8", flag: "wx" });
 }
 
 async function updateAgentInstructions(repositoryPath: string): Promise<string> {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -61,6 +62,40 @@ test("init installs the current checkout as a local pnpm dev dependency", async 
     assert.equal(resolve(dependency.slice("link:".length)), process.cwd());
     await initializeRepository({ cwd: root });
     assert.equal(JSON.parse(await readFile(join(root, "package.json"), "utf8")).devDependencies.metafac, dependency);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("init upgrades unchanged managed skills and records the new content hash", async () => {
+  const root = await gitProject();
+  const skillDirectory = join(root, ".agents", "skills", "metafac");
+  const skillPath = join(skillDirectory, "SKILL.md");
+  const ownershipPath = join(skillDirectory, ".metafac-skill.json");
+  const current = await readFile(skillSourcePath, "utf8");
+  const oldContent = `${current}\nOlder metafac guidance.\n`;
+  await mkdir(skillDirectory, { recursive: true });
+  await writeFile(skillPath, oldContent);
+  await writeFile(ownershipPath, JSON.stringify({ version: 1, sha256: createHash("sha256").update(oldContent).digest("hex") }));
+  try {
+    await initializeRepository({ cwd: root, installDependency: async () => {} });
+    assert.equal(await readFile(skillPath, "utf8"), current);
+    assert.equal(JSON.parse(await readFile(ownershipPath, "utf8")).sha256, createHash("sha256").update(current).digest("hex"));
+    await initializeRepository({ cwd: root, installDependency: async () => {} });
+    assert.equal(await readFile(skillPath, "utf8"), current);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("init preserves a locally edited skill even if it has an ownership marker", async () => {
+  const root = await gitProject();
+  const skillDirectory = join(root, ".agents", "skills", "metafac");
+  const skillPath = join(skillDirectory, "SKILL.md");
+  const original = await readFile(skillSourcePath, "utf8");
+  const customized = `${original}\nUser customization.\n`;
+  await mkdir(skillDirectory, { recursive: true });
+  await writeFile(skillPath, customized);
+  await writeFile(join(skillDirectory, ".metafac-skill.json"), JSON.stringify({ version: 1, sha256: createHash("sha256").update(original).digest("hex") }));
+  try {
+    await assert.rejects(initializeRepository({ cwd: root, installDependency: async () => {} }), /preserve it and merge updates manually/);
+    assert.equal(await readFile(skillPath, "utf8"), customized);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

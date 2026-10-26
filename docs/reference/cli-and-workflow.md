@@ -14,10 +14,12 @@ The built-in resource, disk, host, network, and SSH integrations target Linux, m
 | Command | Purpose |
 | --- | --- |
 | `pnpm install` | Install dependencies. |
-| `pnpm start` | Choose and run an interactive feature or implementation-review workflow. |
-| `pnpm start -- history [limit]` | Inspect recent workflow runs (10 by default; at most the newest 100 are retained). |
-| `pnpm start -- show <run-id>` | Show one run's step attempts, safe references, errors, and manual recovery guidance. |
-| `pnpm start -- metrics [limit | run-id]` | Report outcomes, step retries, and durations for recent runs or one selected run (10 recent by default). |
+| `metafac init` | Choose a registered workflow and save it to `.metafac.json` at the current Git root. |
+| `metafac run` | Run the workflow saved in the current repository's `.metafac.json`. |
+| `pnpm start` | Choose and run an interactive feature or implementation-review workflow from the source checkout. |
+| `metafac history [limit]` | Inspect recent workflow runs (10 by default; at most the newest 100 are retained). |
+| `metafac show <run-id>` | Show one run's step attempts, safe references, errors, and manual recovery guidance. |
+| `metafac metrics [limit | run-id]` | Report outcomes, step retries, and durations for recent runs or one selected run (10 recent by default). |
 | `pnpm typecheck` | Run TypeScript type checking. |
 | `pnpm test` | Run the Node.js test suite through `tsx`. |
 

@@ -18,6 +18,7 @@ The CLI first lets you choose an explicit technology workflow and review its ste
 
 ### How-to guides
 - [Initialize a repository](docs/how-to-guides/initialize-metafac-repository.md).
+- [Run a configured metafac workflow](docs/how-to-guides/run-metafac-workflow.md).
 - [Run a feature workflow](docs/how-to-guides/run-a-feature-workflow.md) — written for both people and coding agents; the agent skill is at [`.agents/skills/software-factory/SKILL.md`](.agents/skills/software-factory/SKILL.md).
 - [Review implementation against a closed bead](docs/how-to-guides/review-closed-bead.md).
 - [Add a workflow step](docs/how-to-guides/add-a-workflow-step.md).

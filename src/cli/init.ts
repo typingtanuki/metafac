@@ -17,7 +17,7 @@ type InitOptions = {
   repositoryRoot?: (cwd: string) => Promise<string>;
 };
 
-async function findRepositoryRoot(cwd: string): Promise<string> {
+export async function findRepositoryRoot(cwd: string): Promise<string> {
   try {
     const { stdout } = await execFileAsync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { windowsHide: true });
     return stdout.trim();

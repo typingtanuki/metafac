@@ -6,6 +6,7 @@ import { formatWorkflowGraph, formatWorkflowRunDetail, workflowChoices } from ".
 import { formatWorkflowMetrics } from "./workflow/metrics.js";
 import { lookupWorkflowRun, recentWorkflowRuns } from "./workflow/run-store.js";
 import { initializeRepository } from "./cli/init.js";
+import { runConfiguredWorkflow } from "./cli/run.js";
 
 async function main(): Promise<void> {
   try {
@@ -17,8 +18,13 @@ async function main(): Promise<void> {
       if (result) console.log(`Initialized ${result.configPath} for ${result.workflow}.`);
       return;
     }
+    if (args[0] === "run") {
+      if (args.length !== 1) throw new Error("Usage: metafac run");
+      await runConfiguredWorkflow();
+      return;
+    }
     if (args[0] === "show") {
-      if (args.length !== 2) throw new Error("Usage: pnpm start [--] show <run-id>");
+      if (args.length !== 2) throw new Error("Usage: metafac show <run-id>");
       const lookup = await lookupWorkflowRun(args[1]!);
       if (lookup.status === "missing") throw new Error(`No workflow run found with ID ${args[1]}`);
       if (lookup.status === "corrupt") throw new Error(`Workflow run ${args[1]} is corrupt or unreadable`);
@@ -26,7 +32,7 @@ async function main(): Promise<void> {
       return;
     }
     if (args[0] === "metrics") {
-      if (args.length > 2) throw new Error("Usage: pnpm start [--] metrics [limit | run-id]");
+      if (args.length > 2) throw new Error("Usage: metafac metrics [limit | run-id]");
       const selector = args[1];
       if (!selector) {
         console.log(formatWorkflowMetrics(await recentWorkflowRuns(10), "Metrics for the 10 most recent runs"));
@@ -37,7 +43,7 @@ async function main(): Promise<void> {
         if (lookup.status === "missing") throw new Error(`No workflow run found with ID ${selector}`);
         if (lookup.status === "corrupt") throw new Error(`Workflow run ${selector} is corrupt or unreadable`);
         console.log(formatWorkflowMetrics([lookup.run], `Metrics for run ${selector}`));
-      } else throw new Error("Usage: pnpm start [--] metrics [limit | run-id]");
+      } else throw new Error("Usage: metafac metrics [limit | run-id]");
       return;
     }
     if (args[0] === "history") {
@@ -45,7 +51,7 @@ async function main(): Promise<void> {
       const runs = await recentWorkflowRuns(limit);
       for (const run of runs) {
         console.log(`${run.startedAt}  ${run.status.padEnd(9)} ${run.workflowName}  ${run.id}`);
-        console.log(`  Detail: pnpm start -- show ${run.id}`);
+        console.log(`  Detail: metafac show ${run.id}`);
         console.log(`  Steps: ${run.steps.map(({ name, attempt, status }) => `${name}#${attempt}:${status}`).join(", ") || "none"}`);
         if (run.metadata.beadId) console.log(`  Bead: ${run.metadata.beadId}`);
         if (run.metadata.taskTrackerId) console.log(`  Task tracker: ${run.metadata.taskTrackerProvider ?? "unknown"} · ${run.metadata.taskTrackerId}`);
@@ -98,7 +104,7 @@ async function main(): Promise<void> {
       console.log("Cancelled.");
       process.exitCode = 130;
     } else {
-      console.error(`Workflow failed: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(`metafac: ${error instanceof Error ? error.message : String(error)}`);
       process.exitCode = 1;
     }
   }

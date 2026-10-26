@@ -8,4 +8,4 @@ Validates the target is a Git checkout with no staged, unstaged, or untracked ch
 
 Requires Git and a clean repository; failure stops before implementation.
 
-Implementation: `src/workflow/steps/` (technology commands: `src/integrations/technology-commands.ts`). Included in the [workflow catalog](../index.md).
+Implementation: `src/workflow/steps/triage/clean-repository.ts`. Included in the [workflow catalog](../index.md).

@@ -7,7 +7,7 @@ import {
   reviewRepositoryStep,
   selectClosedBeadStep,
   selectReviewModelStep,
-} from "./steps/review-closed-bead.js";
+} from "./steps/code/review-closed-bead.js";
 
 export const reviewWorkflow: Workflow<ReviewBeadOptions> = {
   name: "Review closed feature bead",

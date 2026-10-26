@@ -4,7 +4,7 @@
 
 ## Steps
 
-1. Decide what the step does. Keep the step declaration in `src/workflow/steps/`; put read-only decisions in `src/workflow/checks/` and state-changing work in `src/workflow/actions/`.
+1. Decide what the step does and place its declaration in the matching lifecycle folder under `src/workflow/steps/`: `signal/` for prompting/detection, `triage/` for preconditions and task/model selection, `code/` for implementation/review, or `release/` for commit/closure. Put read-only decisions in `src/workflow/checks/` and state-changing work in `src/workflow/actions/`.
 2. Define the step with its workflow options type, a unique name, a user-facing description, and at least one gate, switch, action, or post-execution gate:
 
    ```ts

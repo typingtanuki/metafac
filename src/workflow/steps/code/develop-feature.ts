@@ -1,6 +1,6 @@
-import type { Step } from "../types.js";
-import { developFeatureAction } from "../actions/develop-feature.js";
-import type { FactoryOptions } from "./types.js";
+import type { Step } from "../../types.js";
+import { developFeatureAction } from "../../actions/develop-feature.js";
+import type { FactoryOptions } from "../types.js";
 
 export const developFeatureStep: Step<FactoryOptions> = {
   name: "Develop feature",

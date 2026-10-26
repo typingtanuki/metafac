@@ -1,13 +1,13 @@
-import type { Step } from "../types.js";
-import { createFindingBeadsAction } from "../actions/create-finding-beads.js";
-import { approveFindingsStep, createFindingApprovalSwitch } from "../actions/approve-review-findings.js";
-import { reviewRepositoryCheck } from "../checks/review-repository.js";
-import { promptForReviewRepositoryAction } from "../actions/prompt-for-review-repository.js";
-import { reviewClosedBeadAction } from "../actions/review-closed-bead.js";
-import { selectClosedBeadAction } from "../actions/select-closed-bead.js";
-import { REVIEWER_MODEL } from "../metadata.js";
-import { selectModelStep } from "./select-model.js";
-import type { ReviewBeadOptions } from "../review-bead-types.js";
+import type { Step } from "../../types.js";
+import { createFindingBeadsAction } from "../../actions/create-finding-beads.js";
+import { approveFindingsStep, createFindingApprovalSwitch } from "../../actions/approve-review-findings.js";
+import { reviewRepositoryCheck } from "../../checks/review-repository.js";
+import { promptForReviewRepositoryAction } from "../../actions/prompt-for-review-repository.js";
+import { reviewClosedBeadAction } from "../../actions/review-closed-bead.js";
+import { selectClosedBeadAction } from "../../actions/select-closed-bead.js";
+import { REVIEWER_MODEL } from "../../metadata.js";
+import { selectModelStep } from "../triage/select-model.js";
+import type { ReviewBeadOptions } from "../../review-bead-types.js";
 
 export const reviewRepositoryStep: Step<ReviewBeadOptions> = {
   name: "Choose repository",

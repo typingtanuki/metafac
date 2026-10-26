@@ -1,6 +1,6 @@
-import type { Step } from "../types.js";
-import { closeFeatureTaskAction, closeFeatureTaskSwitch, createFeatureTaskAction, featureTaskTrackerSelectedSwitch } from "../actions/feature-task-tracker.js";
-import type { FactoryOptions } from "./types.js";
+import type { Step } from "../../types.js";
+import { closeFeatureTaskAction, closeFeatureTaskSwitch, createFeatureTaskAction, featureTaskTrackerSelectedSwitch } from "../../actions/feature-task-tracker.js";
+import type { FactoryOptions } from "../types.js";
 
 export const createFeatureTaskStep: Step<FactoryOptions> = {
   name: "Create feature task",

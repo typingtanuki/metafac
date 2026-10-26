@@ -1,6 +1,6 @@
-import type { Step } from "../types.js";
-import { promptForRepositoryAction } from "../actions/prompt-for-repository.js";
-import type { FactoryOptions } from "./types.js";
+import type { Step } from "../../types.js";
+import { promptForRepositoryAction } from "../../actions/prompt-for-repository.js";
+import type { FactoryOptions } from "../types.js";
 
 export const promptForRepositoryStep: Step<FactoryOptions> = {
   name: "Enter repository path",

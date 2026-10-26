@@ -1,6 +1,6 @@
-import type { Step } from "../types.js";
-import { selectModelAction } from "../actions/select-model.js";
-import type { ModelRole } from "../metadata.js";
+import type { Step } from "../../types.js";
+import { selectModelAction } from "../../actions/select-model.js";
+import type { ModelRole } from "../../metadata.js";
 
 export function selectModelStep<T extends object>(identifier: ModelRole, next: string): Step<T> {
   return {

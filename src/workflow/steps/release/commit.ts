@@ -1,7 +1,7 @@
-import type { Step } from "../types.js";
-import { commitAction } from "../actions/commit.js";
-import { sourceSnapshotCurrentCheck } from "../checks/source-snapshot-current.js";
-import type { FactoryOptions } from "./types.js";
+import type { Step } from "../../types.js";
+import { commitAction } from "../../actions/commit.js";
+import { sourceSnapshotCurrentCheck } from "../../checks/source-snapshot-current.js";
+import type { FactoryOptions } from "../types.js";
 
 export const commitStep: Step<FactoryOptions> = {
   name: "Commit feature",

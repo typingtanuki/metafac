@@ -8,4 +8,4 @@ Selects configured tracker, Jira environment configuration, or detected Beads tr
 
 Reads target `.software-factory.json` and environment. Remote providers require credentials; no tracker is a supported skip.
 
-Implementation: `src/workflow/steps/` (technology commands: `src/integrations/technology-commands.ts`). Included in the [workflow catalog](../index.md).
+Implementation: `src/workflow/steps/signal/task-tracker-detection.ts`. Included in the [workflow catalog](../index.md).

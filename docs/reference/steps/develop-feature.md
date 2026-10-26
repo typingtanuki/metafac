@@ -8,4 +8,4 @@ Invokes developer model to implement request; retries include review feedback.
 
 Needs request, target repository, developer model. Modifies files in target checkout.
 
-Implementation: `src/workflow/steps/` (technology commands: `src/integrations/technology-commands.ts`). Included in the [workflow catalog](../index.md).
+Implementation: `src/workflow/steps/code/develop-feature.ts`. Included in the [workflow catalog](../index.md).

@@ -1,8 +1,8 @@
-import type { Step } from "../types.js";
-import { reviewFeatureAction } from "../actions/review-feature.js";
-import { bothReviewsCoverSameSourceCheck, reviewApprovedCheck } from "../checks/review-approved.js";
-import { reviewRetryLimitCheck } from "../checks/review-retry-limit.js";
-import type { FactoryOptions } from "./types.js";
+import type { Step } from "../../types.js";
+import { reviewFeatureAction } from "../../actions/review-feature.js";
+import { bothReviewsCoverSameSourceCheck, reviewApprovedCheck } from "../../checks/review-approved.js";
+import { reviewRetryLimitCheck } from "../../checks/review-retry-limit.js";
+import type { FactoryOptions } from "../types.js";
 
 export const reviewCodeQualityStep: Step<FactoryOptions> = {
   name: "Review code quality",

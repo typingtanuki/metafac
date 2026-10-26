@@ -1,7 +1,7 @@
-import type { Step } from "../types.js";
-import { beadsEnabledCheck } from "../checks/beads-enabled.js";
-import { recordBeadsEnabledAction } from "../actions/record-beads-enabled.js";
-import type { FactoryOptions } from "./types.js";
+import type { Step } from "../../types.js";
+import { beadsEnabledCheck } from "../../checks/beads-enabled.js";
+import { recordBeadsEnabledAction } from "../../actions/record-beads-enabled.js";
+import type { FactoryOptions } from "../types.js";
 
 export const beadsDetectionStep: Step<FactoryOptions> = {
   name: "Detect Beads",

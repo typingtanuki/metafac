@@ -22,7 +22,7 @@ import { reviewApprovedCheck } from "../src/workflow/checks/review-approved.js";
 import { reviewRetryLimitCheck } from "../src/workflow/checks/review-retry-limit.js";
 import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDING_BEAD_IDS, getReviewFeedback, LAST_REVIEW_FEEDBACK, piModelKey, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, PROJECT_VALIDATION_EVIDENCE, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_SOURCE, REVIEW_APPROVED, REVIEWER_MODEL, REVIEW_RETRIES, VALIDATED_SOURCE } from "../src/workflow/metadata.js";
 import { getPiModel, selectModelAction, type PiSelection } from "../src/workflow/actions/select-model.js";
-import { selectModelStep } from "../src/workflow/steps/select-model.js";
+import { selectModelStep } from "../src/workflow/steps/triage/select-model.js";
 import { readOnlyReviewSessionOptions } from "../src/workflow/actions/review-session-options.js";
 import { pnpmWorkflow as featureWorkflow } from "../src/workflow/technology-workflows.js";
 import { javaGradleWorkflow, jestWorkflow, kmpGradleWorkflow, kotlinGradleWorkflow, npmWorkflow, pnpmWorkflow } from "../src/workflow/technology-workflows.js";

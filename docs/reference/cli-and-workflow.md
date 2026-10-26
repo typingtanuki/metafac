@@ -25,7 +25,7 @@ The CLI first prompts for a workflow, displays its name, description, and graph,
 
 ## Workflow steps
 
-Technology-specific workflows are composed in `src/workflow/technology-workflows.ts`; focused command steps live in `src/integrations/technology-commands.ts`. Shared feature steps live under `src/workflow/steps/`, checks under `src/workflow/checks/`, and actions under `src/workflow/actions/`. The runner follows explicit `next` edges, including conditional edges for review retries:
+Technology-specific workflows are composed in `src/workflow/technology-workflows.ts`; focused command steps live in `src/integrations/technology-commands.ts`. Shared feature steps live in lifecycle directories under `src/workflow/steps/` (`signal/`, `triage/`, `code/`, and `release/`); checks live under `src/workflow/checks/`, and actions under `src/workflow/actions/`. The runner follows explicit `next` edges, including conditional edges for review retries:
 
 | Step | Behavior |
 | --- | --- |

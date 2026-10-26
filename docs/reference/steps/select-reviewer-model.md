@@ -8,4 +8,4 @@ Stores a distinct pi model under the reviewer role.
 
 User selects an available pi model; used for both review passes.
 
-Implementation: `src/workflow/steps/` (technology commands: `src/integrations/technology-commands.ts`). Included in the [workflow catalog](../index.md).
+Implementation: `src/workflow/steps/triage/select-model.ts`. Included in the [workflow catalog](../index.md).

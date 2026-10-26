@@ -1,6 +1,6 @@
 # Organize workflow steps by lifecycle category
 
-**Status:** Proposed (Beads: `factory-3km`).
+**Status:** Complete (Beads: `factory-3km`).
 
 ## Goal
 
@@ -10,8 +10,12 @@ Make step declarations and documentation easier to find by arranging them around
 
 Reorganize step modules and their reference documentation while preserving existing behavior and step identities unless a change is necessary. Update workflow imports, tests, and catalog references affected by the move.
 
+## Outcome
+
+Moved workflow step declarations into `signal`, `triage`, `code`, and `release` directories without changing step names or graph transitions. Updated imports, tests, workflow-authoring guidance, architecture explanation, and the step reference catalog.
+
 ## Acceptance criteria
 
-- Steps are discoverable under clear lifecycle categories.
-- Registered workflows retain behavior and valid transitions.
-- Tests and reference documentation match the new organization.
+- Steps are discoverable under clear lifecycle categories. **Complete.**
+- Registered workflows retain behavior and valid transitions. **Complete.**
+- Tests and reference documentation match the new organization. **Complete.**

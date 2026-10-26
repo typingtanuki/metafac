@@ -16,22 +16,24 @@ This is the catalog of workflows registered in `src/workflow/catalog.ts` and the
 
 ## Shared feature workflow steps
 
-| Step | Purpose | Reference |
-| --- | --- | --- |
-| Enter feature request | Collects the requested feature. | [Reference](steps/enter-feature-request.md) |
-| Enter repository path | Collects the target checkout path. | [Reference](steps/enter-repository-path.md) |
-| Detect Beads | Detects a Beads workspace. | [Reference](steps/detect-beads.md) |
-| Detect task tracker | Selects the configured or detected work tracker. | [Reference](steps/detect-task-tracker.md) |
-| Check clean repository | Requires a clean Git working tree. | [Reference](steps/check-clean-repository.md) |
-| Select developer model | Selects the implementation model. | [Reference](steps/select-developer-model.md) |
-| Select reviewer model | Selects the review model independently. | [Reference](steps/select-reviewer-model.md) |
-| Create feature task | Creates the tracked feature task when enabled. | [Reference](steps/create-feature-task.md) |
-| Develop feature | Implements the request using the developer model. | [Reference](steps/develop-feature.md) |
-| Review code quality | Reviews implementation quality and routes feedback to development. | [Reference](steps/review-code-quality.md) |
-| Review request compliance | Checks whether the request is satisfied. | [Reference](steps/review-request-compliance.md) |
-| Commit feature | Stages and commits the target repository changes. | [Reference](steps/commit-feature.md) |
-| Close feature task | Closes the created tracker task after commit. | [Reference](steps/close-feature-task.md) |
-| Technology build/test | Runs each workflow's explicit commands; see workflow-specific references. | [Reference](steps/technology-build-test.md) |
+Declarations are grouped under `src/workflow/steps/` by lifecycle category.
+
+| Category | Step | Purpose | Reference |
+| --- | --- | --- | --- |
+| signal | Enter feature request | Collects the requested feature. | [Reference](steps/enter-feature-request.md) |
+| signal | Enter repository path | Collects the target checkout path. | [Reference](steps/enter-repository-path.md) |
+| signal | Detect Beads | Detects a Beads workspace. | [Reference](steps/detect-beads.md) |
+| signal | Detect task tracker | Selects the configured or detected work tracker. | [Reference](steps/detect-task-tracker.md) |
+| triage | Check clean repository | Requires a clean Git working tree. | [Reference](steps/check-clean-repository.md) |
+| triage | Select developer model | Selects the implementation model. | [Reference](steps/select-developer-model.md) |
+| triage | Select reviewer model | Selects the review model independently. | [Reference](steps/select-reviewer-model.md) |
+| triage | Create feature task | Creates the tracked feature task when enabled. | [Reference](steps/create-feature-task.md) |
+| code | Develop feature | Implements the request using the developer model. | [Reference](steps/develop-feature.md) |
+| code | Review code quality | Reviews implementation quality and routes feedback to development. | [Reference](steps/review-code-quality.md) |
+| code | Review request compliance | Checks whether the request is satisfied. | [Reference](steps/review-request-compliance.md) |
+| release | Commit feature | Stages and commits the target repository changes. | [Reference](steps/commit-feature.md) |
+| triage | Close feature task | Closes the created tracker task after commit. | [Reference](steps/close-feature-task.md) |
+| validate | Technology build/test | Runs each workflow's explicit commands; see workflow-specific references. | [Reference](steps/technology-build-test.md) |
 
 ## Review closed feature bead steps
 

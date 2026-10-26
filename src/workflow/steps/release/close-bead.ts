@@ -1,7 +1,7 @@
-import type { Check, Step } from "../types.js";
-import { closeBeadAction } from "../actions/close-bead.js";
-import { BEAD_ID, BEADS_ENABLED } from "../metadata.js";
-import type { FactoryOptions } from "./types.js";
+import type { Check, Step } from "../../types.js";
+import { closeBeadAction } from "../../actions/close-bead.js";
+import { BEAD_ID, BEADS_ENABLED } from "../../metadata.js";
+import type { FactoryOptions } from "../types.js";
 
 const beadCreatedSwitch: Check<FactoryOptions> = {
   name: "Bead created",

@@ -1,6 +1,6 @@
-import type { Step } from "../types.js";
-import { promptForFeatureAction } from "../actions/prompt-for-feature.js";
-import type { FactoryOptions } from "./types.js";
+import type { Step } from "../../types.js";
+import { promptForFeatureAction } from "../../actions/prompt-for-feature.js";
+import type { FactoryOptions } from "../types.js";
 
 export const promptForFeatureStep: Step<FactoryOptions> = {
   name: "Enter feature request",

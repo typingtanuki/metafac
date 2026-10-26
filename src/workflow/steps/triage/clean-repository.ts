@@ -1,6 +1,6 @@
-import type { Step } from "../types.js";
-import { cleanRepositoryCheck } from "../checks/clean-repository.js";
-import type { FactoryOptions } from "./types.js";
+import type { Step } from "../../types.js";
+import { cleanRepositoryCheck } from "../../checks/clean-repository.js";
+import type { FactoryOptions } from "../types.js";
 
 export const cleanRepositoryStep: Step<FactoryOptions> = {
   name: "Check clean repository",

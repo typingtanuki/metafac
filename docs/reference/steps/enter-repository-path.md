@@ -8,4 +8,4 @@ Prompts for and passes the target checkout path.
 
 Interactive path input; later Git/task-tracker steps require a valid repository.
 
-Implementation: `src/workflow/steps/` (technology commands: `src/integrations/technology-commands.ts`). Included in the [workflow catalog](../index.md).
+Implementation: `src/workflow/steps/signal/prompt-for-repository.ts`. Included in the [workflow catalog](../index.md).

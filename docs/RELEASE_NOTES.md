@@ -38,3 +38,4 @@ This project has no Git tags or published release boundaries yet. The entries be
 - Updated top-level documentation navigation and agent guidance for keeping workflow references current.
 - Corrected tutorial and operator-guide instructions to reflect the explicit technology checks and their stop-on-failure behavior.
 - Added an explicit static-analysis workflow-step integration and examples for Java Gradle, pnpm, npm, Jest, Kotlin Gradle, and KMP Gradle.
+- Organized workflow step declarations into `signal`, `triage`, `code`, and `release` lifecycle directories without changing registered workflow behavior.

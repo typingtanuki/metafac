@@ -1,7 +1,7 @@
-import type { Action, Check, Step } from "../types.js";
-import { getConfiguredTaskTrackerProvider } from "../../integrations/task-tracker.js";
-import { BEADS_ENABLED, TASK_TRACKER_PROVIDER } from "../metadata.js";
-import type { FactoryOptions } from "./types.js";
+import type { Action, Check, Step } from "../../types.js";
+import { getConfiguredTaskTrackerProvider } from "../../../integrations/task-tracker.js";
+import { BEADS_ENABLED, TASK_TRACKER_PROVIDER } from "../../metadata.js";
+import type { FactoryOptions } from "../types.js";
 
 const trackerAvailable: Check<FactoryOptions> = {
   name: "Task tracker available",

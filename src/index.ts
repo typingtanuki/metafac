@@ -7,6 +7,7 @@ import { formatWorkflowMetrics } from "./workflow/metrics.js";
 import { lookupWorkflowRun, recentWorkflowRuns } from "./workflow/run-store.js";
 import { initializeRepository } from "./cli/init.js";
 import { runConfiguredWorkflow } from "./cli/run.js";
+import { formatMetafacPrime } from "./cli/prime.js";
 
 async function main(): Promise<void> {
   try {
@@ -16,6 +17,11 @@ async function main(): Promise<void> {
       if (args.length !== 1) throw new Error("Usage: metafac init");
       const result = await initializeRepository();
       console.log(`Initialized metafac agent guidance in ${result.repositoryPath}; installed skills: ${result.skills.join(", ")}.`);
+      return;
+    }
+    if (args[0] === "prime") {
+      if (args.length !== 1) throw new Error("Usage: metafac prime");
+      console.log(formatMetafacPrime());
       return;
     }
     if (args[0] === "run") {
@@ -81,7 +87,7 @@ async function main(): Promise<void> {
       if (!runs.length) console.log("No workflow runs found.");
       return;
     }
-    if (args[0] !== undefined) throw new Error("Usage: metafac [init | run | history [limit] | show <run-id> | metrics [limit | run-id]]");
+    if (args[0] !== undefined) throw new Error("Usage: metafac [init | prime | run | history [limit] | show <run-id> | metrics [limit | run-id]]");
     while (true) {
       const workflow = await select({
         message: "Choose a workflow",

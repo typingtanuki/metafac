@@ -2,6 +2,8 @@
 
 **Use this guide when:** adding a complete workflow or making one available in the CLI.
 
+When authoring a repository-specific workflow with an installed metafac CLI, run `metafac prime` first to load the current workflow patterns, registered steps, utility modules, and composition guidance into the agent context.
+
 Workflows are typed TypeScript graphs, not YAML documents. Compose them from named steps with explicit `next` edges.
 
 ## Define the graph

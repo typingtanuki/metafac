@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -37,6 +37,22 @@ async function makeRunsDirectory() {
   }
   return directory;
 }
+
+test("prime CLI prints workflow authoring context without changing run history", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "factory-cli-prime-"));
+  try {
+    const before = await readdir(directory);
+    const result = await invokeCli(directory, "prime");
+    assert.equal(result.code, 0);
+    assert.match(result.stdout, /Metafac workflow authoring context/);
+    assert.match(result.stdout, /pnpm workflow/);
+    assert.match(result.stdout, /Check clean repository/);
+    assert.match(result.stdout, /src\/workflow\/runner\.ts/);
+    assert.deepEqual(await readdir(directory), before);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("history CLI shows recent runs and honors default and explicit limits", async () => {
   const directory = await makeRunsDirectory();

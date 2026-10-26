@@ -9,7 +9,7 @@ pnpm install
 pnpm start
 ```
 
-The CLI first lets you choose a workflow and review its step graph, then collects its inputs and offers model selection for the workflow's LLM roles. Inspect runs with `pnpm start -- history`, view one with `pnpm start -- show <run-id>`, or report outcomes and retry/duration metrics with `pnpm start -- metrics`. See the [first-feature tutorial](docs/tutorials/first-feature.md).
+The CLI first lets you choose an explicit technology workflow and review its step graph, then collects its inputs and offers model selection for the workflow's LLM roles. Feature workflows are available for Java/Gradle, Kotlin/Gradle, Kotlin Multiplatform/Gradle, pnpm, npm, and Jest; each runs only its declared build and test commands, without detecting tooling. For a mixed-stack repository, run each technology workflow separately. Inspect runs with `pnpm start -- history`, view one with `pnpm start -- show <run-id>`, or report outcomes and retry/duration metrics with `pnpm start -- metrics`. See the [first-feature tutorial](docs/tutorials/first-feature.md).
 
 ## Documentation
 

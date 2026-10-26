@@ -21,11 +21,11 @@ The built-in resource, disk, host, network, and SSH integrations target Linux, m
 | `pnpm typecheck` | Run TypeScript type checking. |
 | `pnpm test` | Run the Node.js test suite through `tsx`. |
 
-The CLI first prompts for a workflow, displays its name, description, and graph, and asks whether to continue or go back. The selected workflow then runs its input steps. **Implement feature** asks for the feature prompt and target repository path, then selects separate developer and reviewer models after repository checks. **Review closed feature bead** asks for a repository, a closed bead, and one reviewer model. Workflow selection and inputs remain interactive; history, detail, and metrics are read-only CLI commands.
+The CLI first prompts for a workflow, displays its name, description, and graph, and asks whether to continue or go back. Choose Java Gradle, pnpm, npm, Jest, Kotlin Gradle, or KMP Gradle to implement a feature with explicit matching checks; these workflows do not autodetect project tooling. A mixed-stack repository requires separate workflow runs, one per stack. **Review closed feature bead** remains a separate review workflow. Feature workflows collect the prompt and repository path, then select separate developer and reviewer models.
 
 ## Workflow steps
 
-The workflow is defined in `src/workflow/feature-workflow.ts`; its step objects live under `src/workflow/steps/`, checks under `src/workflow/checks/`, and actions under `src/workflow/actions/`. The runner follows explicit `next` edges, including conditional edges for loops:
+Technology-specific workflows are composed in `src/workflow/technology-workflows.ts`; focused command steps live in `src/integrations/technology-commands.ts`. Shared feature steps live under `src/workflow/steps/`, checks under `src/workflow/checks/`, and actions under `src/workflow/actions/`. The runner follows explicit `next` edges, including conditional edges for review retries:
 
 | Step | Behavior |
 | --- | --- |
@@ -39,8 +39,8 @@ The workflow is defined in `src/workflow/feature-workflow.ts`; its step objects 
 | `Create feature task` | Creates work through the selected provider-neutral tracker. Beads retains its exact-prompt recovery behavior; configured GitHub Projects and Jira use stable references to recover a previously created work item. |
 | `Develop feature` | Its action retrieves the model selected for `developer`, implements the request, then routes to the separate review step. On graph re-entry it uses the feedback recorded in metadata. |
 | `Review code quality` | Checks code quality and repository standards. Approval advances to request-compliance review; feedback returns to development. |
-| `Review request compliance` | Checks whether the implementation fulfills the user's request. Approval advances to project checks; feedback returns to development. Review failures across both steps are limited to five before the workflow fails. |
-| `Validate project` | Runs configured/detected compilation, lint, and unit tests, plus optional OSV-Scanner and Docker/Podman checks from `.software-factory.json`. Failed blocking checks route back to development with their summaries; after five validation failures the workflow stops before commit. Missing optional configurations are skipped. |
+| `Review request compliance` | Checks whether the implementation fulfills the user's request. Approval advances to the selected workflow's explicit build/test steps; feedback returns to development. Review failures across both steps are limited to five before the workflow fails. |
+| Technology-specific steps | Java Gradle runs Gradle `build` and `test`; pnpm/npm run their respective `build` and `test` scripts; Jest runs `npm exec --offline -- jest --runInBand`; Kotlin Gradle runs `build` and `test`; KMP Gradle runs `build` and `allTests`. Failures stop before commit; no tooling is inferred or skipped. |
 | `Commit feature` | Its action stages all target-repository changes and commits them with a generated Conventional Commit subject. The selected task ID is appended in parentheses when available. |
 | `Close feature task` | A pre-execution switch checks that a task ID exists; its selected tracker adapter closes the issue after a successful commit. |
 

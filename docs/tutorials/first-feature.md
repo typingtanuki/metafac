@@ -25,14 +25,14 @@ Start its interactive CLI:
 pnpm start
 ```
 
-1. Choose **Implement feature** from the workflow list.
-2. Read the displayed workflow description and step graph. Choose **Continue** to proceed, or go back to choose another workflow.
+1. Choose the workflow for the stack you want verified: **Java Gradle**, **Kotlin Gradle**, **KMP Gradle**, **pnpm**, **npm**, or **Jest**.
+2. Read the displayed workflow description and step graph. Each workflow runs only its named commands; it does not infer build tools from repository files. For a mixed-stack repository, run each technology workflow separately.
 3. The workflow asks for a feature request, for example: `Add a keyboard shortcut to open the settings panel.`, then asks for the repository path. These are workflow steps, not startup arguments.
 4. The workflow checks Beads support and verifies the repository is clean, then asks you to select a developer model and a reviewer model independently. If it finds Beads, it creates or recovers an issue containing your request.
 5. Pi implements the request with the developer model. Separate pi sessions review code quality/standards and request compliance with the reviewer model. If either asks for changes, the developer receives that review's feedback and retries; five rejected reviews total stop the workflow before another retry.
 7. Once both reviewers reply `OK`, the factory creates a Conventional Commit. If a Beads issue was created, its ID is included in the commit subject and the issue is closed after the commit succeeds.
 
-After both reviews approve, the factory runs the compiler, linter, and unit-test framework detected from project configuration. A failed check routes back to development with the failure summary; five failed validation attempts stop the workflow before commit. Projects with no supported checks skip validation. You can cancel an Inquirer prompt with Ctrl+C. During pi execution, stop the CLI if you do not want it to continue; a created task may remain open if the workflow stops before commit and close.
+After both reviews approve, the selected workflow runs its explicit build and/or test commands (for example, `./gradlew build` and `./gradlew test`, or `pnpm run build` and `pnpm run test`). A failed command stops the workflow before commit. Missing scripts or tools fail clearly instead of being silently skipped. You can cancel an Inquirer prompt with Ctrl+C. During pi execution, stop the CLI if you do not want it to continue; a created task may remain open if the workflow stops before commit and close.
 
 ## Check the result
 

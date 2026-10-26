@@ -24,7 +24,9 @@ import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDIN
 import { getPiModel, selectModelAction, type PiSelection } from "../src/workflow/actions/select-model.js";
 import { selectModelStep } from "../src/workflow/steps/select-model.js";
 import { readOnlyReviewSessionOptions } from "../src/workflow/actions/review-session-options.js";
-import { featureWorkflow } from "../src/workflow/feature-workflow.js";
+import { pnpmWorkflow as featureWorkflow } from "../src/workflow/technology-workflows.js";
+import { javaGradleWorkflow, jestWorkflow, kmpGradleWorkflow, kotlinGradleWorkflow, npmWorkflow, pnpmWorkflow } from "../src/workflow/technology-workflows.js";
+import { createTechnologySteps } from "../src/integrations/technology-commands.js";
 import { availableWorkflows } from "../src/workflow/catalog.js";
 import { reviewWorkflow } from "../src/workflow/review-workflow.js";
 import { formatWorkflowGraph, formatWorkflowRunDetail, workflowChoices } from "../src/workflow/presentation.js";
@@ -274,16 +276,54 @@ test("feature workflow routes rejected reviews back to development before commit
     ...featureWorkflow,
     startStep: "Develop feature",
     initialMetadata: reviewMetadata(),
-    steps: featureWorkflow.steps.filter(({ name }) => ["Develop feature", "Review code quality", "Review request compliance", "Validate project", "Commit feature", "Close feature task"].includes(name)).map((step) => {
+    steps: featureWorkflow.steps.filter(({ name }) => ["Develop feature", "Review code quality", "Review request compliance", "pnpm build", "pnpm tests", "Commit feature", "Close feature task"].includes(name)).map((step) => {
       if (step.name === "Develop feature") return { ...step, action: { name: "Develop", description: "Stub development.", async execute(options: any) { options.context.metadata.set(QUALITY_REVIEW_SOURCE, "source"); } } };
       if (step.name === "Review code quality") return { ...step, preExecutionGate: undefined, action: { name: "Reject review", description: "Rejects the feature.", async execute(options: any) { options.context.metadata.set(REVIEW_APPROVED, false); options.context.metadata.set(QUALITY_REVIEW_FEEDBACK, ["fix required"]); } } };
       if (step.name === "Review request compliance") return { ...step, preExecutionGate: undefined, action: { name: "Unexpected request review", description: "Must not run.", execute() { assert.fail("request review should not run after quality rejection"); } } };
-      if (step.name === "Validate project") return { ...step, action: { name: "Unexpected validation", description: "Must not run.", execute() { assert.fail("validation should not run after quality rejection"); } } };
+      if (step.name === "pnpm build" || step.name === "pnpm tests") return { ...step, action: { name: "Unexpected validation", description: "Must not run.", execute() { assert.fail("validation should not run after quality rejection"); } } };
       if (step.name === "Close feature task") return { ...step, action: { name: "Unexpected close", description: "Must not run.", execute() { assert.fail("task close should not run after quality rejection"); } } };
       return { ...step, action: { name: "Unexpected commit", description: "Must not run.", execute() { assert.fail("commit should not run after quality rejection"); } } };
     }),
   } as unknown as Workflow<{ prompt: string; repositoryPath: string }>;
   await assert.rejects(runWorkflow(workflow, { prompt: "Add feature", repositoryPath: "/tmp" }), /exceeded 100 step executions/);
+});
+
+test("technology workflows expose explicit pipelines without project tool detection", async () => {
+  const repositoryPath = await makeRepository();
+  await writeFile(join(repositoryPath, "gradlew"), "");
+  try {
+    const expected = new Map([
+      ["java-gradle", [["./gradlew", ["build"]], ["./gradlew", ["test"]]]],
+      ["pnpm", [["pnpm", ["run", "build"]], ["pnpm", ["run", "test"]]]],
+      ["npm", [["npm", ["run", "build"]], ["npm", ["run", "test"]]]],
+      ["jest", [["npm", ["exec", "--offline", "--", "jest", "--runInBand"]]]],
+      ["kotlin-gradle", [["./gradlew", ["build"]], ["./gradlew", ["test"]]]],
+      ["kmp-gradle", [["./gradlew", ["build"]], ["./gradlew", ["allTests"]]]],
+    ] as const);
+    for (const [technology, commands] of expected) {
+      const called: [string, string[]][] = [];
+      const context = testContext();
+      for (const step of createTechnologySteps(technology, { run: async (file, args) => { called.push([file, args]); return { exitCode: 0 }; } })) {
+        await step.action!.execute({ context, repositoryPath });
+      }
+      assert.deepEqual(called, commands, technology);
+      assert.equal(typeof context.metadata.get(VALIDATED_SOURCE), "string", technology);
+    }
+  } finally { await rm(repositoryPath, { recursive: true, force: true }); }
+  const workflows = [javaGradleWorkflow, pnpmWorkflow, npmWorkflow, jestWorkflow, kotlinGradleWorkflow, kmpGradleWorkflow];
+  assert.deepEqual(workflows.map(({ name }) => name), [
+    "Java Gradle workflow", "pnpm workflow", "npm workflow", "Jest workflow", "Kotlin Gradle workflow", "KMP Gradle workflow",
+  ]);
+  for (const workflow of workflows) {
+    const names = new Set(workflow.steps.map(({ name }) => name));
+    for (const step of workflow.steps) {
+      const targets = typeof step.next === "string" ? [step.next] : step.next ? [step.next.onPass, step.next.onFailure] : [];
+      for (const target of targets) assert.ok(names.has(target), `${workflow.name}: ${step.name} targets missing step ${target}`);
+    }
+  }
+  const failedContext = testContext();
+  await assert.rejects(async () => createTechnologySteps("npm", { run: async () => ({ exitCode: 1, stderr: "build broke" }) })[0]!.action!.execute({ context: failedContext, repositoryPath }), /npm build failed/);
+  assert.equal(failedContext.metadata.has(VALIDATED_SOURCE), false);
 });
 
 test("feature workflow keeps developer and reviewer as distinct graph steps", () => {
@@ -292,7 +332,7 @@ test("feature workflow keeps developer and reviewer as distinct graph steps", ()
   assert.deepEqual(featureWorkflow.initialMetadata?.get(REQUEST_REVIEW_FEEDBACK), []);
   assert.deepEqual(featureWorkflow.steps.map(({ name }) => name), [
     "Enter feature request", "Enter repository path", "Detect Beads", "Detect task tracker", "Check clean repository",
-    "Select developer model", "Select reviewer model", "Create feature task", "Develop feature", "Review code quality", "Review request compliance", "Validate project", "Commit feature", "Close feature task",
+    "Select developer model", "Select reviewer model", "Create feature task", "Develop feature", "Review code quality", "Review request compliance", "pnpm build", "pnpm tests", "Commit feature", "Close feature task",
   ]);
   assert.ok(featureWorkflow.steps.every((step) => step.name && step.description));
   const stepNames = new Set(featureWorkflow.steps.map(({ name }) => name));
@@ -311,7 +351,7 @@ test("feature workflow keeps developer and reviewer as distinct graph steps", ()
   assert.ok(quality.action && quality.postExecutionGate);
   assert.deepEqual(quality.next && typeof quality.next !== "string" ? [quality.next.onPass, quality.next.onFailure] : [], ["Review request compliance", "Develop feature"]);
   assert.ok(request.action && request.postExecutionGate);
-  assert.deepEqual(request.next && typeof request.next !== "string" ? [request.next.onPass, request.next.onFailure] : [], ["Validate project", "Develop feature"]);
+  assert.deepEqual(request.next && typeof request.next !== "string" ? [request.next.onPass, request.next.onFailure] : [], ["pnpm build", "Develop feature"]);
 });
 
 test("model selection steps store independent models by role identifier", async () => {
@@ -339,7 +379,7 @@ test("review sessions allow only read tools and exclude MCP tools", () => {
 
 test("workflow chooser and preview display descriptions and graph routes", () => {
   const [choice] = workflowChoices([featureWorkflow]);
-  assert.match(choice.name, /\u001b\[1mImplement feature\u001b\[22m/);
+  assert.match(choice.name, /\u001b\[1mpnpm workflow\u001b\[22m/);
   assert.equal(choice.description, featureWorkflow.description);
   const graph = formatWorkflowGraph(featureWorkflow);
   assert.ok(graph.includes("Enter feature request"));

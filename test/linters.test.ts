@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { detectLinter, runLinter } from "../src/integrations/linters.js";
-import { processDiagnostics } from "../src/integrations/process-diagnostics.js";
+import { processDiagnostics, sanitizeDiagnosticText } from "../src/integrations/process-diagnostics.js";
 
 async function project() { return mkdtemp(join(tmpdir(), "factory-linter-")); }
 
@@ -34,6 +34,36 @@ test("process diagnostics redact common credentials and retain only a bounded ta
   const output = processDiagnostics({ stdout: `${"x".repeat(2500)}\nBearer secret-token` });
   assert.ok(output.length < 2100);
   assert.ok(output.endsWith("Bearer [REDACTED]"));
+});
+
+test("diagnostic sanitization removes provider tokens, private keys, and URL credentials", () => {
+  const secrets = [
+    "ghp_" + "g".repeat(24),
+    "github_pat_" + "h".repeat(24),
+    "xoxb-" + "i".repeat(20),
+    "sk-" + "j".repeat(24),
+    "private-key-body",
+    "url-password",
+  ];
+  const text = sanitizeDiagnosticText([
+    `GitHub token=${secrets[0]}`,
+    `Fine-grained token=${secrets[1]}`,
+    `Slack token=${secrets[2]}`,
+    `API token=${secrets[3]}`,
+    "-----BEGIN RSA PRIVATE KEY-----",
+    secrets[4],
+    "-----END RSA PRIVATE KEY-----",
+    `Request https://agent:${secrets[5]}@example.test/api failed`,
+  ].join("\n"));
+
+  assert.match(text, /GitHub token=\[REDACTED\]/);
+  assert.match(text, /Fine-grained token=\[REDACTED\]/);
+  assert.match(text, /Slack token=\[REDACTED\]/);
+  assert.match(text, /API token=\[REDACTED\]/);
+  assert.match(text, /\[REDACTED PRIVATE KEY\]/);
+  assert.match(text, /https:\/\/agent:\[REDACTED\]@example\.test\/api/);
+  for (const secret of secrets) assert.ok(!text.includes(secret), `leaked ${secret.slice(0, 12)}`);
+  assert.match(text, /Request/);
 });
 
 test("linter rejects invalid timeouts and reports missing tools", async () => {

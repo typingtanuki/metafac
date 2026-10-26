@@ -11,7 +11,7 @@ import { commitAction, conventionalCommitMessage } from "../src/workflow/actions
 import { implementationPrompt } from "../src/workflow/actions/develop-feature.js";
 import { subscribeToPiProgress } from "../src/workflow/actions/pi-progress.js";
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
-import { bundledDocumentationRules, documentationRules } from "../src/workflow/actions/update-documentation.js";
+import { bundledDocumentationRules, documentationReviewPrompt, documentationRules } from "../src/workflow/actions/update-documentation.js";
 import { updateDocumentationStep } from "../src/workflow/steps/code/update-documentation.js";
 import { createFindingBeadsAction } from "../src/workflow/actions/create-finding-beads.js";
 import { parseReviewFindings, reviewClosedBeadAction } from "../src/workflow/actions/review-closed-bead.js";
@@ -122,6 +122,15 @@ test("feature workflow reviews documentation after implementation and before cod
   assert.ok(stepIndex > 0);
   assert.equal(featureWorkflow.steps[stepIndex - 1]?.name, "Develop feature");
   assert.equal(featureWorkflow.steps[stepIndex]?.next, "Review code quality");
+});
+
+test("documentation review covers the project, not only working-tree changes", () => {
+  const prompt = documentationReviewPrompt("Project rules");
+  assert.match(prompt, /Review the project as a whole/);
+  assert.match(prompt, /documentation and the relevant source, configuration, and tests/);
+  assert.match(prompt, /not just current working-tree changes/);
+  assert.match(prompt, /Do not modify code/);
+  assert.match(prompt, /Project rules/);
 });
 
 test("implementation prompt identifies a stale verified source snapshot", () => {

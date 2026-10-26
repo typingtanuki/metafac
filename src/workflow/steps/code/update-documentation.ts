@@ -4,7 +4,7 @@ import type { FactoryOptions } from "../types.js";
 
 export const updateDocumentationStep: Step<FactoryOptions> = {
   name: "Update documentation",
-  description: "Reviews code changes and existing docs with Pi and makes any required documentation updates.",
+  description: "Reviews project documentation against the implemented project with Pi and makes required updates.",
   action: updateDocumentationAction,
   next: "Review code quality",
 };

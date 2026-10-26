@@ -1,6 +1,6 @@
 # Feature workflows
 
-The six registered implementation workflows share one graph defined in `src/workflow/technology-workflows.ts`: prompt for feature and repository, detect Beads and task tracker, require a clean checkout, select independent developer and reviewer models, create task, develop, update required documentation, run code-quality and request-compliance reviews, run the explicit technology checks, commit, and close task. Reviewer-model selection precedes documentation and review actions; each model-backed step must follow the selector for its role. Review rejection routes back to development; both approvals must cover the same source. Five failed review attempts stop the workflow.
+The six registered implementation workflows share one graph defined in `src/workflow/technology-workflows.ts`: prompt for feature and repository, detect Beads and task tracker, require a clean checkout, select independent developer and reviewer models, create task, develop, review and update project documentation against the implemented project, run code-quality and request-compliance reviews, run the explicit technology checks, commit, and close task. Reviewer-model selection precedes documentation and review actions; each model-backed step must follow the selector for its role. Review rejection routes back to development; both approvals must cover the same source. Five failed review attempts stop the workflow.
 
 ## Requirements and inputs
 

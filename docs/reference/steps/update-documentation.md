@@ -2,7 +2,7 @@
 
 ## Behavior
 
-Uses the selected reviewer model via the Pi SDK to inspect working-tree changes and existing documentation, then apply any required documentation changes. It does not modify code. Documentation guidance comes from `docs/rules.md` when present; otherwise, bundled Diátaxis-based rules apply. Runs after feature development and before code-quality review; development retries pass through this step again.
+Uses the selected reviewer model via the Pi SDK to review the project documentation as a whole against the implemented project, inspecting relevant source, configuration, and tests rather than relying only on current working-tree changes. It applies only necessary documentation updates and does not modify code. Documentation guidance comes from `docs/rules.md` when present; otherwise, bundled Diátaxis-based rules apply. Runs after feature development and before code-quality review; development retries pass through this step again.
 
 ## Requirements and parameters
 

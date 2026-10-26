@@ -48,10 +48,11 @@ The CLI first lets you choose an explicit technology workflow and review its ste
 
 ## Development
 
-Software Factory is currently run from a local source checkout; it is not published as an installable package. pnpm is the supported package manager; `pnpm-lock.yaml` is the canonical dependency lockfile.
+Software Factory is currently run from a local source checkout; it is not published to a package registry. pnpm is the supported package manager; `pnpm-lock.yaml` is the canonical dependency lockfile. After `pnpm setup` has added pnpm's global bin directory to `PATH`, run `pnpm run deploy:local` to rebuild `dist/` and link this checkout into global scope as `metafac`. Remove the link with `pnpm remove --global software-factory` when finished.
 
 ```sh
 pnpm install
 pnpm typecheck
 pnpm test
+pnpm run build
 ```

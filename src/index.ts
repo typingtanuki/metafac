@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { select } from "@inquirer/prompts";
 import { runWorkflow } from "./workflow/runner.js";
 import { availableWorkflows } from "./workflow/catalog.js";

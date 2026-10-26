@@ -3,8 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "metafac": "dist/index.js"
+  },
+  "files": ["dist"],
   "scripts": {
     "start": "tsx src/index.ts",
+    "build": "tsc --project tsconfig.build.json",
+    "prepack": "pnpm run build",
+    "deploy:local": "pnpm run build && pnpm link --global",
     "test": "node --import tsx --test",
     "typecheck": "tsc --noEmit"
   },

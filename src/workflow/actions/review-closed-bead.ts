@@ -4,6 +4,7 @@ import { REVIEWER_MODEL } from "../metadata.js";
 import { requireClosedBead, requireReviewRepository, type ReviewBeadOptions, type ReviewFinding } from "../review-bead-types.js";
 import { getPiModel, type PiSelection } from "./select-model.js";
 import { readOnlyReviewSessionOptions } from "./review-session-options.js";
+import { subscribeToPiProgress } from "./pi-progress.js";
 
 export function parseReviewFindings(output: string): ReviewFinding[] {
   const json = output.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
@@ -41,12 +42,7 @@ export async function reviewImplementation(
     sessionManager: SessionManager.inMemory(),
   });
   let response = "";
-  const unsubscribe = session.subscribe((event) => {
-    if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
-      response += event.assistantMessageEvent.delta;
-      process.stdout.write(event.assistantMessageEvent.delta);
-    }
-  });
+  const unsubscribe = subscribeToPiProgress(session, (delta) => { response += delta; });
 
   try {
     await session.prompt(
@@ -56,7 +52,6 @@ export async function reviewImplementation(
     if (!message || message.stopReason === "error" || message.stopReason === "aborted") {
       throw new Error(message?.errorMessage || `Pi review ended: ${message?.stopReason ?? "no response"}`);
     }
-    process.stdout.write("\n");
     return parseReviewFindings(response.trim());
   } finally {
     unsubscribe();

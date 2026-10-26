@@ -9,6 +9,8 @@ import { createBeadAction } from "../src/workflow/actions/create-bead.js";
 import { closeBeadAction } from "../src/workflow/actions/close-bead.js";
 import { commitAction, conventionalCommitMessage } from "../src/workflow/actions/commit.js";
 import { implementationPrompt } from "../src/workflow/actions/develop-feature.js";
+import { subscribeToPiProgress } from "../src/workflow/actions/pi-progress.js";
+import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { bundledDocumentationRules, documentationRules } from "../src/workflow/actions/update-documentation.js";
 import { updateDocumentationStep } from "../src/workflow/steps/code/update-documentation.js";
 import { createFindingBeadsAction } from "../src/workflow/actions/create-finding-beads.js";
@@ -83,6 +85,23 @@ const reviewMetadata = () => new Map<string, unknown>([
   [piModelKey(DEVELOPER_MODEL), { model: { id: "developer-model" }, modelRuntime: {} }],
   [piModelKey(REVIEWER_MODEL), { model: { id: "reviewer-model" }, modelRuntime: {} }],
 ]);
+
+test("Pi progress displays thinking, tool activity, and response without tool arguments", () => {
+  let listener: ((event: AgentSessionEvent) => void) | undefined;
+  const output: string[] = [];
+  let response = "";
+  subscribeToPiProgress({ subscribe(callback) { listener = callback; return () => {}; } }, (delta) => { response += delta; }, (text) => output.push(text));
+  const emit = (event: Partial<AgentSessionEvent>) => listener!(event as AgentSessionEvent);
+  emit({ type: "message_update", message: {} as never, assistantMessageEvent: { type: "thinking_start", contentIndex: 0, partial: {} as never } });
+  emit({ type: "message_update", message: {} as never, assistantMessageEvent: { type: "thinking_delta", contentIndex: 0, delta: "Planning", partial: {} as never } });
+  emit({ type: "tool_execution_start", toolCallId: "call-1", toolName: "read", args: { path: "/private/secret" } });
+  emit({ type: "tool_execution_end", toolCallId: "call-1", toolName: "read", result: { secret: true }, isError: false });
+  emit({ type: "message_update", message: {} as never, assistantMessageEvent: { type: "text_start", contentIndex: 0, partial: {} as never } });
+  emit({ type: "message_update", message: {} as never, assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "Done", partial: {} as never } });
+  assert.match(output.join(""), /Thinking[\s\S]*Planning[\s\S]*Tool call: read[\s\S]*Tool completed: read[\s\S]*Response[\s\S]*Done/);
+  assert.doesNotMatch(output.join(""), /private|secret/);
+  assert.equal(response, "Done");
+});
 
 test("documentation rules prefer docs/rules.md and fall back to bundled Diataxis guidance", async () => {
   const repositoryPath = await mkdtemp(join(tmpdir(), "documentation-rules-"));

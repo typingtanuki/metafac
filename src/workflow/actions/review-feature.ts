@@ -6,6 +6,7 @@ import { getPiModel, type PiSelection } from "./select-model.js";
 import { readOnlyReviewSessionOptions } from "./review-session-options.js";
 import { workingTreeFingerprint } from "../../integrations/source-snapshot.js";
 import { sanitizeDiagnosticText } from "../../integrations/process-diagnostics.js";
+import { subscribeToPiProgress } from "./pi-progress.js";
 
 export const reviewFeatureAction = (
   scope: "quality" | "request" = "request",
@@ -71,12 +72,7 @@ export async function reviewFeature(
     ...readOnlyReviewSessionOptions,
   });
   let response = "";
-  const unsubscribe = session.subscribe((event) => {
-    if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
-      response += event.assistantMessageEvent.delta;
-      process.stdout.write(event.assistantMessageEvent.delta);
-    }
-  });
+  const unsubscribe = subscribeToPiProgress(session, (delta) => { response += delta; });
 
   try {
     await session.prompt(
@@ -86,7 +82,6 @@ export async function reviewFeature(
     if (!message || message.stopReason === "error" || message.stopReason === "aborted") {
       throw new Error(message?.errorMessage || `Pi review ended: ${message?.stopReason ?? "no response"}`);
     }
-    process.stdout.write("\n");
     return response.trim();
   } finally {
     unsubscribe();

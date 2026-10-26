@@ -1,5 +1,6 @@
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { PiSelection } from "./select-model.js";
+import { subscribeToPiProgress } from "./pi-progress.js";
 
 export async function implementFeature(
   prompt: string,
@@ -12,11 +13,7 @@ export async function implementFeature(
     modelRuntime,
     sessionManager: SessionManager.inMemory(),
   });
-  const unsubscribe = session.subscribe((event) => {
-    if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
-      process.stdout.write(event.assistantMessageEvent.delta);
-    }
-  });
+  const unsubscribe = subscribeToPiProgress(session);
 
   try {
     await session.prompt(prompt);

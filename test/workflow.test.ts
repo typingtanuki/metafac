@@ -93,7 +93,7 @@ test("Pi progress displays thinking, tool activity, and response without tool ar
   subscribeToPiProgress({ subscribe(callback) { listener = callback; return () => {}; } }, (delta) => { response += delta; }, (text) => output.push(text));
   const emit = (event: Partial<AgentSessionEvent>) => listener!(event as AgentSessionEvent);
   emit({ type: "message_update", message: {} as never, assistantMessageEvent: { type: "thinking_start", contentIndex: 0, partial: {} as never } });
-  emit({ type: "message_update", message: {} as never, assistantMessageEvent: { type: "thinking_delta", contentIndex: 0, delta: "Planning", partial: {} as never } });
+  emit({ type: "message_update", message: {} as never, assistantMessageEvent: { type: "thinking_delta", contentIndex: 0, delta: "Planning\n\n", partial: {} as never } });
   emit({ type: "tool_execution_start", toolCallId: "call-1", toolName: "read", args: { path: "/private/secret" } });
   emit({ type: "tool_execution_end", toolCallId: "call-1", toolName: "read", result: { secret: true }, isError: false });
   emit({ type: "tool_execution_start", toolCallId: "call-2", toolName: "bash", args: { command: "pnpm test --token=supersecret" } });
@@ -101,6 +101,7 @@ test("Pi progress displays thinking, tool activity, and response without tool ar
   emit({ type: "message_update", message: {} as never, assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "Done", partial: {} as never } });
   assert.match(output.join(""), /Thinking[\s\S]*Planning[\s\S]*Tool call: read[\s\S]*Tool completed: read[\s\S]*Tool call: bash[\s\S]*\$ pnpm test --token=\[REDACTED\][\s\S]*Response[\s\S]*Done/);
   assert.doesNotMatch(output.join(""), /private|supersecret/);
+  assert.doesNotMatch(output.join(""), /\n[ \t]*\n/);
   assert.equal(response, "Done");
 });
 

@@ -75,3 +75,5 @@ export:
     auto: false
 sync:
     remote: "git+ssh://git@github.com/typingtanuki/software-metafactory.git"
+import:
+    auto: false

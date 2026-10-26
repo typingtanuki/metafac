@@ -17,6 +17,7 @@ The CLI first lets you choose an explicit technology workflow and review its ste
 - [Build your first feature](docs/tutorials/first-feature.md)
 
 ### How-to guides
+- [Initialize a repository](docs/how-to-guides/initialize-metafac-repository.md).
 - [Run a feature workflow](docs/how-to-guides/run-a-feature-workflow.md) — written for both people and coding agents; the agent skill is at [`.agents/skills/software-factory/SKILL.md`](.agents/skills/software-factory/SKILL.md).
 - [Review implementation against a closed bead](docs/how-to-guides/review-closed-bead.md).
 - [Add a workflow step](docs/how-to-guides/add-a-workflow-step.md).
@@ -35,6 +36,7 @@ The CLI first lets you choose an explicit technology workflow and review its ste
 - [Use Lighthouse web quality audits](docs/how-to-guides/use-lighthouse.md).
 
 ### Reference
+- [Repository configuration](docs/reference/metafac-config.md).
 - [CLI and workflow reference](docs/reference/cli-and-workflow.md)
 - [Workflow and step catalog](docs/reference/index.md) — registered workflows, step summaries, and detailed references.
 - [Supported platforms and integration behavior](docs/reference/platform-support.md)

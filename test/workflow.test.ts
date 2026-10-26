@@ -9,6 +9,8 @@ import { createBeadAction } from "../src/workflow/actions/create-bead.js";
 import { closeBeadAction } from "../src/workflow/actions/close-bead.js";
 import { commitAction, conventionalCommitMessage } from "../src/workflow/actions/commit.js";
 import { implementationPrompt } from "../src/workflow/actions/develop-feature.js";
+import { bundledDocumentationRules, documentationRules } from "../src/workflow/actions/update-documentation.js";
+import { updateDocumentationStep } from "../src/workflow/steps/code/update-documentation.js";
 import { createFindingBeadsAction } from "../src/workflow/actions/create-finding-beads.js";
 import { parseReviewFindings, reviewClosedBeadAction } from "../src/workflow/actions/review-closed-bead.js";
 import { parseClosedBeads } from "../src/workflow/actions/select-closed-bead.js";
@@ -81,6 +83,25 @@ const reviewMetadata = () => new Map<string, unknown>([
   [piModelKey(DEVELOPER_MODEL), { model: { id: "developer-model" }, modelRuntime: {} }],
   [piModelKey(REVIEWER_MODEL), { model: { id: "reviewer-model" }, modelRuntime: {} }],
 ]);
+
+test("documentation rules prefer docs/rules.md and fall back to bundled Diataxis guidance", async () => {
+  const repositoryPath = await mkdtemp(join(tmpdir(), "documentation-rules-"));
+  try {
+    assert.equal(await documentationRules(repositoryPath), bundledDocumentationRules);
+    await mkdir(join(repositoryPath, "docs"));
+    await writeFile(join(repositoryPath, "docs/rules.md"), "Project-specific rules");
+    assert.equal(await documentationRules(repositoryPath), "Project-specific rules");
+  } finally {
+    await rm(repositoryPath, { recursive: true, force: true });
+  }
+});
+
+test("feature workflow reviews documentation after implementation and before code review", () => {
+  const stepIndex = featureWorkflow.steps.findIndex((step) => step.name === updateDocumentationStep.name);
+  assert.ok(stepIndex > 0);
+  assert.equal(featureWorkflow.steps[stepIndex - 1]?.name, "Develop feature");
+  assert.equal(featureWorkflow.steps[stepIndex]?.next, "Review code quality");
+});
 
 test("implementation prompt identifies a stale verified source snapshot", () => {
   assert.match(implementationPrompt("Add feature", [], "", "The working tree changed."), /Source snapshot feedback:\nThe working tree changed\./);
@@ -276,8 +297,9 @@ test("feature workflow routes rejected reviews back to development before commit
     ...featureWorkflow,
     startStep: "Develop feature",
     initialMetadata: reviewMetadata(),
-    steps: featureWorkflow.steps.filter(({ name }) => ["Develop feature", "Review code quality", "Review request compliance", "pnpm build", "pnpm tests", "Commit feature", "Close feature task"].includes(name)).map((step) => {
+    steps: featureWorkflow.steps.filter(({ name }) => ["Develop feature", "Update documentation", "Review code quality", "Review request compliance", "pnpm build", "pnpm tests", "Commit feature", "Close feature task"].includes(name)).map((step) => {
       if (step.name === "Develop feature") return { ...step, action: { name: "Develop", description: "Stub development.", async execute(options: any) { options.context.metadata.set(QUALITY_REVIEW_SOURCE, "source"); } } };
+      if (step.name === "Update documentation") return { ...step, action: { name: "Update docs", description: "Stub documentation update.", execute() {} } };
       if (step.name === "Review code quality") return { ...step, preExecutionGate: undefined, action: { name: "Reject review", description: "Rejects the feature.", async execute(options: any) { options.context.metadata.set(REVIEW_APPROVED, false); options.context.metadata.set(QUALITY_REVIEW_FEEDBACK, ["fix required"]); } } };
       if (step.name === "Review request compliance") return { ...step, preExecutionGate: undefined, action: { name: "Unexpected request review", description: "Must not run.", execute() { assert.fail("request review should not run after quality rejection"); } } };
       if (step.name === "pnpm build" || step.name === "pnpm tests") return { ...step, action: { name: "Unexpected validation", description: "Must not run.", execute() { assert.fail("validation should not run after quality rejection"); } } };
@@ -334,7 +356,7 @@ test("feature workflow keeps developer and reviewer as distinct graph steps", ()
   assert.deepEqual(featureWorkflow.initialMetadata?.get(REQUEST_REVIEW_FEEDBACK), []);
   assert.deepEqual(featureWorkflow.steps.map(({ name }) => name), [
     "Enter feature request", "Enter repository path", "Detect Beads", "Detect task tracker", "Check clean repository",
-    "Select developer model", "Select reviewer model", "Create feature task", "Develop feature", "Review code quality", "Review request compliance", "pnpm build", "pnpm tests", "Commit feature", "Close feature task",
+    "Select developer model", "Select reviewer model", "Create feature task", "Develop feature", "Update documentation", "Review code quality", "Review request compliance", "pnpm build", "pnpm tests", "Commit feature", "Close feature task",
   ]);
   assert.ok(featureWorkflow.steps.every((step) => step.name && step.description));
   const stepNames = new Set(featureWorkflow.steps.map(({ name }) => name));
@@ -349,7 +371,7 @@ test("feature workflow keeps developer and reviewer as distinct graph steps", ()
   const commit = featureWorkflow.steps.find((step) => step.name === "Commit feature")!;
   assert.ok(commit.preExecutionSwitch);
   assert.deepEqual(commit.next && typeof commit.next !== "string" ? [commit.next.onPass, commit.next.onFailure] : [], ["Close feature task", "Develop feature"]);
-  assert.equal(develop.next, "Review code quality");
+  assert.equal(develop.next, "Update documentation");
   assert.ok(quality.action && quality.postExecutionGate);
   assert.deepEqual(quality.next && typeof quality.next !== "string" ? [quality.next.onPass, quality.next.onFailure] : [], ["Review request compliance", "Develop feature"]);
   assert.ok(request.action && request.postExecutionGate);

@@ -29,6 +29,7 @@ Declarations are grouped under `src/workflow/steps/` by lifecycle category.
 | triage | Select reviewer model | Selects the review model independently. | [Reference](steps/select-reviewer-model.md) |
 | triage | Create feature task | Creates the tracked feature task when enabled. | [Reference](steps/create-feature-task.md) |
 | code | Develop feature | Implements the request using the developer model. | [Reference](steps/develop-feature.md) |
+| code | Update documentation | Reviews changes and existing docs with Pi and applies required documentation updates. | [Reference](steps/update-documentation.md) |
 | code | Review code quality | Reviews implementation quality and routes feedback to development. | [Reference](steps/review-code-quality.md) |
 | code | Review request compliance | Checks whether the request is satisfied. | [Reference](steps/review-request-compliance.md) |
 | release | Commit feature | Stages and commits the target repository changes. | [Reference](steps/commit-feature.md) |

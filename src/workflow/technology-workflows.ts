@@ -5,6 +5,7 @@ import { cleanRepositoryStep } from "./steps/triage/clean-repository.js";
 import { taskTrackerDetectionStep } from "./steps/signal/task-tracker-detection.js";
 import { createFeatureTaskStep, closeFeatureTaskStep } from "./steps/triage/feature-task-tracker.js";
 import { developFeatureStep } from "./steps/code/develop-feature.js";
+import { updateDocumentationStep } from "./steps/code/update-documentation.js";
 import { reviewCodeQualityStep, reviewRequestComplianceStep } from "./steps/code/review-feature.js";
 import { commitStep } from "./steps/release/commit.js";
 import { promptForFeatureStep } from "./steps/signal/prompt-for-feature.js";
@@ -22,7 +23,7 @@ function technologyWorkflow(name: string, description: string, technology: Techn
     promptForFeatureStep, promptForRepositoryStep, beadsDetectionStep, taskTrackerDetectionStep, cleanRepositoryStep,
     selectModelStep<FactoryOptions>(DEVELOPER_MODEL, "Select reviewer model"),
     selectModelStep<FactoryOptions>(REVIEWER_MODEL, "Create feature task"),
-    createFeatureTaskStep, developFeatureStep, reviewCodeQualityStep,
+    createFeatureTaskStep, developFeatureStep, updateDocumentationStep, reviewCodeQualityStep,
     { ...reviewRequestComplianceStep, next: { check: bothReviewsCoverSameSourceCheck, onPass: validationSteps[0]!.name, onFailure: "Develop feature" } },
     ...validationSteps.map((step, index) => ({ ...step, next: validationSteps[index + 1]?.name ?? "Commit feature" })),
     commitStep, closeFeatureTaskStep,

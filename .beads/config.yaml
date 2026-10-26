@@ -72,6 +72,6 @@
 # - github.token    → use GITHUB_TOKEN env var instead
 
 export:
-    auto: true
+    auto: false
 sync:
     remote: "git+ssh://git@github.com/typingtanuki/software-metafactory.git"

@@ -23,7 +23,7 @@
     "start": "tsx src/index.ts",
     "build": "tsc --project tsconfig.build.json",
     "prepack": "pnpm run build",
-    "deploy:local": "pnpm run build && pnpm link --global",
+    "deploy:local": "pnpm run build && pnpm add --global .",
     "test": "node --import tsx --test",
     "typecheck": "tsc --noEmit"
   },

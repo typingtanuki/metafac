@@ -7,11 +7,11 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 const instructionStart = "<!-- BEGIN METAFAC MANAGED INSTRUCTIONS -->";
 const instructionEnd = "<!-- END METAFAC MANAGED INSTRUCTIONS -->";
-const instructionBlock = `${instructionStart}\nUse the metafac skill when composing custom workflows. Run metafac prime to inspect the available workflow patterns, steps, and utilities before writing TypeScript. Reuse existing exports, then validate the workflow using the repository's checks.\n${instructionEnd}`;
+const instructionBlock = `${instructionStart}\nUse the metafac-workflow-author skill for workflow creation and the metafac skill for general tool guidance. Run metafac prime to inspect the available workflow patterns, steps, and utilities before writing TypeScript. Reuse existing exports, then validate the workflow using the repository's checks.\n${instructionEnd}`;
 const packageRoot = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const packageSkillsPath = join(packageRoot, "agent", "skills");
 const packageName = "metafac";
-const metafacSkills = ["metafac"];
+const metafacSkills = ["metafac", "metafac-workflow-author"];
 
 type InitOptions = {
   cwd?: string;

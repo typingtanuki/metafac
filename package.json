@@ -6,7 +6,7 @@
   "bin": {
     "metafac": "dist/index.js"
   },
-  "files": ["dist", "agent/skills/metafac"],
+  "files": ["dist", "agent/skills/metafac", "agent/skills/metafac-workflow-author"],
   "exports": {
     "./workflow/*": {
       "types": "./dist/workflow/*.d.ts",

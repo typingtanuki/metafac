@@ -32,11 +32,13 @@ test("init installs agent guidance non-interactively at the Git root and is repe
   try {
     const result = await initializeRepository({ cwd: nested, installDependency });
     assert.equal(result.repositoryPath, root);
-    assert.deepEqual(result.skills, ["metafac"]);
+    assert.deepEqual(result.skills, ["metafac", "metafac-workflow-author"]);
     assert.equal(result.dependencyInstalled, true);
     assert.deepEqual(dependencyInstalls, [[root, resolve(process.cwd())]]);
     assert.equal(result.instructionsPath, instructionsPath);
     assert.equal(await readFile(skillPath, "utf8"), await readFile(skillSourcePath, "utf8"));
+    const authorSkillPath = join(root, ".agents", "skills", "metafac-workflow-author", "SKILL.md");
+    assert.equal(await readFile(authorSkillPath, "utf8"), await readFile(join(process.cwd(), "agent", "skills", "metafac-workflow-author", "SKILL.md"), "utf8"));
     const instructions = await readFile(instructionsPath, "utf8");
     assert.ok(instructions.startsWith(originalInstructions));
     assert.equal(instructions.split(managedStart).length - 1, 1);

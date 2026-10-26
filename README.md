@@ -22,7 +22,7 @@ The CLI first lets you choose an explicit technology workflow and review its ste
 - [Run a feature workflow](docs/how-to-guides/run-a-feature-workflow.md) — written for both people and coding agents; the agent skill is at [`.agents/skills/software-factory/SKILL.md`](.agents/skills/software-factory/SKILL.md).
 - [Review implementation against a closed bead](docs/how-to-guides/review-closed-bead.md).
 - [Add a workflow step](docs/how-to-guides/add-a-workflow-step.md).
-- [Compose and register a workflow](docs/how-to-guides/compose-workflows.md).
+- [Compose repository-specific and built-in workflows](docs/how-to-guides/compose-workflows.md).
 - [Write a pure check](docs/how-to-guides/write-pure-checks.md).
 - [Write a workflow action](docs/how-to-guides/write-workflow-actions.md).
 - [Use provider-neutral task-tracker steps](docs/how-to-guides/use-task-tracker-steps.md).

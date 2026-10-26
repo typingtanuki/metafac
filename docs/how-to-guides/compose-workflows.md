@@ -36,7 +36,11 @@ export const diskWorkflow: Workflow<Options> = {
 
 For conditional routing, set `next` to `{ check, onPass, onFailure }` and make both destination names real steps. Checks stay pure; actions perform external work or update run context.
 
-## Register for CLI selection
+## Create a repository-specific workflow
+
+For a workflow tailored to one user repository, run `metafac init`, then `metafac prime` and follow the installed [`metafac-workflow-author` skill](../../agent/skills/metafac-workflow-author/SKILL.md). Import public types and reusable actions/checks from `metafac/workflow/...` and `metafac/integrations/...`, export a named `workflow`, then use `metafac check workflows/<name>.ts` and `metafac run workflows/<name>.ts`. Do not add this workflow to metafac's built-in catalog unless it should ship as a built-in workflow.
+
+## Register for built-in CLI selection
 
 Import the workflow in `src/workflow/catalog.ts` and add it to `availableWorkflows`:
 

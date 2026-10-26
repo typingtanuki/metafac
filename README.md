@@ -27,6 +27,7 @@ The CLI first lets you choose an explicit technology workflow and review its ste
 - [Use provider-neutral pull-request steps](docs/how-to-guides/use-pull-request-steps.md).
 - [Use safe Git workflow steps](docs/how-to-guides/use-git-workflow-steps.md).
 - [Use project-aware linter steps](docs/how-to-guides/use-linter-steps.md).
+- [Add static-analysis workflow steps](docs/how-to-guides/use-static-analysis.md).
 - [Use project-aware unit-test steps](docs/how-to-guides/use-unit-test-steps.md).
 - [Use project-aware compiler steps](docs/how-to-guides/use-compiler-steps.md).
 - [Use dependency security scanning](docs/how-to-guides/use-security-scan-steps.md).

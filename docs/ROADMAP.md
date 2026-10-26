@@ -2,7 +2,6 @@
 
 Proposed work, in alphabetical order:
 
-- [Add static code analysis workflow steps and technology examples](tasks/add-static-code-analysis.md) (Beads: `factory-2q6`).
 - [Organize workflow steps by lifecycle category](tasks/organize-workflow-steps.md) (Beads: `factory-3km`).
 
 These are proposals, not release commitments. Completed or superseded work should be removed from this list and recorded in `docs/RELEASE_NOTES.md` when appropriate.
@@ -11,6 +10,7 @@ These are proposals, not release commitments. Completed or superseded work shoul
 
 These detailed task documents are retained for historical context; they are not active roadmap items:
 
+- [Add static code analysis workflow steps and technology examples](tasks/add-static-code-analysis.md) (complete).
 - [Configurable verification](tasks/configurable-verification.md) (superseded by explicit technology workflows).
 - [Persist workflow execution history](tasks/persist-workflow-history.md) (complete).
 - [Recover interrupted Beads workflows](tasks/recover-interrupted-beads.md) (complete).

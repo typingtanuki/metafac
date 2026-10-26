@@ -296,9 +296,9 @@ test("technology workflows expose explicit pipelines without project tool detect
     const gradleWrapper = process.platform === "win32" ? "gradlew.bat" : "./gradlew";
     const expected = new Map([
       ["java-gradle", [[gradleWrapper, ["build"]], [gradleWrapper, ["test"]]]],
-      ["pnpm", [["pnpm", ["run", "build"]], ["pnpm", ["run", "test"]]]],
-      ["npm", [["npm", ["run", "build"]], ["npm", ["run", "test"]]]],
-      ["jest", [["npm", ["exec", "--offline", "--", "jest", "--runInBand"]]]],
+      ["pnpm", [[process.platform === "win32" ? "pnpm.cmd" : "pnpm", ["run", "build"]], [process.platform === "win32" ? "pnpm.cmd" : "pnpm", ["run", "test"]]]],
+      ["npm", [[process.platform === "win32" ? "npm.cmd" : "npm", ["run", "build"]], [process.platform === "win32" ? "npm.cmd" : "npm", ["run", "test"]]]],
+      ["jest", [[process.platform === "win32" ? "npm.cmd" : "npm", ["exec", "--offline", "--", "jest", "--runInBand"]]]],
       ["kotlin-gradle", [[gradleWrapper, ["build"]], [gradleWrapper, ["test"]]]],
       ["kmp-gradle", [[gradleWrapper, ["build"]], [gradleWrapper, ["allTests"]]]],
     ] as const);

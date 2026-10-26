@@ -1,4 +1,5 @@
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import { sanitizeDiagnosticText } from "../../integrations/process-diagnostics.js";
 
 export function subscribeToPiProgress(
   session: { subscribe(listener: (event: AgentSessionEvent) => void): () => void },
@@ -17,7 +18,9 @@ export function subscribeToPiProgress(
         onResponse?.(update.delta);
       } else if (update.type === "text_end") write("\n");
     } else if (event.type === "tool_execution_start") {
-      write(`\n[Pi] Tool call: ${event.toolName}\n`);
+      const command = event.toolName === "bash" && typeof event.args.command === "string"
+        ? `\n$ ${sanitizeDiagnosticText(event.args.command, 500).slice(0, 500)}` : "";
+      write(`\n[Pi] Tool call: ${event.toolName}${command}\n`);
     } else if (event.type === "tool_execution_end") {
       write(`[Pi] Tool ${event.isError ? "failed" : "completed"}: ${event.toolName}\n`);
     }

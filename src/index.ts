@@ -45,6 +45,11 @@ async function main(): Promise<void> {
         if (run.metadata.findingBeadIds) console.log(`  Finding beads: ${(run.metadata.findingBeadIds as string[]).join(", ")}`);
         if (run.error) console.log(`  Error: ${run.error}`);
         for (const step of run.steps) if (step.error) console.log(`  ${step.name}: ${step.error}`);
+        if (run.status !== "succeeded" && run.workflowName === "Implement feature" && typeof run.metadata.taskTrackerId === "string" && run.metadata.taskTrackerClosed !== true) {
+          const provider = run.metadata.taskTrackerProvider ?? "unknown";
+          const providerName = provider === "jira" ? "Jira" : provider === "github-projects" ? "GitHub Projects" : provider;
+          console.log(`  Recovery (manual; no changes made): commit may have succeeded before ${providerName} task closure failed. Verify the commit above, inspect task ${run.metadata.taskTrackerId} in ${providerName}, and close it there if still open.`);
+        }
         if (run.status !== "succeeded" && run.workflowName === "Implement feature" && typeof run.metadata.beadId === "string") {
           console.log("  Recovery (manual; no changes made): from the target repository, run `bd show " + run.metadata.beadId + "` and verify the issue.");
           if (typeof run.metadata.commitId === "string") {

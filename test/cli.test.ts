@@ -56,6 +56,23 @@ test("history CLI shows recent runs and honors default and explicit limits", asy
   }
 });
 
+test("history gives manual recovery guidance after non-Beads task closure fails", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "factory-cli-recovery-"));
+  const id = "00000000-0000-4000-8000-000000000042";
+  try {
+    await writeFile(join(directory, `${id}.json`), `${JSON.stringify({
+      id, workflowName: "Implement feature", startedAt: new Date(1000).toISOString(), status: "failed",
+      steps: [], metadata: { taskTrackerProvider: "jira", taskTrackerId: "PROJ-42", commitId: "abc123" },
+    })}\n`);
+    const result = await invokeCli(directory, "history");
+    assert.equal(result.code, 0);
+    assert.match(result.stdout, /Jira task closure failed/);
+    assert.match(result.stdout, /PROJ-42/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("CLI rejects invalid history limits, show IDs, and metrics selectors", async () => {
   const directory = await mkdtemp(join(tmpdir(), "factory-cli-invalid-"));
   try {

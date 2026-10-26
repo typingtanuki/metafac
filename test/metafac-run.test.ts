@@ -41,7 +41,7 @@ test("run reports missing, malformed, and unknown workflow configuration", async
   const root = await gitProject();
   const workflow: Workflow<object> = { name: "Known", description: "Test workflow.", startStep: "Done", steps: [{ name: "Done", description: "No-op.", action: { name: "No-op", description: "No-op.", execute() {} } }] };
   try {
-    await assert.rejects(runConfiguredWorkflow({ cwd: root, workflows: [workflow] }), /run "metafac init" first/);
+    await assert.rejects(runConfiguredWorkflow({ cwd: root, workflows: [workflow] }), /metafac init.*no longer creates workflow configuration/);
     const configPath = join(root, METAFAC_CONFIG_FILE);
     await writeFile(configPath, "{");
     await assert.rejects(runConfiguredWorkflow({ cwd: root, workflows: [workflow] }), /invalid JSON/);

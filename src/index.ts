@@ -15,7 +15,7 @@ async function main(): Promise<void> {
     if (args[0] === "init") {
       if (args.length !== 1) throw new Error("Usage: metafac init");
       const result = await initializeRepository();
-      if (result) console.log(`Initialized ${result.configPath} for ${result.workflow}.`);
+      console.log(`Initialized metafac agent guidance in ${result.repositoryPath}; installed skills: ${result.skills.join(", ")}.`);
       return;
     }
     if (args[0] === "run") {

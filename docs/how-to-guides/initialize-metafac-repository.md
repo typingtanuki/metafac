@@ -1,6 +1,6 @@
-# Initialize a repository with metafac
+# Initialize a repository for metafac-aware agents
 
-**Use this guide when:** preparing a Git repository to run a saved Software Factory workflow.
+**Use this guide when:** you want a coding agent in a Git repository to understand metafac and compose repository-specific workflows.
 
 From the target repository (or one of its subdirectories), run:
 
@@ -8,6 +8,6 @@ From the target repository (or one of its subdirectories), run:
 metafac init
 ```
 
-Choose one of the registered workflows. The CLI writes `.metafac.json` at the Git repository root, even when invoked below the root. If a configuration file already exists, `metafac init` asks before replacing it; declining leaves it unchanged. The selected workflow is saved by its registered name and can be inspected in the [configuration reference](../reference/metafac-config.md).
+The command is non-interactive. It installs the metafac agent skill under `.agents/skills/` and adds a managed instruction section to the repository's `AGENTS.md` (or existing lowercase `agents.md`). Existing unrelated guidance is retained. Re-running init is safe; if an installed skill or managed instruction section has been customized, metafac refuses to replace it and explains how to merge manually.
 
-The file contains workflow selection only, not credentials. Keep provider/model credentials in their existing environment or pi configuration. It is an ordinary repository file; commit it if other contributors should use the same default workflow. Run `metafac run` after initialization to execute it.
+After initialization, prompt your coding agent to create a custom workflow in TypeScript. The installed skill directs it to inspect `metafac prime` for current workflow patterns, steps, utilities, and import locations before composing code. See [run a configured workflow](run-metafac-workflow.md) for legacy built-in workflow execution.

@@ -6,7 +6,7 @@
   "bin": {
     "metafac": "dist/index.js"
   },
-  "files": ["dist"],
+  "files": ["dist", "agent/skills/metafac"],
   "scripts": {
     "start": "tsx src/index.ts",
     "build": "tsc --project tsconfig.build.json",

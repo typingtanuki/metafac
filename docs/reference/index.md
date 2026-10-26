@@ -33,6 +33,17 @@ This is the catalog of workflows registered in `src/workflow/catalog.ts` and the
 | Close feature task | Closes the created tracker task after commit. | [Reference](steps/close-feature-task.md) |
 | Technology build/test | Runs each workflow's explicit commands; see workflow-specific references. | [Reference](steps/technology-build-test.md) |
 
+## Review closed feature bead steps
+
+| Step | Purpose | Reference |
+| --- | --- | --- |
+| Choose repository | Selects the checkout to review. | [Reference](steps/choose-review-repository.md) |
+| Choose closed bead | Selects a closed issue from the repository's Beads workspace. | [Reference](steps/choose-closed-bead.md) |
+| Select reviewer model | Uses the shared reviewer-model selection step. | [Reference](steps/select-reviewer-model.md) |
+| Review implementation | Assesses the checkout against the selected bead and records findings. | [Reference](steps/review-implementation.md) |
+| Approve findings | Previews findings and asks for explicit approval. | [Reference](steps/approve-findings.md) |
+| Create finding beads | Creates linked bug beads for approved findings. | [Reference](steps/create-finding-beads.md) |
+
 ## Keeping this reference current
 
 When adding, removing, renaming, or changing a registered workflow or step, update this catalog and the linked detail pages in the same change. Keep workflow names and graph composition aligned with `src/workflow/catalog.ts`, `src/workflow/technology-workflows.ts`, and `src/workflow/review-workflow.ts`. Update parameter, requirement, and behavior details when implementation changes. Run `pnpm typecheck && pnpm test` and verify all relative links before merging.

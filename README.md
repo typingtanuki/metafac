@@ -19,6 +19,10 @@ The CLI first lets you choose an explicit technology workflow and review its ste
 ### How-to guides
 - [Run a feature workflow](docs/how-to-guides/run-a-feature-workflow.md) — written for both people and coding agents; the agent skill is at [`.agents/skills/software-factory/SKILL.md`](.agents/skills/software-factory/SKILL.md).
 - [Review implementation against a closed bead](docs/how-to-guides/review-closed-bead.md).
+- [Add a workflow step](docs/how-to-guides/add-a-workflow-step.md).
+- [Compose and register a workflow](docs/how-to-guides/compose-workflows.md).
+- [Write a pure check](docs/how-to-guides/write-pure-checks.md).
+- [Write a workflow action](docs/how-to-guides/write-workflow-actions.md).
 - [Use provider-neutral task-tracker steps](docs/how-to-guides/use-task-tracker-steps.md).
 - [Use provider-neutral pull-request steps](docs/how-to-guides/use-pull-request-steps.md).
 - [Use safe Git workflow steps](docs/how-to-guides/use-git-workflow-steps.md).
@@ -27,10 +31,12 @@ The CLI first lets you choose an explicit technology workflow and review its ste
 - [Use project-aware compiler steps](docs/how-to-guides/use-compiler-steps.md).
 - [Use dependency security scanning](docs/how-to-guides/use-security-scan-steps.md).
 - [Use container build and test checks](docs/how-to-guides/use-container-checks.md).
+- [Use Lighthouse web quality audits](docs/how-to-guides/use-lighthouse.md).
 
 ### Reference
 - [CLI and workflow reference](docs/reference/cli-and-workflow.md)
-- [Cross-platform integration requirement](docs/tasks/cross-platform-integrations.md)
+- [Workflow and step catalog](docs/reference/index.md) — registered workflows, step summaries, and detailed references.
+- [Supported platforms and integration behavior](docs/reference/platform-support.md)
 
 ### Explanation
 - [Architecture and design](docs/explanation/architecture.md)

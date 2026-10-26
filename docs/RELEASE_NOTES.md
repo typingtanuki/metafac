@@ -30,3 +30,10 @@ This project has no Git tags or published release boundaries yet. The entries be
 - Checkpointed Beads and commit references; made finding creation idempotent across retries and feature-bead closure safe to retry after partial failure.
 - Added role-keyed model-selection steps so generation and review can use different models.
 - Restricted both reviewer sessions to read-only tools and added an explicit reconciliation prompt for rephrased findings linked to the same source bead.
+
+## 2026-10-26 — Workflow references and documentation maintenance
+
+- Added a linked reference catalog with dedicated workflow and step detail pages, including optional Lighthouse guidance.
+- Documented proposed workflow-step categorization and static-analysis integration work in the roadmap and linked task pages.
+- Updated top-level documentation navigation and agent guidance for keeping workflow references current.
+- Corrected tutorial and operator-guide instructions to reflect the explicit technology checks and their stop-on-failure behavior.

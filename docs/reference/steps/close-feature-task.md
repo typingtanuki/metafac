@@ -8,4 +8,4 @@ Closes the task after commit; skips when no task ID was created.
 
 Requires selected provider and credentials. Failure after commit can leave task open.
 
-Implementation: `src/workflow/steps/` (technology commands: `src/integrations/technology-commands.ts`). Included in the [workflow catalog](../README.md).
+Implementation: `src/workflow/steps/` (technology commands: `src/integrations/technology-commands.ts`). Included in the [workflow catalog](../index.md).

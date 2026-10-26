@@ -43,8 +43,8 @@ flowchart LR
     Tracker --> Clean["Clean-repository gate"]
     Clean --> ChooseDeveloper["Select developer model"]
     ChooseDeveloper --> ChooseReviewer["Select reviewer model"]
-    ChooseReviewer --> Create{"Beads enabled?"}
-    Create -->|Yes| NewIssue["Create feature bead\nwrite beadId metadata"]
+    ChooseReviewer --> Create{"Task tracker selected?"}
+    Create -->|Yes| NewIssue["Create feature task\nrecord task ID"]
     Create -->|No| Implement["Develop feature step\ndeveloper action"]
     NewIssue --> Implement
     Implement --> Quality["Review code quality\nstandards only"]
@@ -53,9 +53,9 @@ flowchart LR
     Quality -->|OK| Compliance["Review request compliance\nuser request only"]
     Compliance -->|changes required; retry limit allows| Implement
     Compliance -->|fifth rejection| Failure
-    Compliance -->|OK| Validate["Detected compile/lint/test checks"]
-    Validate -->|failure; retries remain| Implement
-    Validate -->|checks pass or none detected| Commit["Commit generated feat: subject\ninclude task ID when present"]
+    Compliance -->|OK| Validate["Explicit technology build/test steps"]
+    Validate -->|failure| Failure
+    Validate -->|all commands pass| Commit["Commit generated feat: subject\ninclude task ID when present"]
     Commit --> Close{"task ID present?"}
     Close -->|Yes| CloseIssue["Close task via selected tracker"]
     Close -->|No| Done["Done"]
@@ -84,7 +84,7 @@ flowchart LR
 - **External integrations (`src/integrations/`)** own Git, Beads, task-tracker, pull-request, project-validation, and platform-specific process/API behavior. They return normalized typed results; workflow steps decide where those results route. The project keeps integrations as ordinary TypeScript modules rather than adding a plugin engine.
 - **Pi integration (`src/workflow/actions/select-model.ts`, `implement-feature.ts`, `review-feature.ts`)** selects models under role identifiers in run context. Developer calls use the `developer` selection; code reviews use the separate `reviewer` selection. Reviewer sessions are limited to read-only tools with MCP tools excluded.
 
-Feature workflows are selected explicitly by technology: Java Gradle, pnpm, npm, Jest, Kotlin Gradle, or KMP Gradle. They share implementation and review steps, then run only their named build/test commands; the factory does not infer tooling from repository contents. A mixed-stack project uses separate workflow runs. Shared step-to-step facts live in `WorkflowContext.metadata`; developer and reviewer model selections remain separate. Checks receive a read-only view and actions receive mutable context. Child processes stay in typed integrations, not workflow composition. Both reviews must approve the same source snapshot before the selected checks run; a rejected review returns to development. A failed focused command stops the workflow before commit.
+Feature workflows are selected explicitly by technology: Java Gradle, pnpm, npm, Jest, Kotlin Gradle, or KMP Gradle. They share implementation and review steps, then run only their named build/test commands; the factory does not infer tooling from repository contents. A mixed-stack project uses separate workflow runs. Shared step-to-step facts live in `WorkflowContext.metadata`; developer and reviewer model selections remain separate. Checks receive a read-only view and actions receive mutable context. Child processes stay in typed integrations, not workflow composition. Both reviews must approve the same source snapshot before the selected checks run; a rejected review returns to development. A failed focused command stops the workflow before commit and is not automatically retried.
 
 ## Failure and recovery boundaries
 

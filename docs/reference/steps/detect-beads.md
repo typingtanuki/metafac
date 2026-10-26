@@ -8,4 +8,4 @@ Checks the selected repository for a Beads workspace and records availability.
 
 Runs repository-scoped `bd where --json`; `bd` unavailable/no workspace means optional tracking is disabled.
 
-Implementation: `src/workflow/steps/` (technology commands: `src/integrations/technology-commands.ts`). Included in the [workflow catalog](../README.md).
+Implementation: `src/workflow/steps/` (technology commands: `src/integrations/technology-commands.ts`). Included in the [workflow catalog](../index.md).

@@ -4,7 +4,7 @@ This project uses **bd** (beads) for issue tracking. Run `bd prime` for full wor
 
 ## Workflow reference documentation
 
-Keep `docs/reference/README.md` and its linked workflow/step reference pages up to date whenever adding, removing, renaming, or changing a registered workflow or step. Ensure the catalog matches `src/workflow/catalog.ts` and graph composition, and each detail page documents behavior, requirements, and parameters. Update docs in the same change as code; verify links and run relevant tests.
+Keep `docs/reference/index.md` and its linked workflow/step reference pages up to date whenever adding, removing, renaming, or changing a registered workflow or step. Ensure the catalog matches `src/workflow/catalog.ts` and graph composition, and each detail page documents behavior, requirements, and parameters. Update docs in the same change as code; verify links and run relevant tests.
 
 > **Architecture in one line:** Issues live in a local Dolt database
 > (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a

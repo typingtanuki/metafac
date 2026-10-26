@@ -1,6 +1,6 @@
 # Use unit-test workflow steps
 
-**Use this guide when:** a workflow should run the target project's tests through a detected or explicitly selected framework.
+**Use this guide when:** composing a standalone test step that runs the target project's tests through a detected or explicitly selected framework.
 
 ## Select and run
 
@@ -11,6 +11,8 @@
 - JUnit runs the Gradle wrapper's `test` task or Maven's batch `test` goal.
 
 Install the selected runner or build tool in the project or on `PATH`. The default timeout is 60 seconds; the maximum is five minutes.
+
+This reusable integration is separate from the registered feature workflows, which each declare their own explicit technology commands.
 
 ## Handle results
 

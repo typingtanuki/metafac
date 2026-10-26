@@ -2,7 +2,7 @@
 
 ## Supported platforms
 
-The built-in resource, disk, host, network, and SSH integrations target Linux, macOS, and Windows. Windows uses `tasklist.exe` for process listings and OpenSSH `ssh.exe`/`scp.exe` for remote operations; OpenSSH Client must be installed and on `PATH`. SSH transfers support POSIX absolute paths and Windows drive paths without spaces or shell metacharacters. The system snapshot reports `loadAverage: null` on Windows, where load average is unavailable. See the [cross-platform integration requirement](../tasks/cross-platform-integrations.md) for platform behavior and verification.
+The built-in resource, disk, host, network, and SSH integrations target Linux, macOS, and Windows. Windows uses `tasklist.exe` for process listings and OpenSSH `ssh.exe`/`scp.exe` for remote operations; OpenSSH Client must be installed and on `PATH`. SSH transfers support POSIX absolute paths and Windows drive paths without spaces or shell metacharacters. The system snapshot reports `loadAverage: null` on Windows, where load average is unavailable. See the [supported-platform reference](platform-support.md) for platform behavior and verification.
 
 ## Requirements and commands
 

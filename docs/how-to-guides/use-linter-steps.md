@@ -4,7 +4,7 @@
 
 ## Select and run
 
-`lintProjectStep` stores a normalized `LintResult` in `linterResult`. Supported tools are ESLint, Biome, Prettier, and ktlint. For a standalone step, specify `tool` explicitly if multiple tools are configured. The feature workflow runs every detected supported linter.
+`lintProjectStep` stores a normalized `LintResult` in `linterResult`. Supported tools are ESLint, Biome, Prettier, and ktlint. For a standalone step, specify `tool` explicitly if multiple tools are configured. This integration is reusable; the registered feature workflows currently run only their explicitly named technology commands and do not automatically invoke this linter step.
 
 ESLint, Biome, and Prettier run through `npm exec --offline` to avoid implicit network installs; ktlint runs the installed `ktlint` executable. Install tools in the project or on `PATH` before execution. The default timeout is 30 seconds; the maximum is five minutes. No fix or write mode is used.
 

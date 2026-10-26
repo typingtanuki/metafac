@@ -269,6 +269,23 @@ test("action-collected workflow options are visible to later checks and actions"
   assert.deepEqual(seen, ["A feature", "A feature"]);
 });
 
+test("feature workflow routes rejected reviews back to development before commit", async () => {
+  const workflow = {
+    ...featureWorkflow,
+    startStep: "Develop feature",
+    initialMetadata: reviewMetadata(),
+    steps: featureWorkflow.steps.filter(({ name }) => ["Develop feature", "Review code quality", "Review request compliance", "Validate project", "Commit feature", "Close feature task"].includes(name)).map((step) => {
+      if (step.name === "Develop feature") return { ...step, action: { name: "Develop", description: "Stub development.", async execute(options: any) { options.context.metadata.set(QUALITY_REVIEW_SOURCE, "source"); } } };
+      if (step.name === "Review code quality") return { ...step, preExecutionGate: undefined, action: { name: "Reject review", description: "Rejects the feature.", async execute(options: any) { options.context.metadata.set(REVIEW_APPROVED, false); options.context.metadata.set(QUALITY_REVIEW_FEEDBACK, ["fix required"]); } } };
+      if (step.name === "Review request compliance") return { ...step, preExecutionGate: undefined, action: { name: "Unexpected request review", description: "Must not run.", execute() { assert.fail("request review should not run after quality rejection"); } } };
+      if (step.name === "Validate project") return { ...step, action: { name: "Unexpected validation", description: "Must not run.", execute() { assert.fail("validation should not run after quality rejection"); } } };
+      if (step.name === "Close feature task") return { ...step, action: { name: "Unexpected close", description: "Must not run.", execute() { assert.fail("task close should not run after quality rejection"); } } };
+      return { ...step, action: { name: "Unexpected commit", description: "Must not run.", execute() { assert.fail("commit should not run after quality rejection"); } } };
+    }),
+  } as unknown as Workflow<{ prompt: string; repositoryPath: string }>;
+  await assert.rejects(runWorkflow(workflow, { prompt: "Add feature", repositoryPath: "/tmp" }), /exceeded 100 step executions/);
+});
+
 test("feature workflow keeps developer and reviewer as distinct graph steps", () => {
   assert.ok(featureWorkflow.name && featureWorkflow.description);
   assert.deepEqual(featureWorkflow.initialMetadata?.get(QUALITY_REVIEW_FEEDBACK), []);

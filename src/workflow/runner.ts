@@ -23,7 +23,7 @@ function transitionTargets<T extends object>(transition?: Transition<T>): string
   return typeof transition === "string" ? [transition] : [transition.onPass, transition.onFailure];
 }
 
-function validateWorkflow<T extends object>(workflow: Workflow<T>): void {
+export function validateWorkflow<T extends object>(workflow: Workflow<T>): void {
   if (!workflow.name.trim() || !workflow.description.trim()) throw new Error("Workflow needs a name and description");
   if (!workflow.steps.length) throw new Error(`Workflow "${workflow.name}" has no steps`);
   if (!Number.isInteger(workflow.maxStepExecutions ?? 100) || (workflow.maxStepExecutions ?? 100) < 1) {

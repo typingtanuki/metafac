@@ -23,7 +23,7 @@ export async function readMetafacConfig(repositoryPath: string, workflows: reado
   let data: unknown;
   try { data = JSON.parse(await readFile(join(repositoryPath, METAFAC_CONFIG_FILE), "utf8")); }
   catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new Error(`No ${METAFAC_CONFIG_FILE} found; metafac init installs agent guidance but no longer creates workflow configuration`);
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new Error(`No ${METAFAC_CONFIG_FILE} found; metafac init installs agent guidance but no longer creates workflow configuration; use \"metafac run <workflow.ts>\" for a custom workflow`);
     if (error instanceof SyntaxError) throw new Error(`${METAFAC_CONFIG_FILE} contains invalid JSON`);
     throw new Error(`Could not read ${METAFAC_CONFIG_FILE}`);
   }

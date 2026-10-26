@@ -8,6 +8,7 @@ import { lookupWorkflowRun, recentWorkflowRuns } from "./workflow/run-store.js";
 import { initializeRepository } from "./cli/init.js";
 import { runConfiguredWorkflow } from "./cli/run.js";
 import { formatMetafacPrime } from "./cli/prime.js";
+import { loadRepositoryWorkflow } from "./cli/custom-workflow.js";
 
 async function main(): Promise<void> {
   try {
@@ -16,7 +17,7 @@ async function main(): Promise<void> {
     if (args[0] === "init") {
       if (args.length !== 1) throw new Error("Usage: metafac init");
       const result = await initializeRepository();
-      console.log(`Initialized metafac agent guidance in ${result.repositoryPath}; installed skills: ${result.skills.join(", ")}.`);
+      console.log(`Initialized metafac agent guidance in ${result.repositoryPath}; installed skills: ${result.skills.join(", ")}${result.dependencyInstalled ? "; metafac local dev dependency ensured" : ""}.`);
       return;
     }
     if (args[0] === "prime") {
@@ -25,8 +26,17 @@ async function main(): Promise<void> {
       return;
     }
     if (args[0] === "run") {
-      if (args.length !== 1) throw new Error("Usage: metafac run");
-      await runConfiguredWorkflow();
+      if (args.length > 2) throw new Error("Usage: metafac run [workflow.ts]");
+      if (args.length === 2) {
+        const { workflow, repositoryPath } = await loadRepositoryWorkflow(args[1]!);
+        await runWorkflow(workflow, { repositoryPath });
+      } else await runConfiguredWorkflow();
+      return;
+    }
+    if (args[0] === "check") {
+      if (args.length !== 2) throw new Error("Usage: metafac check <workflow.ts>");
+      const { workflow } = await loadRepositoryWorkflow(args[1]!);
+      console.log(`Workflow "${workflow.name}" is valid.`);
       return;
     }
     if (args[0] === "show") {
@@ -87,7 +97,7 @@ async function main(): Promise<void> {
       if (!runs.length) console.log("No workflow runs found.");
       return;
     }
-    if (args[0] !== undefined) throw new Error("Usage: metafac [init | prime | run | history [limit] | show <run-id> | metrics [limit | run-id]]");
+    if (args[0] !== undefined) throw new Error("Usage: metafac [init | prime | check <workflow.ts> | run [workflow.ts] | history [limit] | show <run-id> | metrics [limit | run-id]]");
     while (true) {
       const workflow = await select({
         message: "Choose a workflow",

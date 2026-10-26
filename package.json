@@ -1,5 +1,5 @@
 {
-  "name": "software-factory",
+  "name": "metafac",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,6 +7,18 @@
     "metafac": "dist/index.js"
   },
   "files": ["dist", "agent/skills/metafac"],
+  "exports": {
+    "./workflow/*": {
+      "types": "./dist/workflow/*.d.ts",
+      "import": "./dist/workflow/*.js",
+      "require": "./dist/workflow/*.js"
+    },
+    "./integrations/*": {
+      "types": "./dist/integrations/*.d.ts",
+      "import": "./dist/integrations/*.js",
+      "require": "./dist/integrations/*.js"
+    }
+  },
   "scripts": {
     "start": "tsx src/index.ts",
     "build": "tsc --project tsconfig.build.json",
@@ -17,11 +29,11 @@
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.4.0",
-    "@inquirer/prompts": "^8.7.4"
+    "@inquirer/prompts": "^8.7.4",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
-    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
 }

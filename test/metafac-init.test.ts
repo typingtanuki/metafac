@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { METAFAC_CONFIG_FILE, parseMetafacConfig, readMetafacConfig } from "../src/cli/config.js";
 import { initializeRepository } from "../src/cli/init.js";
@@ -27,10 +27,14 @@ test("init installs agent guidance non-interactively at the Git root and is repe
   const originalInstructions = "# Repository rules\nKeep existing guidance.\n";
   await mkdir(nested);
   await writeFile(instructionsPath, originalInstructions);
+  const dependencyInstalls: Array<[string, string]> = [];
+  const installDependency = async (repositoryPath: string, packagePath: string) => { dependencyInstalls.push([repositoryPath, packagePath]); };
   try {
-    const result = await initializeRepository({ cwd: nested });
+    const result = await initializeRepository({ cwd: nested, installDependency });
     assert.equal(result.repositoryPath, root);
     assert.deepEqual(result.skills, ["metafac"]);
+    assert.equal(result.dependencyInstalled, true);
+    assert.deepEqual(dependencyInstalls, [[root, resolve(process.cwd())]]);
     assert.equal(result.instructionsPath, instructionsPath);
     assert.equal(await readFile(skillPath, "utf8"), await readFile(skillSourcePath, "utf8"));
     const instructions = await readFile(instructionsPath, "utf8");
@@ -38,8 +42,33 @@ test("init installs agent guidance non-interactively at the Git root and is repe
     assert.equal(instructions.split(managedStart).length - 1, 1);
     await assert.rejects(readFile(join(root, METAFAC_CONFIG_FILE)), { code: "ENOENT" });
 
-    await initializeRepository({ cwd: root });
+    await initializeRepository({ cwd: root, installDependency });
+    assert.equal(dependencyInstalls.length, 2);
     assert.equal(await readFile(instructionsPath, "utf8"), instructions);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("init installs the current checkout as a local pnpm dev dependency", async () => {
+  const root = await gitProject();
+  try {
+    const first = await initializeRepository({ cwd: root });
+    const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+    const dependency = manifest.devDependencies.metafac as string;
+    assert.equal(first.dependencyInstalled, true);
+    assert.match(dependency, /^link:/);
+    assert.equal(resolve(dependency.slice("link:".length)), process.cwd());
+    await initializeRepository({ cwd: root });
+    assert.equal(JSON.parse(await readFile(join(root, "package.json"), "utf8")).devDependencies.metafac, dependency);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("init refuses to replace a different metafac dependency", async () => {
+  const root = await gitProject();
+  const manifest = { name: "consumer", devDependencies: { metafac: "^0.1.0" } };
+  await writeFile(join(root, "package.json"), JSON.stringify(manifest));
+  try {
+    await assert.rejects(initializeRepository({ cwd: root }), /refusing to replace it/);
+    assert.deepEqual(JSON.parse(await readFile(join(root, "package.json"), "utf8")), manifest);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -48,7 +77,7 @@ test("init supports an existing lowercase agents.md without replacing its conten
   const lowerInstructions = join(root, "agents.md");
   await writeFile(lowerInstructions, "Keep this file.\n");
   try {
-    const result = await initializeRepository({ cwd: root });
+    const result = await initializeRepository({ cwd: root, installDependency: async () => {} });
     assert.equal(result.instructionsPath, lowerInstructions);
     assert.match(await readFile(lowerInstructions, "utf8"), /^Keep this file\./);
     await assert.rejects(readFile(join(root, "AGENTS.md")), { code: "ENOENT" });
@@ -61,7 +90,7 @@ test("init refuses to overwrite modified skill content or edited managed instruc
   await mkdir(join(root, ".agents", "skills", "metafac"), { recursive: true });
   await writeFile(skillPath, "User-customized skill\n");
   try {
-    await assert.rejects(initializeRepository({ cwd: root }), /preserve it and merge updates manually/);
+    await assert.rejects(initializeRepository({ cwd: root, installDependency: async () => {} }), /preserve it and merge updates manually/);
     assert.equal(await readFile(skillPath, "utf8"), "User-customized skill\n");
   } finally { await rm(root, { recursive: true, force: true }); }
 
@@ -70,7 +99,7 @@ test("init refuses to overwrite modified skill content or edited managed instruc
   const editedManagedInstructions = `${managedStart}\nUser edited this section.\n<!-- END METAFAC MANAGED INSTRUCTIONS -->\n`;
   await writeFile(instructionsPath, editedManagedInstructions);
   try {
-    await assert.rejects(initializeRepository({ cwd: secondRoot }), /Metafac instructions were modified/);
+    await assert.rejects(initializeRepository({ cwd: secondRoot, installDependency: async () => {} }), /Metafac instructions were modified/);
     assert.equal(await readFile(instructionsPath, "utf8"), editedManagedInstructions);
   } finally { await rm(secondRoot, { recursive: true, force: true }); }
 });

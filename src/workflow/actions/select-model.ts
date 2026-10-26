@@ -3,7 +3,9 @@ import { createAgentSession, ModelRuntime, SessionManager } from "@earendil-work
 import type { Action } from "../types.js";
 import { piModelKey, type ModelRole } from "../metadata.js";
 
-export async function selectPiModel() {
+type AvailablePiModel = Awaited<ReturnType<ModelRuntime["getAvailable"]>>[number];
+
+export async function selectPiModel(): Promise<{ model: AvailablePiModel; modelRuntime: ModelRuntime }> {
   const modelRuntime = await ModelRuntime.create();
   const models = await modelRuntime.getAvailable();
   if (!models.length) throw new Error("No pi models with configured credentials are available");

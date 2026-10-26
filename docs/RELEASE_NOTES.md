@@ -43,4 +43,5 @@ This project has no Git tags or published release boundaries yet. The entries be
 ## 2026-10-26 — Global CLI initialization
 
 - Added a buildable `metafac` executable and local pnpm global-link script.
-- Added `metafac init` to install metafac agent skills and additive repository guidance without prompting or writing workflow configuration.
+- Changed `metafac init` to add a local metafac dev dependency, install agent skills, and add repository guidance without prompting or writing workflow configuration.
+- Added `metafac prime` agent context and `metafac check <workflow.ts>` / `metafac run <workflow.ts>` for repository-local TypeScript workflows; legacy configured `metafac run` remains supported.

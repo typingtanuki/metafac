@@ -14,9 +14,10 @@ The built-in resource, disk, host, network, and SSH integrations target Linux, m
 | Command | Purpose |
 | --- | --- |
 | `pnpm install` | Install dependencies. |
-| `metafac init` | Non-interactively install metafac agent skills and additive repository instructions at the current Git root. |
+| `metafac init` | Add the local metafac dev dependency, install agent skills, and add repository instructions at the current Git root. |
 | `metafac prime` | Print agent context for workflow composition, registered workflows/steps, and reusable modules. |
-| `metafac run` | Run the workflow saved in the current repository's `.metafac.json`. |
+| `metafac check <workflow.ts>` | Load and validate a trusted repository-local TypeScript workflow without running its steps. |
+| `metafac run [workflow.ts]` | Run a custom TypeScript workflow, or use a legacy `.metafac.json` when no file is given. |
 | `pnpm start` | Choose and run an interactive feature or implementation-review workflow from the source checkout. |
 | `metafac history [limit]` | Inspect recent workflow runs (10 by default; at most the newest 100 are retained). |
 | `metafac show <run-id>` | Show one run's step attempts, safe references, errors, and manual recovery guidance. |

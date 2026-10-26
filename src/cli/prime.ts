@@ -2,15 +2,15 @@ import { availableWorkflows } from "../workflow/catalog.js";
 import type { RegisteredWorkflow } from "../workflow/types.js";
 
 const reusableModules = [
-  ["Workflow types and graph contracts", "src/workflow/types.ts"],
-  ["Workflow execution and graph validation", "src/workflow/runner.ts"],
-  ["Workflow metadata keys", "src/workflow/metadata.ts"],
-  ["Technology command steps and checks", "src/integrations/technology-commands.ts"],
-  ["Project validation", "src/integrations/project-validation.ts"],
-  ["Compiler, linter, and unit-test adapters", "src/integrations/compilers.ts, src/integrations/linters.ts, src/integrations/unit-tests.ts"],
-  ["Security scanning and container checks", "src/integrations/security-scan.ts, src/integrations/container-check.ts"],
-  ["Git, pull requests, and task trackers", "src/integrations/git-workflow.ts, src/integrations/pull-requests.ts, src/integrations/task-tracker.ts"],
-  ["Network, SSH, diagnostics, and resources", "src/integrations/network-diagnostics.ts, src/integrations/ssh.ts, src/integrations/host-diagnostics.ts, src/integrations/system-resources.ts"],
+  ["Workflow types and graph contracts", "metafac/workflow/types"],
+  ["Workflow execution and graph validation", "metafac/workflow/runner"],
+  ["Workflow metadata keys", "metafac/workflow/metadata"],
+  ["Technology command steps and checks", "metafac/integrations/technology-commands"],
+  ["Project validation", "metafac/integrations/project-validation"],
+  ["Compiler, linter, and unit-test adapters", "metafac/integrations/compilers, metafac/integrations/linters, metafac/integrations/unit-tests"],
+  ["Security scanning and container checks", "metafac/integrations/security-scan, metafac/integrations/container-check"],
+  ["Git, pull requests, and task trackers", "metafac/integrations/git-workflow, metafac/integrations/pull-requests, metafac/integrations/task-tracker"],
+  ["Network, SSH, diagnostics, and resources", "metafac/integrations/network-diagnostics, metafac/integrations/ssh, metafac/integrations/host-diagnostics, metafac/integrations/system-resources"],
 ] as const;
 
 export function formatMetafacPrime(workflows: readonly RegisteredWorkflow[] = availableWorkflows): string {
@@ -22,16 +22,17 @@ export function formatMetafacPrime(workflows: readonly RegisteredWorkflow[] = av
 
   return `# Metafac workflow authoring context
 
-Metafac workflows are typed TypeScript directed graphs. Use existing exports instead of reimplementing checks, actions, integrations, or built-in behavior. The following catalog and step descriptions are read from this metafac installation.
+Metafac workflows are typed TypeScript directed graphs. Run \`metafac init\` in the target repository first; it installs the local dev dependency that makes the package imports below available. Use existing exports instead of reimplementing checks, actions, integrations, or built-in behavior. The following catalog and step descriptions are read from this metafac installation.
 
 ## Composition patterns
 
-- Import the graph types from \`src/workflow/types.ts\`; create a \`Workflow<Options>\` with a unique name, a \`startStep\`, and named steps.
+- Import graph types and the runner from \`metafac/workflow/types\` and \`metafac/workflow/runner\`; create a \`Workflow<Options>\` with a unique name, a \`startStep\`, and named steps.
 - Give each step a single responsibility and explicit \`next\` edge. A string edge continues linearly; \`{ check, onPass, onFailure }\` routes conditionally.
 - Checks are pure and return \`true\` or a failure explanation. Actions perform side effects and may update \`options.context.metadata\`.
 - Combine optional option types for workflow inputs. Check/action options receive those values plus workflow context.
 - Retry loops must be bounded with a gate or \`maxStepExecutions\`; all edge targets must name real steps.
-- Run a graph with the runner from \`src/workflow/runner.ts\`. Test graph behavior with fake actions or temporary paths before integrating it.
+- Import reusable steps from \`metafac/workflow/steps/<category>/<module>\` and utilities from \`metafac/integrations/<module>\`; inspect exports and types before use.
+- Run a graph with \`metafac run <workflow.ts>\` and validate it without running steps using \`metafac check <workflow.ts>\`.
 
 ## Registered workflow patterns and steps
 
@@ -39,10 +40,10 @@ ${workflowSections || "No workflows are registered in this metafac installation.
 
 ## Reusable module locations
 
-These paths are relative to the metafac source checkout. Inspect the module's current exports and types before importing; do not guess export names.
+These package subpaths are installed into the target repository by \`metafac init\`. Inspect a module's current exports and types before importing; do not guess export names.
 
 ${moduleList}
 
-Built-in workflows are composed in \`src/workflow/technology-workflows.ts\` and \`src/workflow/review-workflow.ts\`, then registered in \`src/workflow/catalog.ts\`. Reuse their step declarations from \`src/workflow/steps/\` where they match the request. A workflow tailored to another repository should be kept in that repository and should not be added to the built-in catalog unless explicitly requested.
+Reusable step modules are exposed under \`metafac/workflow/steps/\`; integrations are exposed under \`metafac/integrations/\`. A workflow tailored to another repository should be kept in that repository and should not be added to the built-in catalog unless explicitly requested.
 `;
 }

@@ -1,0 +1,38 @@
+# Workflow and step reference
+
+This is the catalog of workflows registered in `src/workflow/catalog.ts` and their steps. A workflow is a directed graph: switches may skip a step, gates/actions may fail the run, and retries follow explicit edges. Shared step references below describe the implementation used by each feature workflow; technology workflows add the listed build/test steps.
+
+## Workflows
+
+| Workflow | What it does | Detailed reference |
+| --- | --- | --- |
+| Java Gradle workflow | Implements a feature and runs Gradle build and test. | [Java Gradle](workflows/java-gradle.md) |
+| pnpm workflow | Implements a feature and runs pnpm build and test scripts. | [pnpm](workflows/pnpm.md) |
+| npm workflow | Implements a feature and runs npm build and test scripts. | [npm](workflows/npm.md) |
+| Jest workflow | Implements a feature and runs the explicitly selected Jest suite. | [Jest](workflows/jest.md) |
+| Kotlin Gradle workflow | Implements a feature and runs Kotlin Gradle build and test. | [Kotlin Gradle](workflows/kotlin-gradle.md) |
+| KMP Gradle workflow | Implements a feature and runs Gradle build and allTests. | [KMP Gradle](workflows/kmp-gradle.md) |
+| Review closed feature bead | Reviews a closed bead against the current checkout and optionally creates approved finding beads. | [Review closed bead](workflows/review-closed-bead.md) |
+
+## Shared feature workflow steps
+
+| Step | Purpose | Reference |
+| --- | --- | --- |
+| Enter feature request | Collects the requested feature. | [Reference](steps/enter-feature-request.md) |
+| Enter repository path | Collects the target checkout path. | [Reference](steps/enter-repository-path.md) |
+| Detect Beads | Detects a Beads workspace. | [Reference](steps/detect-beads.md) |
+| Detect task tracker | Selects the configured or detected work tracker. | [Reference](steps/detect-task-tracker.md) |
+| Check clean repository | Requires a clean Git working tree. | [Reference](steps/check-clean-repository.md) |
+| Select developer model | Selects the implementation model. | [Reference](steps/select-developer-model.md) |
+| Select reviewer model | Selects the review model independently. | [Reference](steps/select-reviewer-model.md) |
+| Create feature task | Creates the tracked feature task when enabled. | [Reference](steps/create-feature-task.md) |
+| Develop feature | Implements the request using the developer model. | [Reference](steps/develop-feature.md) |
+| Review code quality | Reviews implementation quality and routes feedback to development. | [Reference](steps/review-code-quality.md) |
+| Review request compliance | Checks whether the request is satisfied. | [Reference](steps/review-request-compliance.md) |
+| Commit feature | Stages and commits the target repository changes. | [Reference](steps/commit-feature.md) |
+| Close feature task | Closes the created tracker task after commit. | [Reference](steps/close-feature-task.md) |
+| Technology build/test | Runs each workflow's explicit commands; see workflow-specific references. | [Reference](steps/technology-build-test.md) |
+
+## Keeping this reference current
+
+When adding, removing, renaming, or changing a registered workflow or step, update this catalog and the linked detail pages in the same change. Keep workflow names and graph composition aligned with `src/workflow/catalog.ts`, `src/workflow/technology-workflows.ts`, and `src/workflow/review-workflow.ts`. Update parameter, requirement, and behavior details when implementation changes. Run `pnpm typecheck && pnpm test` and verify all relative links before merging.

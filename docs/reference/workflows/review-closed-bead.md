@@ -1,0 +1,3 @@
+# Review closed feature bead
+
+Lists closed Beads issues in the selected repository, lets the user select one, reviews the current checkout against its description/acceptance/design, previews findings, and requires explicit approval before creating linked finding beads. Requires `bd`, a workspace containing closed issues, and reviewer model credentials. The reviewer uses read-only repository tools. Invalid model output fails before issue creation; no findings or declined approval create nothing. Approved findings are priority-2 bug beads linked with `discovered-from`. It does not change the source checkout or reviewed issue.

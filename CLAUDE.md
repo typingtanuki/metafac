@@ -2,6 +2,10 @@
 
 This file provides instructions and context for AI coding agents working on this project.
 
+## Workflow reference documentation
+
+Keep `docs/reference/README.md` and its linked workflow/step reference pages up to date whenever adding, removing, renaming, or changing a registered workflow or step. Ensure the catalog matches `src/workflow/catalog.ts` and graph composition, and each detail page documents behavior, requirements, and parameters. Update docs in the same change as code; verify links and run relevant tests.
+
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:1105d646 -->
 ## Beads Issue Tracker
 

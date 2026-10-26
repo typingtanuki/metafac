@@ -148,7 +148,9 @@ async function updateAgentInstructions(repositoryPath: string): Promise<string> 
       throw new Error(`Multiple metafac instruction sections found in ${instructionsPath}`);
     }
     const managedBlock = contents.slice(start, end + instructionEnd.length);
-    if (managedBlock !== instructionBlock) throw new Error(`Metafac instructions were modified; preserve and merge them manually: ${instructionsPath}`);
+    if (managedBlock !== instructionBlock) {
+      await replaceFile(instructionsPath, contents.replace(managedBlock, instructionBlock));
+    }
     return instructionsPath;
   }
 

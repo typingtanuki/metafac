@@ -121,7 +121,7 @@ test("init supports an existing lowercase agents.md without replacing its conten
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test("init refuses to overwrite modified skill content or edited managed instructions", async () => {
+test("init refuses to overwrite modified skills but updates the managed instruction block in place", async () => {
   const root = await gitProject();
   const skillPath = join(root, ".agents", "skills", "metafac", "SKILL.md");
   await mkdir(join(root, ".agents", "skills", "metafac"), { recursive: true });
@@ -133,11 +133,16 @@ test("init refuses to overwrite modified skill content or edited managed instruc
 
   const secondRoot = await gitProject();
   const instructionsPath = join(secondRoot, "AGENTS.md");
-  const editedManagedInstructions = `${managedStart}\nUser edited this section.\n<!-- END METAFAC MANAGED INSTRUCTIONS -->\n`;
+  const editedManagedInstructions = `Project guidance before.\n\n${managedStart}\nOld metafac guidance.\n<!-- END METAFAC MANAGED INSTRUCTIONS -->\n\nProject guidance after.\n`;
   await writeFile(instructionsPath, editedManagedInstructions);
   try {
-    await assert.rejects(initializeRepository({ cwd: secondRoot, installDependency: async () => {} }), /Metafac instructions were modified/);
-    assert.equal(await readFile(instructionsPath, "utf8"), editedManagedInstructions);
+    await initializeRepository({ cwd: secondRoot, installDependency: async () => {} });
+    const updated = await readFile(instructionsPath, "utf8");
+    assert.match(updated, /Project guidance before\./);
+    assert.match(updated, /Project guidance after\./);
+    assert.equal(updated.split(managedStart).length - 1, 1);
+    assert.ok(updated.includes("Run metafac prime to inspect"));
+    assert.ok(!updated.includes("Old metafac guidance."));
   } finally { await rm(secondRoot, { recursive: true, force: true }); }
 });
 

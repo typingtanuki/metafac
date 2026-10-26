@@ -25,7 +25,8 @@
     "prepack": "pnpm run build",
     "deploy:local": "pnpm run build && pnpm add --global .",
     "test": "node --import tsx --test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "update:docs": "tsx documentation-workflow.ts"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.4.0",

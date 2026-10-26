@@ -32,7 +32,8 @@ Metafac workflows are typed TypeScript directed graphs. Run \`metafac init\` in 
 - Combine optional option types for workflow inputs. Check/action options receive those values plus workflow context.
 - Retry loops must be bounded with a gate or \`maxStepExecutions\`; all edge targets must name real steps.
 - Import reusable steps from \`metafac/workflow/steps/<category>/<module>\` and utilities from \`metafac/integrations/<module>\`; inspect exports and types before use.
-- Run a graph with \`metafac run <workflow.ts>\` and validate it without running steps using \`metafac check <workflow.ts>\`.
+- Export each workflow as a named \`workflow\` object and make the TypeScript file directly executable: when it is the entry-point module, call \`runWorkflow(workflow, { repositoryPath: process.cwd() })\` from \`metafac/workflow/runner\`. Guard this with an \`import.meta.url\` versus \`process.argv[1]\` entry-point check so importing the file for validation does not run it. This lets users invoke the file with \`pnpm exec tsx <workflow.ts>\` without a separate launcher; no package script or wrapper is needed unless specifically requested.
+- Validate with \`metafac check <workflow.ts>\`; this imports the file and checks the graph without executing workflow steps. Direct execution can also use \`metafac run <workflow.ts>\`.
 
 ## Registered workflow patterns and steps
 

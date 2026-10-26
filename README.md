@@ -41,7 +41,7 @@ The CLI first lets you choose a workflow and review its step graph, then collect
 
 ## Development
 
-pnpm is the supported package manager; `pnpm-lock.yaml` is the canonical dependency lockfile.
+Software Factory is currently run from a local source checkout; it is not published as an installable package. pnpm is the supported package manager; `pnpm-lock.yaml` is the canonical dependency lockfile.
 
 ```sh
 pnpm install

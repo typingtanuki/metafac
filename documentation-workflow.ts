@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 import { runWorkflow } from "./src/workflow/runner.js";
 import type { Workflow } from "./src/workflow/types.js";
 import { cleanRepositoryStep } from "./src/workflow/steps/triage/clean-repository.js";
+import { selectModelStep } from "./src/workflow/steps/triage/select-model.js";
+import { REVIEWER_MODEL } from "./src/workflow/metadata.js";
 import { promptForRepositoryStep } from "./src/workflow/steps/signal/prompt-for-repository.js";
 import { updateDocumentationStep } from "./src/workflow/steps/code/update-documentation.js";
 import type { FactoryOptions } from "./src/workflow/steps/types.js";
@@ -33,7 +35,8 @@ export const workflow: Workflow<FactoryOptions> = {
   startStep: "Enter repository path",
   steps: [
     { ...promptForRepositoryStep, next: "Check clean repository" },
-    { ...cleanRepositoryStep, next: "Update documentation" },
+    { ...cleanRepositoryStep, next: "Select reviewer model" },
+    selectModelStep<FactoryOptions>(REVIEWER_MODEL, "Update documentation"),
     { ...updateDocumentationStep, next: "Commit documentation" },
     { name: "Commit documentation", description: "Commits documentation changes.", action: commitDocumentation },
   ],

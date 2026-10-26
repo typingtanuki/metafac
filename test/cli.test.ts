@@ -63,6 +63,7 @@ test("prime CLI prints workflow authoring context without changing run history",
     assert.match(result.stdout, /pnpm workflow/);
     assert.match(result.stdout, /Check clean repository/);
     assert.match(result.stdout, /metafac\/workflow\/runner/);
+    assert.match(result.stdout, /preceded on every reachable path by the selector for the role it reads/);
     assert.deepEqual(await readdir(directory), before);
   } finally {
     await rm(directory, { recursive: true, force: true });

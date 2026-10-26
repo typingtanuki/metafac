@@ -36,6 +36,8 @@ export const diskWorkflow: Workflow<Options> = {
 
 For conditional routing, set `next` to `{ check, onPass, onFailure }` and make both destination names real steps. Checks stay pure; actions perform external work or update run context.
 
+Before wiring model-backed actions, identify the model role each action reads and place that role's selector on every reachable path before the first consumer. Model roles are independent. Run prerequisite gates (such as clean-repository checks) first, then select the needed model before documentation updates, reviews, or other model work. In particular, documentation updates consume the reviewer model; selecting a developer model alone is not sufficient.
+
 ## Create a repository-specific workflow
 
 For a workflow tailored to one user repository, run `metafac init`, then `metafac prime` and follow the installed [`metafac-workflow-author` skill](../../agent/skills/metafac-workflow-author/SKILL.md). Import public types and reusable actions/checks from `metafac/workflow/...` and `metafac/integrations/...`, export a named `workflow`, then use `metafac check workflows/<name>.ts` and `metafac run workflows/<name>.ts`. Do not add this workflow to metafac's built-in catalog unless it should ship as a built-in workflow.
@@ -59,4 +61,4 @@ Test the action and check directly, then run at least one graph with `runWorkflo
 
 ## Rules and common failures
 
-Use unique names, valid transition targets, and a reachable path from `startStep`. A consumer must run after its metadata producer. Cycles are allowed but bounded, so give retry routes an explicit limit. The runner rejects duplicate names, unreachable steps, invalid edges, and unbounded execution.
+Use unique names, valid transition targets, and a reachable path from `startStep`. A consumer must run after its metadata producer, including a model-consuming action after its role's model selector. Cycles are allowed but bounded, so give retry routes an explicit limit. The runner rejects duplicate names, unreachable steps, invalid edges, and unbounded execution.

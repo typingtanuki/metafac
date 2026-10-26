@@ -29,6 +29,7 @@ Metafac workflows are typed TypeScript directed graphs. Run \`metafac init\` in 
 - Import graph types and the runner from \`metafac/workflow/types\` and \`metafac/workflow/runner\`; create a \`Workflow<Options>\` with a unique name, a \`startStep\`, and named steps.
 - Give each step a single responsibility and explicit \`next\` edge. A string edge continues linearly; \`{ check, onPass, onFailure }\` routes conditionally.
 - Checks are pure and return \`true\` or a failure explanation. Actions perform side effects and may update \`options.context.metadata\`.
+- Any action that calls a model must be preceded on every reachable path by the selector for the role it reads (for example, select the \`reviewer\` model before documentation updates, reviews, or other reviewer work). Selecting one role does not select another; keep model selection after required repository gates and before the first consumer.
 - Combine optional option types for workflow inputs. Check/action options receive those values plus workflow context.
 - Retry loops must be bounded with a gate or \`maxStepExecutions\`; all edge targets must name real steps.
 - Import reusable steps from \`metafac/workflow/steps/<category>/<module>\` and utilities from \`metafac/integrations/<module>\`; inspect exports and types before use.

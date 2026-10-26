@@ -291,14 +291,16 @@ test("feature workflow routes rejected reviews back to development before commit
 test("technology workflows expose explicit pipelines without project tool detection", async () => {
   const repositoryPath = await makeRepository();
   await writeFile(join(repositoryPath, "gradlew"), "");
+  await writeFile(join(repositoryPath, "gradlew.bat"), "");
   try {
+    const gradleWrapper = process.platform === "win32" ? "gradlew.bat" : "./gradlew";
     const expected = new Map([
-      ["java-gradle", [["./gradlew", ["build"]], ["./gradlew", ["test"]]]],
+      ["java-gradle", [[gradleWrapper, ["build"]], [gradleWrapper, ["test"]]]],
       ["pnpm", [["pnpm", ["run", "build"]], ["pnpm", ["run", "test"]]]],
       ["npm", [["npm", ["run", "build"]], ["npm", ["run", "test"]]]],
       ["jest", [["npm", ["exec", "--offline", "--", "jest", "--runInBand"]]]],
-      ["kotlin-gradle", [["./gradlew", ["build"]], ["./gradlew", ["test"]]]],
-      ["kmp-gradle", [["./gradlew", ["build"]], ["./gradlew", ["allTests"]]]],
+      ["kotlin-gradle", [[gradleWrapper, ["build"]], [gradleWrapper, ["test"]]]],
+      ["kmp-gradle", [[gradleWrapper, ["build"]], [gradleWrapper, ["allTests"]]]],
     ] as const);
     for (const [technology, commands] of expected) {
       const called: [string, string[]][] = [];

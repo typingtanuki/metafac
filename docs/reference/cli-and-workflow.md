@@ -14,7 +14,7 @@ The built-in resource, disk, host, network, and SSH integrations target Linux, m
 | Command | Purpose |
 | --- | --- |
 | `pnpm install` | Install dependencies. |
-| `metafac init` | Add the local metafac dev dependency, install agent skills, and add repository instructions at the current Git root. |
+| `metafac init` | Install agent skills and add repository instructions at the current Git root. |
 | `metafac prime` | Print agent context for workflow composition, registered workflows/steps, and reusable modules. |
 | `metafac check <workflow.ts>` | Load and validate a trusted repository-local TypeScript workflow without running its steps. |
 | `metafac run [workflow.ts]` | Run a custom TypeScript workflow, or use a legacy `.metafac.json` when no file is given. |

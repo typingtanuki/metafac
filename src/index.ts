@@ -5,11 +5,18 @@ import { availableWorkflows } from "./workflow/catalog.js";
 import { formatWorkflowGraph, formatWorkflowRunDetail, workflowChoices } from "./workflow/presentation.js";
 import { formatWorkflowMetrics } from "./workflow/metrics.js";
 import { lookupWorkflowRun, recentWorkflowRuns } from "./workflow/run-store.js";
+import { initializeRepository } from "./cli/init.js";
 
 async function main(): Promise<void> {
   try {
     const args = process.argv.slice(2);
     if (args[0] === "--") args.shift();
+    if (args[0] === "init") {
+      if (args.length !== 1) throw new Error("Usage: metafac init");
+      const result = await initializeRepository();
+      if (result) console.log(`Initialized ${result.configPath} for ${result.workflow}.`);
+      return;
+    }
     if (args[0] === "show") {
       if (args.length !== 2) throw new Error("Usage: pnpm start [--] show <run-id>");
       const lookup = await lookupWorkflowRun(args[1]!);
@@ -68,7 +75,7 @@ async function main(): Promise<void> {
       if (!runs.length) console.log("No workflow runs found.");
       return;
     }
-    if (args[0] !== undefined) throw new Error("Usage: pnpm start [--] [history [limit] | show <run-id> | metrics [limit | run-id]]");
+    if (args[0] !== undefined) throw new Error("Usage: metafac [init | run | history [limit] | show <run-id> | metrics [limit | run-id]]");
     while (true) {
       const workflow = await select({
         message: "Choose a workflow",

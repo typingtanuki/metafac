@@ -48,7 +48,7 @@ test("package validation rejects entrypoint traversal and manifest version misma
     name: "@acme/metafac-plugin-test",
     version: "1.0.0",
     type: "module",
-    metafac: { apiVersion: 1, entrypoint: "../outside.js" },
+    metafac: { apiVersion: 1, entrypoint: "../outside.js", effects: ["read-only"], credentials: [], requiredTools: [] },
   }));
   await assert.rejects(validatePluginPackage(root), /without traversal segments/);
 

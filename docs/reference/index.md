@@ -8,7 +8,7 @@ The [capability index](capabilities.md) maps current bundled utilities to import
 
 ## Third-party plugin API
 
-See the [plugin API](plugin-api.md) and [authoring guide](../how-to-guides/publish-plugins.md) to implement standalone steps and pure checks as npm packages. The API is available in this checkout; the CLI install lifecycle and generated context remain in progress on the [roadmap](../PLUGIN_SYSTEM_ROADMAP.md). Skills do not carry an enumerated plugin catalog.
+See the [plugin API](plugin-api.md) and [authoring guide](../how-to-guides/publish-plugins.md) to implement standalone steps and pure checks as npm packages. The `metafac` CLI supports project-local install, list, update, and remove. Generated `prime` context remains in progress on the [roadmap](../PLUGIN_SYSTEM_ROADMAP.md); skills do not carry an enumerated plugin catalog.
 
 ## Workflow samples
 

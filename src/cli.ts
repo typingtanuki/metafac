@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+import { confirm } from "@inquirer/prompts";
+import { installPlugin, listPlugins, removePlugin, updatePlugins } from "./plugins/manager.js";
+import type { RegistryPluginSummary } from "./plugins/registry.js";
+
+const usage = `Usage: metafac <command>
+
+Commands:
+  install <canonical-package-name[@exact-version]> [--trust]
+  list
+  update --plugins [--trust]
+  remove <canonical-package-name>
+  help
+
+Without --trust, install and update ask for explicit confirmation after showing package identity, version, integrity, publisher, effects, credentials, and runtime requirements.`;
+
+try {
+  await main(process.argv.slice(2));
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(`metafac: ${message.replace(/[\u0000-\u001f\u007f]/gu, " ")}`);
+  process.exitCode = 1;
+}
+
+async function main(args: string[]): Promise<void> {
+  const [command, ...rest] = args;
+  if (!command || command === "help" || command === "--help" || command === "-h") {
+    console.log(usage);
+    return;
+  }
+
+  if (command === "install") {
+    const trust = takeTrustFlag(rest);
+    if (rest.length !== 1) throw new Error(`install requires one canonical package name\n\n${usage}`);
+    await installPlugin(rest[0], { confirmTrust: trust ? async () => true : promptTrust });
+    return;
+  }
+
+  if (command === "list") {
+    if (rest.length) throw new Error(`list accepts no arguments\n\n${usage}`);
+    const plugins = await listPlugins();
+    if (!plugins.length) {
+      console.log("No Metafac plugins are installed");
+      return;
+    }
+    for (const plugin of plugins) {
+      console.log(`${plugin.packageName}@${plugin.version}`);
+      console.log(`  API: ${plugin.apiVersion} (${plugin.compatible ? "compatible" : "incompatible"})`);
+      console.log(`  Trust: ${plugin.trusted ? "trusted" : "not trusted"}`);
+      console.log(`  Integrity: ${plugin.integrity}`);
+      console.log(`  Effects: ${plugin.effects.join(", ")}`);
+      console.log(`  Credentials: ${plugin.credentials.length ? displayList(plugin.credentials) : "none"}`);
+      console.log(`  Required tools: ${plugin.requiredTools.length ? displayList(plugin.requiredTools) : "none"}`);
+    }
+    return;
+  }
+
+  if (command === "update") {
+    const trust = takeTrustFlag(rest);
+    if (rest.length !== 1 || rest[0] !== "--plugins") throw new Error(`update requires --plugins\n\n${usage}`);
+    await updatePlugins({ confirmTrust: trust ? async () => true : promptTrust });
+    return;
+  }
+
+  if (command === "remove") {
+    if (rest.length !== 1) throw new Error(`remove requires one canonical package name\n\n${usage}`);
+    await removePlugin(rest[0]);
+    return;
+  }
+
+  throw new Error(`Unknown command '${command}'\n\n${usage}`);
+}
+
+function takeTrustFlag(args: string[]): boolean {
+  const indices = args.flatMap((argument, index) => argument === "--trust" ? [index] : []);
+  if (indices.length > 1) throw new Error("--trust may be supplied at most once");
+  if (indices.length === 0) return false;
+  args.splice(indices[0], 1);
+  return true;
+}
+function displayList(values: readonly string[]): string {
+  return values.map((value) => value.replace(/[\u0000-\u001f\u007f]/gu, " ").replace(/\s+/gu, " ").slice(0, 160)).join(", ");
+}
+
+async function promptTrust(summary: RegistryPluginSummary): Promise<boolean> {
+  return confirm({ message: `Trust ${summary.packageName}@${summary.version} and install/update this package?`, default: false });
+}

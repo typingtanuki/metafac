@@ -13,7 +13,10 @@ Declare the package identity and API entry point in `package.json`:
   "type": "module",
   "metafac": {
     "apiVersion": 1,
-    "entrypoint": "./dist/index.js"
+    "entrypoint": "./dist/index.js",
+    "effects": ["read-only"],
+    "credentials": [],
+    "requiredTools": []
   }
 }
 ```

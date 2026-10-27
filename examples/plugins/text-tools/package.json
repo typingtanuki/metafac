@@ -7,6 +7,9 @@
   "files": ["index.js", "README.md"],
   "metafac": {
     "apiVersion": 1,
-    "entrypoint": "./index.js"
+    "entrypoint": "./index.js",
+    "effects": ["read-only"],
+    "credentials": [],
+    "requiredTools": []
   }
 }

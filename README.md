@@ -1,6 +1,6 @@
 # Metafac
 
-Metafac is a TypeScript utility library for coding agents. It provides reusable repository, Git, task-tracker, diagnostics, validation, security, workflow-composition, and plugin API utilities. A narrow plugin CLI is in progress; see the [plugin-system roadmap](docs/PLUGIN_SYSTEM_ROADMAP.md).
+Metafac provides a TypeScript utility library for coding agents and a CLI for managing trusted project-local plugins. It includes reusable repository, Git, task-tracker, diagnostics, validation, security, workflow-composition, and plugin API utilities. See the [plugin-system roadmap](docs/PLUGIN_SYSTEM_ROADMAP.md) for generated agent context.
 
 ## Use the utilities
 
@@ -14,6 +14,19 @@ const result = await runConfiguredLighthouse(repositoryPath);
 ```
 
 Package subpaths are grouped under `metafac/integrations/*`, `metafac/workflow/*`, and `metafac/plugins`. Integrations perform bounded operations and return typed results. Workflow types, steps, actions, checks, and `runWorkflow` are available when a task needs an explicit sequence; there is no default workflow selector or catalog.
+
+## Manage plugins
+
+The `metafac` CLI manages canonical npm plugin packages in the current project:
+
+```sh
+metafac install @acme/metafac-plugin-example
+metafac list
+metafac update --plugins
+metafac remove @acme/metafac-plugin-example
+```
+
+Install and update show package identity, integrity, declared effects, credentials, and tool requirements, then require explicit trust. `--trust` is an explicit non-interactive consent flag; do not use it without user authorization. Plugin loading and generated `prime` context are being implemented separately.
 
 ## Documentation
 

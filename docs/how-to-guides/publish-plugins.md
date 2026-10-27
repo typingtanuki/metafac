@@ -5,7 +5,7 @@ A plugin is an npm package containing one or more independently callable Metafac
 ## Author
 
 1. Use a canonical npm package name, for example `@acme/metafac-plugin-security`. Do not rely on short aliases.
-2. Add `metafac.apiVersion: 1` and a package-relative `metafac.entrypoint` to `package.json`.
+2. Add `metafac.apiVersion: 1`, a package-relative `metafac.entrypoint`, and aggregate `effects`, `credentials`, and `requiredTools` to `package.json`. The aggregate declarations must equal the union of exported entry descriptions; they let users review package risk before installing without duplicating the full entry catalog.
 3. Export a default `MetafacPlugin` object from that entrypoint. Keep entry IDs stable and local to the package; Metafac supplies the package namespace.
 4. Put behavior in `run(input, runtime?)` or `evaluate(input)`. Keep inputs/results serializable, publish Draft 2020-12 schemas, and keep workflow context out of the operation.
 5. Implement synchronous `describe()` on every entry. Include truthful effects, credential names, required tools, input/result schemas, examples, and documentation links. Do not read credentials, perform I/O, or mutate state in `describe()`.

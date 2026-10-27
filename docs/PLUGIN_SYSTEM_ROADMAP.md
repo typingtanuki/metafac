@@ -1,6 +1,6 @@
 # Metafac plugin-system roadmap
 
-**Status:** phases 0–2 complete; plugin API, local package validation, publishable example, and author guidance are implemented. Installer and generated `prime` context remain.
+**Status:** phases 0–3 complete; the plugin API, package validation, publishing guidance, and trusted project-local install/list/update/remove lifecycle are implemented. Runtime-generated `prime` context and the skill cutover remain.
 
 ## Goal
 
@@ -148,7 +148,7 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 **Exit:** an independent developer can publish a package that Metafac can validate and discover without editing Metafac source or skills.
 
-### Phase 3 — Installer, pinning, and lifecycle
+### Phase 3 — Installer, pinning, and lifecycle (complete)
 
 - Implement `install`, `list`, `update --plugins`, and `remove` against the selected package state model.
 - Support canonical npm package names through `install` first; keep local paths in a separate developer-only validation/link workflow.

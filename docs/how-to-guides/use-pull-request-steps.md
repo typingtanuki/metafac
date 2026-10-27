@@ -14,6 +14,6 @@ Use `createPullRequestStep`, `readPullRequestStep`, `checkPullRequestStatusStep`
 
 ## Before enabling remote changes
 
-Install and authenticate `gh` with repository permissions for the selected operation. Each command has a 30-second default timeout and a five-minute maximum. Set `pullRequest.provider` to `github` in `.software-factory.json` when configuring the provider; GitHub is currently the default implementation.
+The only supported `PullRequestProvider` is `github`; provider selection accepts `github` in options or `.software-factory.json`, and GitHub is the default. GitLab, Bitbucket, and other PR providers are not implemented. `gh` must be installed and authenticated. The current create-response contract requires a `https://github.com/...` URL.
 
 Use argument-safe commands and fake the CLI in tests. Review PR creation and merge as remote mutations, and do not add merge automatically to workflows that only promise local verification. See [`test/pull-requests.test.ts`](../../test/pull-requests.test.ts).

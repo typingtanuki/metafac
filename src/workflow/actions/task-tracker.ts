@@ -5,15 +5,15 @@ import { runTaskTrackerOperation, type TaskTrackerOptions } from "../../integrat
 
 const TASK_TRACKER_RESULT = "taskTrackerResult";
 const inputSchema = z.object({
-  repositoryPath: z.string(),
-  title: z.string().optional(),
-  description: z.string().optional(),
-  taskId: z.string().optional(),
-  externalRef: z.string().optional(),
-  provider: z.enum(["beads", "github-projects", "jira"]).optional(),
-  timeoutMs: z.number().optional(),
-});
-const contextSchema = z.object({});
+  repositoryPath: z.string().describe("Path to the repository associated with the task."),
+  title: z.string().optional().describe("Optional title for a task being created."),
+  description: z.string().optional().describe("Optional task description."),
+  taskId: z.string().optional().describe("Optional task identifier used for reading or closing a task."),
+  externalRef: z.string().optional().describe("Optional provider-specific external task reference."),
+  provider: z.enum(["beads", "github-projects", "jira"]).optional().describe("Optional task-tracker provider; omitted to use configured or detected provider."),
+  timeoutMs: z.number().optional().describe("Optional operation timeout in milliseconds."),
+}).describe("Inputs for creating, reading, or closing a task.");
+const contextSchema = z.object({}).describe("No workflow context values are required.");
 type Operation = "create" | "read" | "close";
 
 function action(operation: Operation, title: string, summary: string): Action<TaskTrackerOptions, typeof inputSchema, typeof contextSchema> {

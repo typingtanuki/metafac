@@ -5,10 +5,10 @@ import { BEAD_ID, BEADS_ENABLED, TASK_TRACKER_ID, TASK_TRACKER_PROVIDER } from "
 import { checkMetadata } from "../../checks/contract.js";
 import type { FactoryOptions } from "../types.js";
 
-const inputSchema = z.object({});
+const inputSchema = z.object({}).describe("No step-specific inputs are required.");
 const trackerContextSchema = z.object({
-  [TASK_TRACKER_PROVIDER]: z.enum(["beads", "github-projects", "jira"]).optional(),
-});
+  [TASK_TRACKER_PROVIDER]: z.enum(["beads", "github-projects", "jira"]).optional().describe("Selected task tracker provider identifier."),
+}).describe("Selected task tracker metadata for this workflow run.");
 const featureTaskTrackerSelectedSwitch: Check<FactoryOptions, typeof inputSchema, typeof trackerContextSchema> = {
   id: "feature-task-tracker-selected",
   inputSchema,
@@ -24,11 +24,11 @@ const featureTaskTrackerSelectedSwitch: Check<FactoryOptions, typeof inputSchema
 };
 
 const closeContextSchema = z.object({
-  [TASK_TRACKER_PROVIDER]: z.enum(["beads", "github-projects", "jira"]).optional(),
-  [BEADS_ENABLED]: z.boolean().optional(),
-  [BEAD_ID]: z.string().optional(),
-  [TASK_TRACKER_ID]: z.string().optional(),
-});
+  [TASK_TRACKER_PROVIDER]: z.enum(["beads", "github-projects", "jira"]).optional().describe("Selected task tracker provider identifier."),
+  [BEADS_ENABLED]: z.boolean().optional().describe("Whether the selected Beads workspace remains enabled."),
+  [BEAD_ID]: z.string().optional().describe("Identifier of the created Beads issue."),
+  [TASK_TRACKER_ID]: z.string().optional().describe("Identifier of the created item in the selected non-Beads tracker."),
+}).describe("Tracker and created-item metadata used to decide whether task closure runs.");
 const closeFeatureTaskSwitch: Check<FactoryOptions, typeof inputSchema, typeof closeContextSchema> = {
   id: "feature-task-created",
   inputSchema,

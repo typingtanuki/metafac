@@ -4,8 +4,8 @@ import { checkMetadata } from "./contract.js";
 import type { Check } from "../types.js";
 import type { FactoryOptions } from "../steps/types.js";
 
-const inputSchema = z.object({ repositoryPath: z.string().optional() });
-const contextSchema = z.object({});
+const inputSchema = z.object({ repositoryPath: z.string().optional().describe("Repository directory whose Git working tree is checked.") }).describe("Optional target repository for the clean-working-tree check.");
+const contextSchema = z.object({}).describe("No prior workflow context is needed for this check.");
 
 export const cleanRepositoryCheck: Check<FactoryOptions, typeof inputSchema, typeof contextSchema> = {
   id: "clean-repository",

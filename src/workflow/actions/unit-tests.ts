@@ -5,8 +5,12 @@ import type { Action } from "../types.js";
 
 export const UNIT_TEST_RESULT = "unitTestResult";
 
-const inputSchema = z.object({ projectPath: z.string().optional(), framework: z.enum(["jest", "node", "junit"]).optional(), timeoutMs: z.number().optional() });
-const contextSchema = z.object({});
+const inputSchema = z.object({
+  projectPath: z.string().optional().describe("Optional path to the project whose tests should run."),
+  framework: z.enum(["jest", "node", "junit"]).optional().describe("Optional test framework override; omitted to detect the project framework."),
+  timeoutMs: z.number().optional().describe("Optional test-run timeout in milliseconds."),
+}).describe("Options for running the project's unit tests.");
+const contextSchema = z.object({}).describe("No workflow context values are required.");
 
 export const runUnitTestsAction: Action<UnitTestOptions, typeof inputSchema, typeof contextSchema> = {
   id: "run-unit-tests",

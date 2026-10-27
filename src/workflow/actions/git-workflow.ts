@@ -4,8 +4,14 @@ import type { Action } from "../types.js";
 import { createGitWorkflowOperations, type GitWorkflowOperations, type GitWorkflowOptions } from "../../integrations/git-workflow.js";
 
 const GIT_OPERATION_RESULT = "gitOperationResult";
-const inputSchema = z.object({ repositoryPath: z.string().optional(), branch: z.string().optional(), baseBranch: z.string().optional(), remote: z.string().optional(), timeoutMs: z.number().optional() });
-const contextSchema = z.object({});
+const inputSchema = z.object({
+  repositoryPath: z.string().describe("Local filesystem path of the repository for the Git operation.").optional(),
+  branch: z.string().describe("Branch name used by the Git operation.").optional(),
+  baseBranch: z.string().describe("Base branch name used for comparison or merging.").optional(),
+  remote: z.string().describe("Git remote name to push to.").optional(),
+  timeoutMs: z.number().describe("Maximum Git subprocess runtime in milliseconds.").optional(),
+}).describe("Optional repository, branch, remote, and timeout settings for Git operations.");
+const contextSchema = z.object({}).describe("No workflow context fields are required.");
 
 function makeAction<K extends keyof GitWorkflowOperations>(key: K, label: string): Action<GitWorkflowOptions, typeof inputSchema, typeof contextSchema> {
   return {

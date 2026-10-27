@@ -4,12 +4,12 @@ import { checkMetadata } from "./contract.js";
 import type { Check } from "../types.js";
 import type { FactoryOptions } from "../steps/types.js";
 
-const inputSchema = z.object({});
+const inputSchema = z.object({}).describe("No input options are required to evaluate reviewer approval.");
 const contextSchema = z.object({
-  [REVIEW_APPROVED]: z.boolean().optional(),
-  [QUALITY_REVIEW_SOURCE]: z.string().optional(),
-  [REQUEST_REVIEW_SOURCE]: z.string().optional(),
-});
+  [REVIEW_APPROVED]: z.boolean().optional().describe("Whether the implementation reviewer approved the changes."),
+  [QUALITY_REVIEW_SOURCE]: z.string().optional().describe("Source fingerprint covered by the quality review."),
+  [REQUEST_REVIEW_SOURCE]: z.string().optional().describe("Source fingerprint covered by the request-compliance review."),
+}).describe("Reviewer decisions and source snapshots recorded in workflow context.");
 
 export const reviewApprovedCheck: Check<FactoryOptions, typeof inputSchema, typeof contextSchema> = {
   id: "review-approved",

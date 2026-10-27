@@ -6,8 +6,15 @@ import { BEAD_CLOSED } from "../metadata.js";
 import { checkpointWorkflowRun } from "../run-store.js";
 import type { FactoryOptions } from "../steps/types.js";
 
-const inputSchema = z.object({ prompt: z.string().optional(), repositoryPath: z.string().optional(), commitPaths: z.array(z.string()).optional() });
-const contextSchema = z.object({ repositoryPath: z.string().optional(), beadId: z.string() });
+const inputSchema = z.object({
+  prompt: z.string().describe("Feature request associated with the workflow.").optional(),
+  repositoryPath: z.string().describe("Local filesystem path to the repository containing the feature bead.").optional(),
+  commitPaths: z.array(z.string().describe("Repository-relative path to include in the implementation commit.")).describe("Repository-relative paths to include in the implementation commit.").optional(),
+}).describe("Optional workflow inputs for the feature bead close operation.");
+const contextSchema = z.object({
+  repositoryPath: z.string().describe("Local filesystem path to the repository.").optional(),
+  beadId: z.string().describe("Beads issue identifier to close."),
+}).describe("Repository and feature bead state for this action.");
 
 export const closeBeadAction: Action<FactoryOptions, typeof inputSchema, typeof contextSchema> = {
   id: "close-feature-bead",

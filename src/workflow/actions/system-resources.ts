@@ -6,8 +6,10 @@ export const SYSTEM_RESOURCES = "systemResources";
 export const DISK_USAGE = "diskUsage";
 
 export type DiskUsageOptions = { diskPath: string };
-const emptySchema = z.object({});
-const diskInputSchema = z.object({ diskPath: z.string() });
+const emptySchema = z.object({}).describe("No input or context values are required.");
+const diskInputSchema = z.object({
+  diskPath: z.string().describe("Filesystem path whose disk capacity should be measured."),
+}).describe("Input selecting the filesystem path for disk usage measurement.");
 export const collectSystemResourcesAction: Action<object, typeof emptySchema, typeof emptySchema> = {
   id: "collect-system-resources",
   inputSchema: emptySchema,

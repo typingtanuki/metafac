@@ -66,8 +66,8 @@ function createPluginModule(label: string, includeCheck: boolean): string {
   }],` : "";
   return `
 import { z } from ${JSON.stringify(zodUrl)};
-const inputSchema = z.strictObject({ value: z.string() });
-const contextSchema = z.strictObject({ model: z.enum(["fast", "accurate"]) });
+const inputSchema = z.strictObject({ value: z.string().describe("Text value to analyze.") }).describe("Text-operation inputs.");
+const contextSchema = z.strictObject({ model: z.enum(["fast", "accurate"]).describe("Preferred model for this operation.") }).describe("Runtime settings supplied by the caller.");
 let descriptionCalls = 0;
 const makeDescription = (title) => {
   descriptionCalls++;
@@ -116,6 +116,10 @@ test("prime describes only trusted compatible plugins and never invokes operatio
   const markdown = renderPrimeMarkdown(report);
   assert.match(markdown, /Alpha step 1/);
   assert.match(markdown, /Input: `object/);
+  assert.match(markdown, /Text\\-operation inputs/);
+  assert.match(markdown, /Text value to analyze/);
+  assert.match(markdown, /Preferred model for this operation/);
+  assert.match(markdown, /Runtime settings supplied by the caller/);
   assert.match(markdown, /Context requirements: `object/);
   assert.match(markdown, /Omitted plugins/);
   assert.match(markdown, /not trusted by the current user/);
@@ -123,8 +127,8 @@ test("prime describes only trusted compatible plugins and never invokes operatio
 
   const json = JSON.parse(renderPrimeJson(report)) as PrimeReport;
   assert.equal(json.plugins[0].entries[0].description.examples?.length, 1);
-  assert.deepEqual(json.plugins[0].entries[1].description.inputSchema, z.toJSONSchema(z.strictObject({ value: z.string() }), { io: "input" }));
-  assert.deepEqual(json.plugins[0].entries[1].description.contextSchema, z.toJSONSchema(z.strictObject({ model: z.enum(["fast", "accurate"]) }), { io: "input" }));
+  assert.deepEqual(report.plugins[0].entries[1].description.inputSchema, z.toJSONSchema(z.strictObject({ value: z.string().describe("Text value to analyze.") }).describe("Text-operation inputs."), { io: "input" }));
+  assert.deepEqual(report.plugins[0].entries[1].description.contextSchema, z.toJSONSchema(z.strictObject({ model: z.enum(["fast", "accurate"]).describe("Preferred model for this operation.") }).describe("Runtime settings supplied by the caller."), { io: "input" }));
 
   const nextReport = await buildPrimeReport({ projectDirectory, trustFilePath });
   assert.equal(nextReport.plugins[0].entries[1].description.title, "Alpha step 3");

@@ -8,11 +8,14 @@ import { checkpointWorkflowRun } from "../run-store.js";
 import type { FactoryOptions } from "../steps/types.js";
 
 const inputSchema = z.object({
-  prompt: z.string().optional(),
-  repositoryPath: z.string().optional(),
-  commitPaths: z.array(z.string()).optional(),
-});
-const contextSchema = z.object({ repositoryPath: z.string().optional(), featurePrompt: z.string().optional() });
+  prompt: z.string().describe("Feature request used to create or find the matching Beads issue.").optional(),
+  repositoryPath: z.string().describe("Local filesystem path to the repository where the Beads issue is managed.").optional(),
+  commitPaths: z.array(z.string().describe("Repository-relative path to include in the implementation commit.")).describe("Repository-relative paths to include in the implementation commit.").optional(),
+}).describe("Optional workflow inputs for creating or recovering the feature Beads issue.");
+const contextSchema = z.object({
+  repositoryPath: z.string().describe("Local filesystem path to the repository.").optional(),
+  featurePrompt: z.string().describe("Feature request text used for the bead.").optional(),
+}).describe("Repository and feature request state used to create the bead.");
 
 export const createBeadAction: Action<FactoryOptions, typeof inputSchema, typeof contextSchema> = {
   id: "create-feature-bead",

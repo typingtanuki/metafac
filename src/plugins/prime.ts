@@ -138,20 +138,23 @@ function schemaShape(value: unknown, depth = 0): string {
   const type = Array.isArray(schema.type)
     ? schema.type.filter((item): item is string => typeof item === "string").join(" | ")
     : typeof schema.type === "string" ? schema.type : undefined;
-  if (Array.isArray(schema.enum)) return `one of ${JSON.stringify(schema.enum.slice(0, 6))}${schema.enum.length > 6 ? ", …" : ""}`;
-  if (Object.hasOwn(schema, "const")) return `constant ${JSON.stringify(schema.const)}`;
-  if (schema.items && depth < 2) return `array of ${schemaShape(schema.items, depth + 1)}`;
+  const description = typeof schema.description === "string" && schema.description.trim()
+    ? ` — ${schema.description.trim()}`
+    : "";
+  if (Array.isArray(schema.enum)) return `one of ${JSON.stringify(schema.enum.slice(0, 6))}${schema.enum.length > 6 ? ", …" : ""}${description}`;
+  if (Object.hasOwn(schema, "const")) return `constant ${JSON.stringify(schema.const)}${description}`;
+  if (schema.items && depth < 2) return `array of ${schemaShape(schema.items, depth + 1)}${description}`;
 
   const properties = schema.properties;
   if (properties && typeof properties === "object" && !Array.isArray(properties)) {
-    if (depth >= 2) return type ?? "object";
+    if (depth >= 2) return `${type ?? "object"}${description}`;
     const required = new Set(Array.isArray(schema.required) ? schema.required.filter((item): item is string => typeof item === "string") : []);
     const entries = Object.entries(properties as Record<string, unknown>);
     const fields = entries.slice(0, 8).map(([name, property]) => `${name}${required.has(name) ? " (required)" : ""}: ${schemaShape(property, depth + 1)}`);
     if (entries.length > fields.length) fields.push(`${entries.length - fields.length} additional properties`);
-    return `${type ?? "object"} { ${fields.join(", ")} }`;
+    return `${type ?? "object"}${description} { ${fields.join(", ")} }`;
   }
-  return type ?? "any JSON value";
+  return `${type ?? "any JSON value"}${description}`;
 }
 
 function formatList(values: readonly string[]): string {

@@ -5,14 +5,14 @@ import type { Check } from "../types.js";
 import type { FactoryOptions } from "../steps/types.js";
 
 const MAX_REVIEW_FAILURES = 5;
-const inputSchema = z.object({});
+const inputSchema = z.object({}).describe("No input options are required to evaluate the review retry limit.");
 const contextSchema = z.object({
-  [REVIEW_RETRIES]: z.number().optional(),
-  [REVIEW_APPROVED]: z.boolean().optional(),
-  [LAST_REVIEW_FEEDBACK]: z.string().optional(),
-  [QUALITY_REVIEW_FEEDBACK]: z.array(z.string()).optional(),
-  [REQUEST_REVIEW_FEEDBACK]: z.array(z.string()).optional(),
-});
+  [REVIEW_RETRIES]: z.number().optional().describe("Number of review retry cycles completed."),
+  [REVIEW_APPROVED]: z.boolean().optional().describe("Whether the latest implementation review approved the changes."),
+  [LAST_REVIEW_FEEDBACK]: z.string().optional().describe("Most recent reviewer feedback."),
+  [QUALITY_REVIEW_FEEDBACK]: z.array(z.string().describe("Feedback item from the quality review.")).optional().describe("Feedback items from quality reviews."),
+  [REQUEST_REVIEW_FEEDBACK]: z.array(z.string().describe("Feedback item from the request-compliance review.")).optional().describe("Feedback items from request-compliance reviews."),
+}).describe("Review outcomes and feedback used to decide whether another review cycle is allowed.");
 
 export const reviewRetryLimitCheck: Check<FactoryOptions, typeof inputSchema, typeof contextSchema> = {
   id: "review-retry-limit",

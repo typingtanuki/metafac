@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-const wordCountInput = z.strictObject({ text: z.string().max(20_000) });
-const wordCheckInput = z.strictObject({ text: z.string(), word: z.string().min(1) });
-const emptyContext = z.strictObject({});
+const wordCountInput = z.strictObject({ text: z.string().max(20_000).describe("Text to count, limited to 20,000 characters.") }).describe("Input for counting whitespace-separated words.");
+const wordCheckInput = z.strictObject({ text: z.string().describe("Text to search for a whole-word match."), word: z.string().min(1).describe("Non-empty word to find, compared case-insensitively.") }).describe("Input for checking whether text contains a whole word.");
+const emptyContext = z.strictObject({}).describe("This plugin operation requires no workflow context.");
 const plugin = {
   apiVersion: 2,
   steps: [{

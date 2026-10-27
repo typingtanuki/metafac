@@ -5,8 +5,8 @@ import { BEADS_ENABLED, TASK_TRACKER_PROVIDER } from "../../metadata.js";
 import { checkMetadata } from "../../checks/contract.js";
 import type { FactoryOptions } from "../types.js";
 
-const inputSchema = z.object({ repositoryPath: z.string().optional() });
-const trackerContextSchema = z.object({ [BEADS_ENABLED]: z.boolean().optional() });
+const inputSchema = z.object({ repositoryPath: z.string().optional().describe("Filesystem path used to find tracker configuration and a local Beads workspace.") }).describe("Repository input for task tracker detection.");
+const trackerContextSchema = z.object({ [BEADS_ENABLED]: z.boolean().optional().describe("Whether detection found an enabled local Beads workspace.") }).describe("Detected workspace state used to determine task tracker availability.");
 const trackerAvailable: Check<FactoryOptions, typeof inputSchema, typeof trackerContextSchema> = {
   id: "task-tracker-available",
   inputSchema,
@@ -24,7 +24,7 @@ const trackerAvailable: Check<FactoryOptions, typeof inputSchema, typeof tracker
   },
 };
 
-const recordContextSchema = z.object({ [BEADS_ENABLED]: z.boolean().optional() });
+const recordContextSchema = z.object({ [BEADS_ENABLED]: z.boolean().optional().describe("Whether detection found an enabled local Beads workspace.") }).describe("Detected workspace state used when recording the selected tracker.");
 const recordTaskTracker: Action<FactoryOptions, typeof inputSchema, typeof recordContextSchema> = {
   id: "record-task-tracker",
   inputSchema,

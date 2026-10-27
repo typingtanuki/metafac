@@ -3,9 +3,22 @@ import type { PluginEntryMetadata } from "../../plugins/types.js";
 import type { Action } from "../types.js";
 import { copyFileFromRemote, copyFileToRemote, executeRemoteCommand, type RemoteCommandOptions, type SshTransferOptions } from "../../integrations/ssh.js";
 
-const contextSchema = z.object({});
-const remoteInputSchema = z.object({ host: z.string(), username: z.string().optional(), port: z.number().optional(), timeoutMs: z.number().optional(), command: z.string() });
-const transferInputSchema = z.object({ host: z.string(), username: z.string().optional(), port: z.number().optional(), timeoutMs: z.number().optional(), localPath: z.string(), remotePath: z.string() });
+const contextSchema = z.object({}).describe("No workflow context values are required.");
+const remoteInputSchema = z.object({
+  host: z.string().describe("Declared SSH host name or address."),
+  username: z.string().optional().describe("Optional SSH account name."),
+  port: z.number().optional().describe("Optional SSH server port."),
+  timeoutMs: z.number().optional().describe("Optional command timeout in milliseconds."),
+  command: z.string().describe("Command text to execute on the remote host."),
+}).describe("Connection and command details for an SSH remote command.");
+const transferInputSchema = z.object({
+  host: z.string().describe("Declared SSH host name or address."),
+  username: z.string().optional().describe("Optional SSH account name."),
+  port: z.number().optional().describe("Optional SSH server port."),
+  timeoutMs: z.number().optional().describe("Optional transfer timeout in milliseconds."),
+  localPath: z.string().describe("Path to the local file to transfer."),
+  remotePath: z.string().describe("Absolute POSIX or Windows drive path to the remote file."),
+}).describe("Connection and file paths for an SSH file transfer.");
 const SSH_RESULT = "sshRemoteCommandResult";
 
 export const runRemoteCommandAction: Action<RemoteCommandOptions, typeof remoteInputSchema, typeof contextSchema> = {

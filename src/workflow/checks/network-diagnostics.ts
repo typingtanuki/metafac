@@ -4,21 +4,21 @@ import { checkDnsResolution, checkTcpReachability } from "../../integrations/net
 import { checkMetadata } from "./contract.js";
 import type { Check } from "../types.js";
 
-const inputSchema = z.object({});
+const inputSchema = z.object({}).describe("No input options are required to evaluate a stored network probe.");
 const dnsContextSchema = z.object({ [DNS_PROBE]: z.object({
-  hostname: z.string(),
-  addresses: z.array(z.string()),
-  resolved: z.boolean(),
-  durationMs: z.number(),
-  errorCode: z.string().optional(),
-}) });
+  hostname: z.string().describe("Hostname queried by the DNS probe."),
+  addresses: z.array(z.string().describe("Resolved IP address.")).describe("IP addresses returned by the resolver."),
+  resolved: z.boolean().describe("Whether the hostname resolved successfully."),
+  durationMs: z.number().describe("DNS probe duration in milliseconds."),
+  errorCode: z.string().optional().describe("Resolver error code when the query failed."),
+}).describe("DNS probe result recorded by the network-diagnostics action.") }).describe("Context containing the stored DNS probe result.");
 const tcpContextSchema = z.object({ [TCP_PROBE]: z.object({
-  host: z.string(),
-  port: z.number(),
-  reachable: z.boolean(),
-  durationMs: z.number(),
-  errorCode: z.string().optional(),
-}) });
+  host: z.string().describe("Hostname or address targeted by the TCP probe."),
+  port: z.number().describe("TCP destination port."),
+  reachable: z.boolean().describe("Whether a TCP connection was established."),
+  durationMs: z.number().describe("TCP probe duration in milliseconds."),
+  errorCode: z.string().optional().describe("Connection error code when the target was unreachable."),
+}).describe("TCP probe result recorded by the network-diagnostics action.") }).describe("Context containing the stored TCP probe result.");
 
 export const dnsResolvedCheck: Check<object, typeof inputSchema, typeof dnsContextSchema> = {
   id: "dns-resolved",

@@ -15,20 +15,20 @@ export function conventionalCommitMessage(prompt: string, beadId?: string): stri
 }
 
 const inputSchema = z.object({
-  prompt: z.string().optional(),
-  repositoryPath: z.string().optional(),
-  commitPaths: z.array(z.string()).optional(),
-});
+  prompt: z.string().describe("Feature request used to describe the implementation commit.").optional(),
+  repositoryPath: z.string().describe("Local filesystem path to the repository containing the changes.").optional(),
+  commitPaths: z.array(z.string().describe("Repository-relative path to stage and commit.")).describe("Repository-relative paths to stage and commit.").optional(),
+}).describe("Optional inputs controlling the repository and files included in the implementation commit.");
 const contextSchema = z.object({
-  repositoryPath: z.string().optional(),
-  featurePrompt: z.string().optional(),
-  [BEAD_ID]: z.string().optional(),
-  [TASK_TRACKER_ID]: z.string().optional(),
-  [COMMIT_ID]: z.string().optional(),
-  [VALIDATED_SOURCE]: z.string().optional(),
-  [QUALITY_REVIEW_SOURCE]: z.string().optional(),
-  [REQUEST_REVIEW_SOURCE]: z.string().optional(),
-});
+  repositoryPath: z.string().describe("Local filesystem path to the repository.").optional(),
+  featurePrompt: z.string().describe("Original feature request text.").optional(),
+  [BEAD_ID]: z.string().describe("Associated Beads issue identifier.").optional(),
+  [TASK_TRACKER_ID]: z.string().describe("Associated external task tracker item identifier.").optional(),
+  [COMMIT_ID]: z.string().describe("Identifier of the created commit.").optional(),
+  [VALIDATED_SOURCE]: z.string().describe("Source fingerprint validated by project checks.").optional(),
+  [QUALITY_REVIEW_SOURCE]: z.string().describe("Source fingerprint reviewed for code quality.").optional(),
+  [REQUEST_REVIEW_SOURCE]: z.string().describe("Source fingerprint reviewed for request compliance.").optional(),
+}).describe("Workflow state and review evidence available to the commit action.");
 export const commitAction: Action<FactoryOptions, typeof inputSchema, typeof contextSchema> = {
   id: "commit-implementation",
   inputSchema,

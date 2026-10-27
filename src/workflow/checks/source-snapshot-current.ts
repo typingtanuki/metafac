@@ -5,12 +5,12 @@ import { checkMetadata } from "./contract.js";
 import type { Check } from "../types.js";
 import type { FactoryOptions } from "../steps/types.js";
 
-const inputSchema = z.object({ repositoryPath: z.string().optional() });
+const inputSchema = z.object({ repositoryPath: z.string().optional().describe("Repository directory whose current source snapshot is checked.") }).describe("Optional repository path for comparing the working tree with reviewed snapshots.");
 const contextSchema = z.object({
-  [QUALITY_REVIEW_SOURCE]: z.string().optional(),
-  [REQUEST_REVIEW_SOURCE]: z.string().optional(),
-  [VALIDATED_SOURCE]: z.string().optional(),
-});
+  [QUALITY_REVIEW_SOURCE]: z.string().optional().describe("Source fingerprint approved by the quality reviewer."),
+  [REQUEST_REVIEW_SOURCE]: z.string().optional().describe("Source fingerprint approved by the request-compliance reviewer."),
+  [VALIDATED_SOURCE]: z.string().optional().describe("Source fingerprint that passed project validation."),
+}).describe("Review and validation fingerprints used to verify the current source snapshot.");
 
 export const sourceSnapshotCurrentCheck: Check<FactoryOptions, typeof inputSchema, typeof contextSchema> = {
   id: "source-snapshot-current",

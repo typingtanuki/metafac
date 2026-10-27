@@ -5,6 +5,8 @@
 ## Validate and perform the work
 
 An action declares its input and metadata-context schemas. The runner projects the declared properties from workflow input and metadata, validates them, then calls `run(input, context, runtime?)` with those projected values. Write state through `runtime.workflowContext.metadata`; actions return `null`.
+Give each input/context schema and each property a concise `.describe()` string. Explain value meaning, units, format, and where context values come from; generated JSON Schema preserves these descriptions for agent-facing operation context.
+
 
 ```ts
 import { z } from "zod";
@@ -12,8 +14,10 @@ import type { Action } from "../../workflow/types.js";
 import { getDiskUsage } from "../../integrations/system-resources.js";
 import { DISK_USAGE } from "../../workflow/actions/system-resources.js";
 
-const inputSchema = z.object({ diskPath: z.string().min(1) });
-const contextSchema = z.object({});
+const inputSchema = z.object({
+  diskPath: z.string().min(1).describe("Filesystem path whose capacity will be measured."),
+}).describe("Inputs for collecting disk usage.");
+const contextSchema = z.object({}).describe("This action requires no workflow metadata.");
 
 export const collectDiskUsageAction: Action<object, typeof inputSchema, typeof contextSchema> = {
   id: "collect-disk-usage",

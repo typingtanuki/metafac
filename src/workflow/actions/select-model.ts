@@ -20,8 +20,12 @@ export async function selectPiModel(): Promise<{ model: AvailablePiModel; modelR
 export type PiSelection = Awaited<ReturnType<typeof selectPiModel>>;
 
 
-export const piModelContextSchema = z.object({ model: z.object({ id: z.string() }).passthrough() }).passthrough();
-const emptySchema = z.object({});
+export const piModelContextSchema = z.object({
+  model: z.object({
+    id: z.string().describe("Identifier of the selected model."),
+  }).passthrough().describe("Selected model details, including provider-specific metadata."),
+}).passthrough().describe("Context containing the selected pi model and runtime metadata.");
+const emptySchema = z.object({}).describe("No input fields are required for this action.");
 
 export function getPiModel(metadata: ReadonlyMap<string, unknown>, identifier: ModelRole): PiSelection {
   const selection = metadata.get(piModelKey(identifier));

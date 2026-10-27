@@ -19,15 +19,30 @@ export function parseReviewFindings(output: string): ReviewFinding[] {
 }
 
 const inputSchema = z.object({
-  repositoryPath: z.string().optional(),
-  bead: z.object({ id: z.string(), title: z.string(), description: z.string(), acceptance_criteria: z.string().optional(), design: z.string().optional() }).optional(),
-  findings: z.array(z.object({ title: z.string(), description: z.string() })).optional(),
-});
+  repositoryPath: z.string().optional().describe("Optional path to the repository being reviewed."),
+  bead: z.object({
+    id: z.string().describe("Identifier of the Beads issue."),
+    title: z.string().describe("Title of the Beads issue."),
+    description: z.string().describe("Description of the Beads issue."),
+    acceptance_criteria: z.string().optional().describe("Optional acceptance criteria for the issue."),
+    design: z.string().optional().describe("Optional design notes for the issue."),
+  }).optional().describe("Optional closed Beads issue supplied for review."),
+  findings: z.array(z.object({
+    title: z.string().describe("Finding title."),
+    description: z.string().describe("Evidence and explanation for the finding."),
+  }).describe("A review finding.")).optional().describe("Optional existing review findings."),
+}).describe("Inputs for reviewing a closed Beads issue implementation.");
 const contextSchema = z.object({
-  reviewRepositoryPath: z.string().optional(),
-  closedBead: z.object({ id: z.string(), title: z.string(), description: z.string(), acceptance_criteria: z.string().optional(), design: z.string().optional() }).optional(),
-  [piModelKey(REVIEWER_MODEL)]: piModelContextSchema,
-});
+  reviewRepositoryPath: z.string().optional().describe("Previously selected repository path for review."),
+  closedBead: z.object({
+    id: z.string().describe("Identifier of the closed Beads issue."),
+    title: z.string().describe("Title of the closed Beads issue."),
+    description: z.string().describe("Description of the closed Beads issue."),
+    acceptance_criteria: z.string().optional().describe("Optional acceptance criteria for the issue."),
+    design: z.string().optional().describe("Optional design notes for the issue."),
+  }).optional().describe("Closed Beads issue selected for implementation review."),
+  [piModelKey(REVIEWER_MODEL)]: piModelContextSchema.describe("Selected reviewer model context."),
+}).describe("Context used to locate the repository, issue, and reviewer model.");
 export const REVIEW_FINDINGS = "reviewFindings";
 
 export const reviewClosedBeadAction = (

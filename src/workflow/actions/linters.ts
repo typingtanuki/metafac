@@ -5,8 +5,12 @@ import type { Action } from "../types.js";
 
 export const LINTER_RESULT = "linterResult";
 
-const inputSchema = z.object({ projectPath: z.string().optional(), tool: z.enum(["eslint", "biome", "ktlint", "prettier"]).optional(), timeoutMs: z.number().optional() });
-const contextSchema = z.object({});
+const inputSchema = z.object({
+  projectPath: z.string().describe("Local filesystem path to the project to lint.").optional(),
+  tool: z.enum(["eslint", "biome", "ktlint", "prettier"]).describe("Linter to run instead of detecting the project's configured tool.").optional(),
+  timeoutMs: z.number().describe("Maximum linter runtime in milliseconds.").optional(),
+}).describe("Optional settings for linting the project.");
+const contextSchema = z.object({}).describe("No workflow context fields are required.");
 
 export const lintProjectAction: Action<LinterOptions, typeof inputSchema, typeof contextSchema> = {
   id: "lint-project",

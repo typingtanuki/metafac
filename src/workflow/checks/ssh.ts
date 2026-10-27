@@ -4,12 +4,12 @@ import { checkMetadata } from "./contract.js";
 import type { Check } from "../types.js";
 
 const inputSchema = z.object({
-  host: z.string(),
-  username: z.string().optional(),
-  port: z.number().optional(),
-  timeoutMs: z.number().optional(),
-});
-const contextSchema = z.object({});
+  host: z.string().describe("SSH host name or address to connect to."),
+  username: z.string().optional().describe("SSH login username; omitted to use SSH configuration defaults."),
+  port: z.number().optional().describe("SSH server TCP port."),
+  timeoutMs: z.number().optional().describe("Connection timeout in milliseconds."),
+}).describe("SSH connection target and optional connection settings.");
+const contextSchema = z.object({}).describe("No prior workflow context is needed for SSH readiness.");
 
 export const sshReadinessCheck: Check<SshTargetOptions, typeof inputSchema, typeof contextSchema> = {
   id: "ssh-readiness",

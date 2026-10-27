@@ -5,8 +5,8 @@ import { BEADS_ENABLED } from "../../metadata.js";
 import { checkMetadata } from "../../checks/contract.js";
 import type { FactoryOptions } from "../types.js";
 
-const inputSchema = z.object({});
-const contextSchema = z.object({ [BEADS_ENABLED]: z.boolean().optional() });
+const inputSchema = z.object({}).describe("No step-specific inputs are required.");
+const contextSchema = z.object({ [BEADS_ENABLED]: z.boolean().optional().describe("Whether detection found an enabled local Beads workspace.") }).describe("Detection metadata that controls whether Beads issue creation runs.");
 const beadsEnabledSwitch: Check<FactoryOptions, typeof inputSchema, typeof contextSchema> = {
   id: "beads-enabled-switch",
   inputSchema,

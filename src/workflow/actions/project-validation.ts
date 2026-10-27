@@ -14,26 +14,32 @@ export type ProjectValidationEvidence = {
   policy: ProjectValidationPolicy;
   checks: { tool: string; passed: boolean; summary: string }[];
 };
-const inputSchema = z.object({ repositoryPath: z.string().optional() });
-const validationCheckSchema = z.enum(["compile", "lint", "tests", "security", "container", "lighthouse"]);
+const inputSchema = z.object({
+  repositoryPath: z.string().describe("Local filesystem path to the project to validate.").optional(),
+}).describe("Optional repository path for project validation.");
+const validationCheckSchema = z.enum(["compile", "lint", "tests", "security", "container", "lighthouse"]).describe("Project validation check category.");
 const projectValidationEvidenceSchema = z.array(z.object({
-  attempt: z.number(),
-  sourceFingerprint: z.string(),
-  sourceStable: z.boolean(),
-  outcome: z.enum(["checks-run", "no-checks"]),
-  checksRun: z.array(validationCheckSchema),
+  attempt: z.number().describe("One-based attempt number for this validation run."),
+  sourceFingerprint: z.string().describe("Fingerprint identifying the source tree validated in this attempt."),
+  sourceStable: z.boolean().describe("Whether the source tree stayed stable during validation."),
+  outcome: z.enum(["checks-run", "no-checks"]).describe("Whether checks were run or none were available."),
+  checksRun: z.array(validationCheckSchema).describe("Check categories run during this attempt."),
   policy: z.object({
-    requiredChecks: z.array(validationCheckSchema).readonly().optional(),
-  }),
-  checks: z.array(z.object({ tool: z.string(), passed: z.boolean(), summary: z.string() })),
-})).optional();
+    requiredChecks: z.array(validationCheckSchema).describe("Check categories required by the validation policy.").readonly().optional(),
+  }).describe("Policy applied when evaluating validation results."),
+  checks: z.array(z.object({
+    tool: z.string().describe("Tool or framework used for this check."),
+    passed: z.boolean().describe("Whether the check passed."),
+    summary: z.string().describe("Sanitized diagnostic summary for the check."),
+  }).describe("Result summary for an individual validation check.")).describe("Individual tool results from this attempt."),
+}).describe("Validation evidence recorded for one workflow attempt.")).describe("Validation evidence history, ordered by attempt.").optional();
 const contextSchema = z.object({
-  repositoryPath: z.string().optional(),
-  [PROJECT_VALIDATION_RETRIES]: z.number().optional(),
-  [QUALITY_REVIEW_SOURCE]: z.string().optional(),
-  [REQUEST_REVIEW_SOURCE]: z.string().optional(),
-  [PROJECT_VALIDATION_EVIDENCE]: projectValidationEvidenceSchema,
-});
+  repositoryPath: z.string().describe("Local filesystem path selected for the project.").optional(),
+  [PROJECT_VALIDATION_RETRIES]: z.number().describe("Number of validation retries already performed.").optional(),
+  [QUALITY_REVIEW_SOURCE]: z.string().describe("Working-tree fingerprint reviewed for code quality.").optional(),
+  [REQUEST_REVIEW_SOURCE]: z.string().describe("Working-tree fingerprint reviewed for request compliance.").optional(),
+  [PROJECT_VALIDATION_EVIDENCE]: projectValidationEvidenceSchema.describe("Recorded project validation evidence."),
+}).describe("Repository, review fingerprints, retry count, and validation history.");
 function validationEvidence(results: ProjectValidationResults, attempt: number): ProjectValidationEvidence {
   const checks: ProjectValidationEvidence["checks"] = [];
   if (results.compile) checks.push({ tool: results.compile.compiler, passed: results.compile.passed, summary: sanitizeDiagnosticText(results.compile.summary, 500) });

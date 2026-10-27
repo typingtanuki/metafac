@@ -5,8 +5,12 @@ import type { Action } from "../types.js";
 
 export const COMPILER_RESULT = "compilerResult";
 
-const inputSchema = z.object({ projectPath: z.string().optional(), compiler: z.enum(["tsc", "javac", "gradle"]).optional(), timeoutMs: z.number().optional() });
-const contextSchema = z.object({});
+const inputSchema = z.object({
+  projectPath: z.string().describe("Local filesystem path to the project to compile.").optional(),
+  compiler: z.enum(["tsc", "javac", "gradle"]).describe("Compiler or build tool to run instead of detecting the project tool.").optional(),
+  timeoutMs: z.number().describe("Maximum compiler runtime in milliseconds.").optional(),
+}).describe("Optional settings for compiling the project.");
+const contextSchema = z.object({}).describe("No workflow context fields are required.");
 
 export const compileProjectAction: Action<CompilerOptions, typeof inputSchema, typeof contextSchema> = {
   id: "compile-project",

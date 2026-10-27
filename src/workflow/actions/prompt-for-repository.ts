@@ -4,8 +4,12 @@ import type { PluginEntryMetadata } from "../../plugins/types.js";
 import type { Action } from "../types.js";
 import type { FactoryOptions } from "../steps/types.js";
 
-const inputSchema = z.object({ prompt: z.string().optional(), repositoryPath: z.string().optional(), commitPaths: z.array(z.string()).optional() });
-const contextSchema = z.object({ repositoryPath: z.string().optional() });
+const inputSchema = z.object({
+  prompt: z.string().describe("Additional instructions for choosing a repository.").optional(),
+  repositoryPath: z.string().describe("Local filesystem path of the repository to use.").optional(),
+  commitPaths: z.array(z.string().describe("Repository-relative path to include in the implementation commit.")).describe("Repository-relative paths to include in the implementation commit.").optional(),
+}).describe("Optional inputs used to select and carry the workflow repository.");
+const contextSchema = z.object({ repositoryPath: z.string().describe("Local filesystem path selected for the workflow.").optional() }).describe("Repository selection state carried between workflow actions.");
 export const REPOSITORY_PATH = "repositoryPath";
 
 export const promptForRepositoryAction: Action<FactoryOptions, typeof inputSchema, typeof contextSchema> = {

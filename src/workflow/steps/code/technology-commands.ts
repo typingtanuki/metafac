@@ -7,8 +7,8 @@ import { VALIDATED_SOURCE } from "../../metadata.js";
 import type { Action, Step } from "../../types.js";
 import type { FactoryOptions } from "../types.js";
 
-const inputSchema = z.object({ repositoryPath: z.string().optional() });
-const contextSchema = z.object({});
+const inputSchema = z.object({ repositoryPath: z.string().optional().describe("Filesystem path to the project where the command runs.") }).describe("Repository input for a technology validation command.");
+const contextSchema = z.object({}).describe("No workflow context is required to run the command.");
 
 function commandStep(command: TechnologyCommand, runtime: TechnologyCommandRuntime): Step<FactoryOptions> {
   const { name, description } = command;

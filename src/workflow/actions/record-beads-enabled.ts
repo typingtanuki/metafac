@@ -4,8 +4,12 @@ import type { Action } from "../types.js";
 import { BEADS_ENABLED } from "../metadata.js";
 import type { FactoryOptions } from "../steps/types.js";
 
-const inputSchema = z.object({ prompt: z.string().optional(), repositoryPath: z.string().optional(), commitPaths: z.array(z.string()).optional() });
-const emptySchema = z.object({});
+const inputSchema = z.object({
+  prompt: z.string().optional().describe("Optional feature prompt associated with this workflow."),
+  repositoryPath: z.string().optional().describe("Optional path to the workflow repository."),
+  commitPaths: z.array(z.string().describe("A path to include in the commit.")).optional().describe("Optional paths selected for committing."),
+}).describe("Optional workflow details accepted when recording Beads availability.");
+const emptySchema = z.object({}).describe("No workflow context values are required.");
 
 export const recordBeadsEnabledAction: Action<FactoryOptions, typeof inputSchema, typeof emptySchema> = {
   id: "record-beads-enabled",

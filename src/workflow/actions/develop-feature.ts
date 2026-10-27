@@ -18,18 +18,22 @@ export function implementationPrompt(prompt: string, feedback: string[], project
     : prompt;
 }
 
-const inputSchema = z.object({ prompt: z.string().optional(), repositoryPath: z.string().optional(), commitPaths: z.array(z.string()).optional() });
+const inputSchema = z.object({
+  prompt: z.string().describe("Feature request text to implement.").optional(),
+  repositoryPath: z.string().describe("Local filesystem path of the repository to modify.").optional(),
+  commitPaths: z.array(z.string().describe("Repository-relative path to include in the implementation commit.")).describe("Repository-relative paths to include in the implementation commit.").optional(),
+}).describe("Optional inputs specifying the feature request and repository.");
 const contextSchema = z.object({
-  repositoryPath: z.string().optional(),
-  featurePrompt: z.string().optional(),
-  [piModelKey(DEVELOPER_MODEL)]: piModelContextSchema,
-  [PROJECT_VALIDATION_FEEDBACK]: z.string().optional(),
-  [QUALITY_REVIEW_SOURCE]: z.string().optional(),
-  [REQUEST_REVIEW_SOURCE]: z.string().optional(),
-  [VALIDATED_SOURCE]: z.string().optional(),
-  qualityReviewFeedback: z.array(z.string()).optional(),
-  requestReviewFeedback: z.array(z.string()).optional(),
-});
+  repositoryPath: z.string().describe("Local filesystem path selected for the workflow.").optional(),
+  featurePrompt: z.string().describe("Original feature request text.").optional(),
+  [piModelKey(DEVELOPER_MODEL)]: piModelContextSchema.describe("Selected pi model used for feature implementation."),
+  [PROJECT_VALIDATION_FEEDBACK]: z.string().describe("Failures from project checks to address.").optional(),
+  [QUALITY_REVIEW_SOURCE]: z.string().describe("Working-tree fingerprint reviewed for code quality.").optional(),
+  [REQUEST_REVIEW_SOURCE]: z.string().describe("Working-tree fingerprint reviewed for feature-request compliance.").optional(),
+  [VALIDATED_SOURCE]: z.string().describe("Working-tree fingerprint validated by project checks.").optional(),
+  qualityReviewFeedback: z.array(z.string().describe("Individual code-quality review finding.")).describe("Code-quality feedback to address.").optional(),
+  requestReviewFeedback: z.array(z.string().describe("Individual feature-request compliance finding.")).describe("Request-compliance feedback to address.").optional(),
+}).describe("Feature request, selected model, and prior review and validation state.");
 
 export const developFeatureAction: Action<FactoryOptions, typeof inputSchema, typeof contextSchema> = {
   id: "develop-feature",

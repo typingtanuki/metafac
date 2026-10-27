@@ -25,16 +25,34 @@ const chooseExistingFinding: DuplicateChoice = async (finding, existing) => sele
 });
 
 const inputSchema = z.object({
-  repositoryPath: z.string().optional(),
-  bead: z.object({ id: z.string(), title: z.string(), description: z.string(), acceptance_criteria: z.string().optional(), design: z.string().optional() }).optional(),
-  findings: z.array(z.object({ title: z.string(), description: z.string() })).optional(),
-});
+  repositoryPath: z.string().describe("Local filesystem path to the repository for creating finding beads.").optional(),
+  bead: z.object({
+    id: z.string().describe("Identifier of the reviewed Beads issue."),
+    title: z.string().describe("Title of the reviewed Beads issue."),
+    description: z.string().describe("Description of the reviewed Beads issue."),
+    acceptance_criteria: z.string().describe("Acceptance criteria recorded on the reviewed Beads issue.").optional(),
+    design: z.string().describe("Design details recorded on the reviewed Beads issue.").optional(),
+  }).describe("Reviewed Beads issue associated with the findings.").optional(),
+  findings: z.array(z.object({
+    title: z.string().describe("Title of a review finding."),
+    description: z.string().describe("Details of a review finding."),
+  }).describe("Finding to create as a linked bead.")).describe("Findings supplied directly to this action.").optional(),
+}).describe("Optional repository, reviewed bead, and finding inputs.");
 const contextSchema = z.object({
-  reviewRepositoryPath: z.string().optional(),
-  closedBead: z.object({ id: z.string(), title: z.string(), description: z.string(), acceptance_criteria: z.string().optional(), design: z.string().optional() }).optional(),
-  reviewFindings: z.array(z.object({ title: z.string(), description: z.string() })).optional(),
-  findingBeadIds: z.array(z.string()).optional(),
-});
+  reviewRepositoryPath: z.string().describe("Repository path selected for the review.").optional(),
+  closedBead: z.object({
+    id: z.string().describe("Identifier of the reviewed Beads issue."),
+    title: z.string().describe("Title of the reviewed Beads issue."),
+    description: z.string().describe("Description of the reviewed Beads issue."),
+    acceptance_criteria: z.string().describe("Acceptance criteria recorded on the reviewed Beads issue.").optional(),
+    design: z.string().describe("Design details recorded on the reviewed Beads issue.").optional(),
+  }).describe("Closed Beads issue associated with the findings.").optional(),
+  reviewFindings: z.array(z.object({
+    title: z.string().describe("Title of a review finding."),
+    description: z.string().describe("Details of a review finding."),
+  }).describe("Finding discovered by review.")).describe("Findings carried from the review action.").optional(),
+  findingBeadIds: z.array(z.string().describe("Identifier of a linked finding bead.")).describe("Finding bead identifiers already recorded for this workflow.").optional(),
+}).describe("Repository, reviewed issue, and finding state carried through the workflow.");
 
 export function createFindingBeadsAction(chooseExisting: DuplicateChoice = chooseExistingFinding): Action<ReviewBeadOptions, typeof inputSchema, typeof contextSchema> {
   return {

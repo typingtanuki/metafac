@@ -6,17 +6,17 @@ import { runPullRequestOperation, type PullRequestOptions } from "../../integrat
 export const PULL_REQUEST_RESULT = "pullRequestResult";
 export const PULL_REQUEST_CHECK_STATUS = "pullRequestCheckStatus";
 const inputSchema = z.object({
-  repositoryPath: z.string(),
-  provider: z.literal("github").optional(),
-  title: z.string().optional(),
-  body: z.string().optional(),
-  base: z.string().optional(),
-  head: z.string().optional(),
-  pullRequestId: z.string().optional(),
-  mergeMethod: z.enum(["merge", "squash", "rebase"]).optional(),
-  timeoutMs: z.number().optional(),
-});
-const contextSchema = z.object({});
+  repositoryPath: z.string().describe("Path to the Git repository containing the pull request."),
+  provider: z.literal("github").optional().describe("Optional pull request provider; only GitHub is supported."),
+  title: z.string().optional().describe("Optional title for a pull request being created."),
+  body: z.string().optional().describe("Optional description for a pull request being created."),
+  base: z.string().optional().describe("Optional target branch for a pull request."),
+  head: z.string().optional().describe("Optional source branch for a pull request."),
+  pullRequestId: z.string().optional().describe("Optional provider-specific pull request identifier."),
+  mergeMethod: z.enum(["merge", "squash", "rebase"]).optional().describe("Optional method used to merge the pull request."),
+  timeoutMs: z.number().optional().describe("Optional operation timeout in milliseconds."),
+}).describe("Inputs for a pull request provider operation.");
+const contextSchema = z.object({}).describe("No workflow context values are required.");
 type Operation = "create" | "read" | "checks" | "merge";
 
 function action(operation: Operation, id: string, title: string, description: string): Action<PullRequestOptions, typeof inputSchema, typeof contextSchema> {

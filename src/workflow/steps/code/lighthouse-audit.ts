@@ -3,8 +3,8 @@ import type { Step, Action } from "../../types.js";
 import { runConfiguredLighthouse } from "../../../integrations/lighthouse.js";
 import type { FactoryOptions } from "../types.js";
 
-const inputSchema = z.object({ repositoryPath: z.string().optional() });
-const contextSchema = z.object({});
+const inputSchema = z.object({ repositoryPath: z.string().optional().describe("Optional filesystem path to the repository being audited.") }).describe("Optional repository input for the Lighthouse audit.");
+const contextSchema = z.object({}).describe("No workflow context is required for this audit.");
 const lighthouseAction: Action<FactoryOptions, typeof inputSchema, typeof contextSchema> = {
   id: "run-lighthouse-audit",
   inputSchema,

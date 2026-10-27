@@ -23,7 +23,7 @@ import type { Workflow } from "metafac/workflow/types";
 import { runWorkflow } from "metafac/workflow/runner";
 ```
 
-Each workflow `Step` is a graph node; executable `Action`s and `Check`s use the same contract as plugin entries: stable `id`, Zod `inputSchema` and `contextSchema`, synchronous `describe()` metadata, and `run(input, context, runtime?)` or `evaluate(input, context)`. Input schemas describe workflow inputs; context schemas describe metadata values. Actions update workflow metadata through `runtime.workflowContext`; checks are pure. A conditional edge uses `{ check, onPass, onFailure }`. Every target must exist, metadata consumers must follow producers, and retry cycles must be bounded.
+Each workflow `Step` is a graph node; executable `Action`s and `Check`s use the same contract as plugin entries: stable `id`, Zod `inputSchema` and `contextSchema`, synchronous `describe()` metadata, and `run(input, context, runtime?)` or `evaluate(input, context)`. Input schemas describe workflow inputs; context schemas describe metadata values. Add concise `.describe()` text to each schema root and property, explaining accepted values, formats, units, and metadata sources; generated JSON Schema preserves these details for agent-facing context. Actions update workflow metadata through `runtime.workflowContext`; checks are pure. A conditional edge uses `{ check, onPass, onFailure }`. Every target must exist, metadata consumers must follow producers, and retry cycles must be bounded.
 
 Do not copy Metafac integration code into the workflow. Import its exported utility instead. Keep top-level workflow module initialization free of side effects; execute only when the caller explicitly chooses to run the graph.
 

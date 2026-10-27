@@ -8,8 +8,11 @@ export const TCP_PROBE = "tcpProbe";
 export type DnsOptions = { hostname: string; timeoutMs?: number };
 export type TcpOptions = { host: string; port: number; timeoutMs?: number };
 
-const dnsInputSchema = z.object({ hostname: z.string(), timeoutMs: z.number().optional() });
-const emptyContextSchema = z.object({});
+const dnsInputSchema = z.object({
+  hostname: z.string().describe("Hostname to resolve through DNS."),
+  timeoutMs: z.number().describe("Maximum DNS lookup duration in milliseconds.").optional(),
+}).describe("Hostname and optional timeout for a DNS lookup.");
+const emptyContextSchema = z.object({}).describe("No workflow context fields are required.");
 
 export const probeDnsAction: Action<DnsOptions, typeof dnsInputSchema, typeof emptyContextSchema> = {
   id: "probe-dns",
@@ -25,8 +28,11 @@ export const probeDnsAction: Action<DnsOptions, typeof dnsInputSchema, typeof em
   },
 };
 
-const tcpInputSchema = z.object({ host: z.string(), port: z.number().int(), timeoutMs: z.number().optional() });
-
+const tcpInputSchema = z.object({
+  host: z.string().describe("Hostname or IP address of the TCP service."),
+  port: z.number().int().describe("TCP destination port number."),
+  timeoutMs: z.number().describe("Maximum connection attempt duration in milliseconds.").optional(),
+}).describe("TCP destination and optional connection timeout.");
 export const probeTcpAction: Action<TcpOptions, typeof tcpInputSchema, typeof emptyContextSchema> = {
   id: "probe-tcp",
   inputSchema: tcpInputSchema,

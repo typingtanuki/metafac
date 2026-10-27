@@ -6,12 +6,12 @@ export const HOST_DIAGNOSTICS = "hostDiagnostics";
 
 export type ProcessLimitOptions = { maximumProcesses: number };
 
-const emptySchema = z.object({});
+const emptySchema = z.object({}).describe("No input fields are required to collect host diagnostics.");
 
 export const collectHostDiagnosticsAction: Action<object, typeof emptySchema, typeof emptySchema> = {
   id: "collect-host-diagnostics",
   inputSchema: emptySchema,
-  contextSchema: z.object({}),
+  contextSchema: z.object({}).describe("No workflow context fields are required to collect host diagnostics."),
   describe(): PluginEntryMetadata {
     return {
       title: "Collect host diagnostics",

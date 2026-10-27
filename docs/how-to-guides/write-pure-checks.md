@@ -5,14 +5,22 @@
 ## Keep effects out of checks
 
 Checks must not write files, run state-changing commands, mutate input, or update metadata. Put result-producing work in an action, then have the check inspect the stored result. Its input and context schemas declare the properties it needs from workflow input and metadata; the runner projects and validates those values before calling `evaluate(input, context)`.
+Give each input/context schema and each property a concise `.describe()` string. Explain value meaning, units, format, and the source of metadata values; generated JSON Schema preserves these details for agent-facing operation context.
+
 
 ```ts
 import { z } from "zod";
 import type { Check } from "../../workflow/types.js";
 import { DISK_USAGE } from "../../workflow/actions/system-resources.js";
 
-const inputSchema = z.object({ minimumAvailableBytes: z.number().int().nonnegative() });
-const contextSchema = z.object({ [DISK_USAGE]: z.object({ availableBytes: z.number() }) });
+const inputSchema = z.object({
+  minimumAvailableBytes: z.number().int().nonnegative().describe("Minimum number of available bytes required to pass."),
+}).describe("Threshold used to evaluate collected disk capacity.");
+const contextSchema = z.object({
+  [DISK_USAGE]: z.object({
+    availableBytes: z.number().describe("Filesystem bytes available to non-privileged processes."),
+  }).describe("Disk-capacity snapshot collected earlier in the workflow."),
+}).describe("Metadata values used by the disk-capacity check.");
 
 export const enoughDiskSpaceCheck: Check<object, typeof inputSchema, typeof contextSchema> = {
   id: "minimum-available-disk-space",

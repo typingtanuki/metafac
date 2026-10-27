@@ -10,25 +10,29 @@ import { sanitizeDiagnosticText } from "../../integrations/process-diagnostics.j
 import { subscribeToPiProgress } from "./pi-progress.js";
 import type { FactoryOptions } from "../steps/types.js";
 
-const inputSchema = z.object({ prompt: z.string().optional(), repositoryPath: z.string().optional(), commitPaths: z.array(z.string()).optional() });
+const inputSchema = z.object({
+  prompt: z.string().optional().describe("Optional feature prompt to evaluate."),
+  repositoryPath: z.string().optional().describe("Optional path to the project repository."),
+  commitPaths: z.array(z.string().describe("A path selected for committing.")).optional().describe("Optional paths selected for committing."),
+}).describe("Optional workflow inputs for reviewing feature implementation.");
 const contextSchema = z.object({
-  repositoryPath: z.string().optional(),
-  featurePrompt: z.string().optional(),
-  [piModelKey(REVIEWER_MODEL)]: piModelContextSchema,
-  [QUALITY_REVIEW_FEEDBACK]: z.array(z.string()).optional(),
-  [REQUEST_REVIEW_FEEDBACK]: z.array(z.string()).optional(),
-  [QUALITY_REVIEW_SOURCE]: z.string().optional(),
-  [REQUEST_REVIEW_SOURCE]: z.string().optional(),
+  repositoryPath: z.string().optional().describe("Repository path available from workflow context."),
+  featurePrompt: z.string().optional().describe("Feature requirements prompt being reviewed."),
+  [piModelKey(REVIEWER_MODEL)]: piModelContextSchema.describe("Selected model context used for review."),
+  [QUALITY_REVIEW_FEEDBACK]: z.array(z.string().describe("Feedback from a quality review attempt.")).optional().describe("Optional feedback from quality review attempts."),
+  [REQUEST_REVIEW_FEEDBACK]: z.array(z.string().describe("Feedback from a request review attempt.")).optional().describe("Optional feedback from request review attempts."),
+  [QUALITY_REVIEW_SOURCE]: z.string().optional().describe("Source fingerprint associated with the quality review."),
+  [REQUEST_REVIEW_SOURCE]: z.string().optional().describe("Source fingerprint associated with the request review."),
   [REVIEW_OUTCOMES]: z.array(z.object({
-    scope: z.enum(["quality", "request"]),
-    attempt: z.number(),
-    decision: z.enum(["approved", "changes-required"]),
-    sourceFingerprint: z.string(),
-    sourceStable: z.boolean(),
-    summary: z.string(),
-  })).optional(),
-  [REVIEW_RETRIES]: z.number().optional(),
-});
+    scope: z.enum(["quality", "request"]).describe("Review category."),
+    attempt: z.number().describe("One-based review attempt number."),
+    decision: z.enum(["approved", "changes-required"]).describe("Outcome of the review attempt."),
+    sourceFingerprint: z.string().describe("Fingerprint of the source reviewed."),
+    sourceStable: z.boolean().describe("Whether the source remained unchanged during review."),
+    summary: z.string().describe("Summary of the review outcome."),
+  }).describe("Outcome record for one review attempt.")).optional().describe("Optional history of review outcomes."),
+  [REVIEW_RETRIES]: z.number().optional().describe("Optional number of review retries recorded."),
+}).describe("Context containing feature review inputs and prior review state.");
 
 export const reviewFeatureAction = (
   scope: "quality" | "request" = "request",

@@ -12,13 +12,27 @@ const confirmFindings: ConfirmFindings = async (findings) => confirm({
 });
 
 const inputSchema = z.object({
-  repositoryPath: z.string().optional(),
-  bead: z.object({ id: z.string(), title: z.string(), description: z.string(), acceptance_criteria: z.string().optional(), design: z.string().optional() }).optional(),
-  findings: z.array(z.object({ title: z.string(), description: z.string() })).optional(),
-});
-const findingsContextSchema = z.object({ reviewFindings: z.array(z.object({ title: z.string(), description: z.string() })).optional() });
-const findingsApprovedContextSchema = findingsContextSchema.extend({ findingsApproved: z.boolean().optional() });
-const emptyContextSchema = z.object({});
+  repositoryPath: z.string().describe("Local filesystem path to the repository for creating follow-up beads.").optional(),
+  bead: z.object({
+    id: z.string().describe("Identifier of the reviewed Beads issue."),
+    title: z.string().describe("Title of the reviewed Beads issue."),
+    description: z.string().describe("Description of the reviewed Beads issue."),
+    acceptance_criteria: z.string().describe("Acceptance criteria recorded on the reviewed Beads issue.").optional(),
+    design: z.string().describe("Design details recorded on the reviewed Beads issue.").optional(),
+  }).describe("Reviewed Beads issue associated with these findings.").optional(),
+  findings: z.array(z.object({
+    title: z.string().describe("Title of a review finding."),
+    description: z.string().describe("Details of a review finding."),
+  }).describe("Review finding to approve or create.")).describe("Findings supplied directly to this action.").optional(),
+}).describe("Optional inputs identifying the repository, reviewed bead, and findings.");
+const findingsContextSchema = z.object({
+  reviewFindings: z.array(z.object({
+    title: z.string().describe("Title of a review finding."),
+    description: z.string().describe("Details of a review finding."),
+  }).describe("Review finding discovered by review.")).describe("Findings carried from the review action.").optional(),
+}).describe("Review findings available in workflow context.");
+const findingsApprovedContextSchema = findingsContextSchema.extend({ findingsApproved: z.boolean().describe("Whether the operator approved creating follow-up beads.").optional() }).describe("Review findings and the operator's approval state.");
+const emptyContextSchema = z.object({}).describe("No workflow context fields are required.");
 
 export const findingsExist: Check<ReviewBeadOptions, typeof inputSchema, typeof findingsContextSchema> = {
   id: "findings-exist",

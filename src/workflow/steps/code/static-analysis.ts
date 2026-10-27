@@ -4,8 +4,8 @@ import type { Action, Check, Step } from "../../types.js";
 import { checkMetadata } from "../../checks/contract.js";
 
 export const STATIC_ANALYSIS_RESULT = "staticAnalysisResult";
-const inputSchema = z.object({ repositoryPath: z.string().optional() });
-const actionContextSchema = z.object({});
+const inputSchema = z.object({ repositoryPath: z.string().optional().describe("Filesystem path to the repository where the analysis command runs.") }).describe("Repository input for the static analysis command.");
+const actionContextSchema = z.object({}).describe("No workflow context is required to run static analysis.");
 
 export function createStaticAnalysisStep(command: StaticAnalysisCommand, runtime: StaticAnalysisRuntime = {}): Step<StaticAnalysisOptions> {
   const operationId = command.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -30,11 +30,11 @@ export function createStaticAnalysisStep(command: StaticAnalysisCommand, runtime
     },
   };
   const checkContextSchema = z.object({ [STATIC_ANALYSIS_RESULT]: z.object({
-    tool: z.string(),
-    passed: z.boolean(),
-    exitCode: z.number(),
-    summary: z.string(),
-  }) });
+    tool: z.string().describe("Name of the static analysis tool that ran."),
+    passed: z.boolean().describe("Whether the analysis command succeeded."),
+    exitCode: z.number().describe("Process exit status returned by the tool."),
+    summary: z.string().describe("Human-readable summary of the analysis result."),
+  }).describe("Result metadata recorded by the static analysis action.") }).describe("Workflow metadata consumed by the static analysis check.");
   const check: Check<StaticAnalysisOptions, typeof inputSchema, typeof checkContextSchema> = {
     id: `static-analysis-${operationId}-passed`,
     inputSchema,

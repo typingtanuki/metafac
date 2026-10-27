@@ -28,8 +28,10 @@ The package's default entrypoint export is a `MetafacPlugin` from `metafac/plugi
 import { z } from "zod";
 import type { MetafacCheck, MetafacPlugin, MetafacStep } from "metafac/plugins";
 
-const textInput = z.strictObject({ text: z.string() });
-const emptyContext = z.strictObject({});
+const textInput = z.strictObject({
+  text: z.string().describe("Text to count or search."),
+}).describe("Input for the text operation.");
+const emptyContext = z.strictObject({}).describe("No additional runtime context is required.");
 
 const wordCount: MetafacStep<typeof textInput, typeof emptyContext> = {
   id: "word-count",
@@ -91,6 +93,6 @@ API version 2 is the first supported contract; API v1 was a private pre-release 
 
 ## Generated capability context
 
-`metafac prime` imports each installed, user-trusted, API-compatible package and calls each entry's `describe()` method. It converts each step/check's Zod input and context schemas to JSON Schema. The default Markdown output summarizes purpose, input/context/result schemas, effects, credential/tool requirements, invocation guidance, and documentation links; `metafac prime --json` emits the complete generated schemas and examples. The prime context format is version 2. Markdown is limited to 128 KiB and JSON to 1 MiB; output over either limit fails rather than silently truncating descriptors.
+`metafac prime` imports each installed, user-trusted, API-compatible package and calls each entry's `describe()` method. It converts each step/check's Zod input and context schemas to JSON Schema. The default Markdown output summarizes purpose, input/context/result schemas with their Zod descriptions, effects, credential/tool requirements, invocation guidance, and documentation links; `metafac prime --json` emits the complete generated schemas and examples. The prime context format is version 2. Markdown is limited to 128 KiB and JSON to 1 MiB; output over either limit fails rather than silently truncating descriptors.
 
 Priming never calls a step's `run()` or a check's `evaluate()`. Importing a trusted package and calling `describe()` still execute arbitrary JavaScript with the user's permissions; there is no sandbox. Generated descriptions are metadata, not authorization. A host must validate inputs and context and authorize effects independently.

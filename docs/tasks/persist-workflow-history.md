@@ -17,3 +17,14 @@ The runner now creates a persistent `WorkflowContext` with run identity, timesta
 - Records are atomically updated under `~/.software-factory/runs/` by default (override with `SOFTWARE_FACTORY_RUNS_DIR`), private to the user, and capped at 100. These paths remain intentional; no migration is planned.
 - Prompts, model runtime objects, and arbitrary metadata are excluded; only the selected provider/model identifier is retained, and common credential patterns are redacted from truncated error messages.
 - Persistence failures warn and do not change workflow outcomes by default. `runWorkflow(..., { persistenceFailurePolicy: "required" })` rejects on run-history or action-checkpoint failures; successful records include the selected policy. Required mode cannot undo external side effects already performed by the failing action.
+
+## Durability boundary
+
+Run files are bounded, per-user diagnostic snapshots, not an audit ledger, event log, artifact store, or resumable execution record. `PersistedWorkflowRun` is the JSON record contract. It retains run identity and outcome, timestamps, step attempt statuses/errors, the workflow-definition fingerprint, the selected persistence policy, and an allowlisted metadata subset.
+
+- **Workflow/source identity:** the workflow fingerprint identifies the graph shape. Review and validation actions may record source fingerprints and whether the source remained stable; they do not pin every dependency, tool version, or external system state.
+- **Inputs and outputs:** raw workflow inputs and arbitrary step outputs are not persisted. Only explicitly allowlisted metadata survives, including selected Beads/task-tracker/commit references, model provider/model identifiers, review outcomes, and validation evidence.
+- **Authorization and outcome:** recorded review decisions describe the supported review stages, not a general operator authorization. Workflow and step statuses describe the latest observed result, not proof that every external side effect completed exactly once.
+- **Secrets and retention:** prompts, model runtime objects, reviewer feedback, arbitrary metadata, and credentials are excluded; diagnostic errors are redacted and truncated. The local store retains at most 100 runs.
+
+Cross-process lookup on the same user account is supported for diagnosis. Cross-machine/audit retention, portable artifacts, and restart/resume are not requirements; therefore no storage port, append-only event contract, or generic artifact contract is added. If those requirements change, define a separate versioned storage and artifact contract with explicit idempotency and recovery semantics rather than expanding this snapshot.

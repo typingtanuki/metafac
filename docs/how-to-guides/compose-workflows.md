@@ -73,6 +73,8 @@ Required mode rejects the run on the first persistence failure, including failur
 
 Run files remain intentionally under `~/.software-factory/runs/` by default; set `SOFTWARE_FACTORY_RUNS_DIR` to choose another directory. This preserves the existing per-user location and deployment override; no storage-path migration is required.
 
+The stored value is a bounded diagnostic snapshot, not an audit ledger or resumable checkpoint: raw inputs and arbitrary outputs are excluded, and no generic artifact or operator-authorization record is created. See the [durability boundary](../tasks/persist-workflow-history.md#durability-boundary) before treating run history as evidence for external side effects.
+
 ## Adapt a documented sample
 
 The [feature workflow sample](../reference/workflows/feature-workflows.md) composes model-backed implementation, review, validation, and release steps. The [closed-bead review sample](../reference/workflows/review-closed-bead.md) composes repository review and approval steps. They are documentation examples, not registered production workflows. Adapt them in the agent's task context and use only the stages and side effects the task requires.

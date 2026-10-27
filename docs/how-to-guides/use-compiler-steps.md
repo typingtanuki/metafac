@@ -8,7 +8,7 @@
 
 Detection prefers Gradle files (`build.gradle` or `build.gradle.kts`), then `tsconfig.json`, then Java sources. Gradle runs the wrapper's `build` task via its wrapper JAR when available, or an installed `gradle` executable otherwise. TypeScript runs `tsc --noEmit --project tsconfig.json`, so it does not write generated output. Plain Java sources compile with `javac` into a temporary directory that is removed afterward.
 
-This is a reusable integration. The registered feature workflows currently run only their explicitly named technology commands; they do not automatically invoke this compiler step.
+This integration does not run automatically. A caller must choose it explicitly and compose `compileProjectStep` in its own workflow.
 
 ## Before using it
 

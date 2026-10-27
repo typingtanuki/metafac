@@ -16,7 +16,7 @@ const analysis = createStaticAnalysisStep({
 });
 ```
 
-Pass the step in a composed workflow's `steps` list and set its `next` edge to the appropriate next step. It is reusable and is not automatically added to the registered feature workflows. Treat the executable and argument list as trusted workflow configuration; they are passed as separate arguments, not shell text.
+Pass the step in a composed workflow's `steps` list and set its `next` edge to the appropriate next step. This step runs only when a caller explicitly includes it. Treat the executable and argument list as trusted workflow configuration; they are passed as separate arguments, not shell text.
 
 ## Technology examples
 

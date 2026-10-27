@@ -17,7 +17,7 @@ Add a `containerCheck` section to the target repository's `.software-factory.jso
 
 The factory auto-detects Docker first, then Podman. To select one explicitly, set `"provider": "docker"` or `"provider": "podman"`. The configured image is run with the repository mounted at `/workspace`, which is also the working directory. The command is passed as an argument array directly to the container runtime; no host shell is used.
 
-When `containerCheck` is composed through the project-validation action, a successful command passes and a non-zero result fails validation with bounded evidence. The registered technology feature workflows do not automatically include this container check. Runtime detection and execution are timeout-bounded (two minutes by default, five-minute maximum). If `containerCheck` is omitted, no container runtime is required.
+When `containerCheck` is composed through the project-validation action, a successful command passes and a non-zero result fails validation with bounded evidence. This check runs only when a caller explicitly includes and configures it. Runtime detection and execution are timeout-bounded (two minutes by default, five-minute maximum). If `containerCheck` is omitted, no container runtime is required.
 
 ## Trust and side effects
 

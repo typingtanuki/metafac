@@ -12,7 +12,7 @@
 
 Install the selected runner or build tool in the project or on `PATH`. The default timeout is 60 seconds; the maximum is five minutes.
 
-This reusable integration is separate from the registered feature workflows, which each declare their own explicit technology commands.
+This integration is opt-in. A caller chooses whether to run it and composes it into their own workflow.
 
 ## Handle results
 

@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "files": ["dist", "agent/skills/metafac", "agent/skills/metafac-workflow-author"],
+  "files": [
+    "dist",
+    "agent/skills/metafac",
+    "agent/skills/metafac-workflow-author"
+  ],
   "exports": {
     "./workflow/*": {
       "types": "./dist/workflow/*.d.ts",
@@ -14,6 +18,11 @@
       "types": "./dist/integrations/*.d.ts",
       "import": "./dist/integrations/*.js",
       "require": "./dist/integrations/*.js"
+    },
+    "./plugins": {
+      "types": "./dist/plugins/index.d.ts",
+      "import": "./dist/plugins/index.js",
+      "require": "./dist/plugins/index.js"
     }
   },
   "scripts": {
@@ -25,7 +34,8 @@
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.4.0",
-    "@inquirer/prompts": "^8.7.4"
+    "@inquirer/prompts": "^8.7.4",
+    "ajv": "^8.20.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
@@ -38,7 +48,6 @@
     "file:../../minimatch@10.2.6/node_modules/minimatch": true,
     "file:../../undici@8.10.2/node_modules/undici": true,
     "file:../../balanced-match@4.0.4/node_modules/balanced-match": true,
-    "file:../../lru-cache@11.5.3/node_modules/lru-cache": true,
     "file:../../../@google+genai@2.21.0/node_modules/@google/genai": true
   }
 }

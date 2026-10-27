@@ -1,11 +1,14 @@
-# Utility and workflow sample reference
+# Utility, workflow, and plugin reference
 
-Metafac is a utility library; it has no CLI entrypoint, registered workflow catalog, or built-in workflow compositions. Import operations from `metafac/integrations/*` and compose task-specific graphs from `metafac/workflow/*` when sequencing is useful.
+Metafac provides direct utility APIs, caller-owned workflow composition, and a versioned API for third-party plugin steps/checks. It does not select or run a default workflow.
 
 ## Agent capability index
 
-The [capability index](capabilities.md) maps common agent tasks to direct imports, inputs, results, effects, credentials, and failure behavior.
+The [capability index](capabilities.md) maps current bundled utilities to imports, inputs, results, effects, credentials, and failure behavior.
 
+## Third-party plugin API
+
+See the [plugin API](plugin-api.md) and [authoring guide](../how-to-guides/publish-plugins.md) to implement standalone steps and pure checks as npm packages. The API is available in this checkout; the CLI install lifecycle and generated context remain in progress on the [roadmap](../PLUGIN_SYSTEM_ROADMAP.md). Skills do not carry an enumerated plugin catalog.
 
 ## Workflow samples
 
@@ -19,6 +22,8 @@ These compositions are documentation samples, not package defaults. Adapt them i
 ## Reusable workflow steps
 
 Step declarations under `metafac/workflow/steps/` can be composed with the generic `Workflow<T>` and `runWorkflow` APIs. Check their documented requirements before using them.
+
+## Reusable workflow step references
 
 | Category | Step | Purpose | Reference |
 | --- | --- | --- | --- |
@@ -45,7 +50,7 @@ Step declarations under `metafac/workflow/steps/` can be composed with the gener
 
 ## Workflow adapter families
 
-Workflow adapters provide optional Actions, Checks, and lifecycle Steps over the directly callable integrations. They do not require the built-in runner for the underlying operation; import contracts from `metafac/workflow/*` only when composing a graph.
+Workflow adapters are optional Actions, Checks, and lifecycle Steps over direct operations; they do not replace the standalone plugin API.
 
 | Category | Adapters | Purpose | Reference |
 | --- | --- | --- | --- |
@@ -58,7 +63,6 @@ Workflow adapters provide optional Actions, Checks, and lifecycle Steps over the
 | workflow actions/checks | SSH actions and readiness check | Execute a declared remote command or transfer files with strict SSH settings. | [SSH example](../../examples/ssh-workflow.ts); [direct capability contract](capabilities.md). |
 
 ## Direct integration guides
-
 
 - [Mutation retries and recovery](mutation-retries.md)
 - [Task trackers](../how-to-guides/use-task-tracker-steps.md)
@@ -73,4 +77,4 @@ Workflow adapters provide optional Actions, Checks, and lifecycle Steps over the
 - [Container checks](../how-to-guides/use-container-checks.md)
 - [Lighthouse](../how-to-guides/use-lighthouse.md)
 
-Keep reference pages aligned with exported utility modules and documented samples. There is no workflow catalog to register or synchronize.
+See the [capability index](capabilities.md), [workflow samples](workflows/feature-workflows.md), and [library API](library-api.md) for direct integrations and adapters.

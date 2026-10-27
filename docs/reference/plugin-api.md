@@ -1,0 +1,65 @@
+# Plugin API
+
+Metafac plugins publish reusable steps and checks as npm packages. A plugin operation is independently callable; it does not require `WorkflowContext`. Workflow adapters remain optional and belong around the same operation.
+
+## Package contract
+
+Declare the package identity and API entry point in `package.json`:
+
+```json
+{
+  "name": "@acme/metafac-plugin-example",
+  "version": "1.0.0",
+  "type": "module",
+  "metafac": {
+    "apiVersion": 1,
+    "entrypoint": "./dist/index.js"
+  }
+}
+```
+
+The package's default entrypoint export is a `MetafacPlugin` from `metafac/plugins`. Entry IDs are lowercase local identifiers; Metafac namespaces them using the canonical package name as `<package-name>#<entry-id>`.
+
+```ts
+import type { MetafacPlugin } from "metafac/plugins";
+
+const plugin = {
+  apiVersion: 1,
+  steps: [{
+    id: "word-count",
+    describe: () => ({
+      title: "Count words",
+      summary: "Count non-empty words in text.",
+      description: "Counts whitespace-separated words without external I/O.",
+      inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"], additionalProperties: false },
+      resultSchema: { type: "object", properties: { wordCount: { type: "integer", minimum: 0 } }, required: ["wordCount"], additionalProperties: false },
+      effects: ["read-only"],
+      credentials: [],
+      requiredTools: []
+    }),
+    run: ({ text }: { text: string }) => ({ wordCount: text.trim() ? text.trim().split(/\\s+/u).length : 0 })
+  }],
+  checks: [{
+    id: "has-words",
+    describe: () => ({
+      title: "Check for words",
+      summary: "Check whether text contains at least one word.",
+      description: "A pure text check.",
+      inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"], additionalProperties: false },
+      resultSchema: { type: "boolean" },
+      effects: ["read-only"],
+      credentials: [],
+      requiredTools: []
+    }),
+    evaluate: ({ text }: { text: string }) => text.trim().length > 0
+  }]
+} satisfies MetafacPlugin;
+
+export default plugin;
+```
+
+A step's `run(input, runtime?)` receives serializable input and an optional `AbortSignal`/working directory. A check's `evaluate(input)` is a pure evaluator and receives no workflow context or runtime. Both return a value matching `resultSchema`; input and result schemas use JSON Schema Draft 2020-12. `describe()` is synchronous, deterministic, bounded, credential-free, and side-effect-free by contract. Calling it still executes trusted JavaScript in-process; Metafac does not sandbox plugins.
+
+Descriptions are the source of context metadata. They include a title, summary, detailed description, input/result schemas, declared effects, credential names, required tools, optional examples, and an optional HTTPS documentation URL. Effect metadata communicates risk but does not grant permission. The host must validate input and output and authorize effects independently.
+
+The exported `validatePluginDefinition(packageName, plugin)` validates API version, entry IDs, operations, descriptions, and schemas, returning namespaced entries with input/result validators. It does not load packages, establish trust, authorize effects, or run the entries. For package validation and local development workflow, see [Plugin package validation and publishing](../how-to-guides/publish-plugins.md).

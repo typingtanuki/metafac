@@ -1,6 +1,6 @@
 # Metafac plugin-system roadmap
 
-**Status:** reviewed implementation contract; implementation not started.
+**Status:** phases 0–1 complete; plugin API v1 is implemented. Package validation, installer, and generated `prime` context remain.
 
 ## Goal
 

@@ -1,10 +1,9 @@
 # Library API
 
-Metafac is consumed as a TypeScript library. Its package export map exposes subpaths under `metafac/integrations/*` and `metafac/workflow/*`; there is no root CLI entrypoint, default workflow, or registered workflow catalog.
+Metafac is consumed as a TypeScript library. Its package export map exposes `metafac/integrations/*`, `metafac/workflow/*`, and `metafac/plugins`. The plugin module defines standalone step/check contracts and descriptor validation; package validation and CLI install/context generation are still in progress (see the [plugin-system roadmap](../PLUGIN_SYSTEM_ROADMAP.md)).
 
-See the [agent capability index](capabilities.md) for task-oriented entry points, input/result summaries, side effects, and credential requirements.
+See the [agent capability index](capabilities.md) for task-oriented entry points, input/result summaries, side effects, and credential requirements, and the [plugin API](plugin-api.md) for third-party plugin authoring.
 `agentToolContracts` is a selected set of tool-boundary schemas, not a complete registry or dispatcher for every integration. Hosts must wire operations, enforce authorization, and validate results; its effect and credential metadata are hints, not grants.
-
 
 ## Use a focused integration
 
@@ -20,8 +19,9 @@ Integrations return typed data and own process/API details. Review each module's
 
 Workflow types, steps, actions, checks, and `runWorkflow` support caller-owned graphs when operations require explicit ordering, state, or conditional transitions. See [Compose workflows from utilities](../how-to-guides/compose-workflows.md) for a runnable graph sample and the [feature](workflows/feature-workflows.md) and [closed-bead review](workflows/review-closed-bead.md) composition samples.
 
-A direct integration call is preferable when sequencing adds no useful behavior. Graphs are never selected or executed automatically.
+Plugin steps/checks are regular TypeScript operations with serializable inputs and structured results; their optional workflow adapters do not own the underlying behavior. See the [plugin API reference](plugin-api.md).
 
+A direct integration call is preferable when sequencing adds no useful behavior. Graphs are never selected or executed automatically.
 
 ## Testing integrations
 

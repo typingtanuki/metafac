@@ -66,7 +66,16 @@ A step's `run(input, runtime?)` receives serializable input and an optional `Abo
 Descriptions are the source of context metadata. They include a title, summary, detailed description, input/result schemas, declared effects, credential names, required tools, optional examples, and an optional HTTPS documentation URL. Effect metadata communicates risk but does not grant permission. The host must validate input and output and authorize effects independently.
 
 `validatePluginDefinition(packageName, plugin)` validates API version, entry IDs, operations, descriptions, and schemas, returning namespaced entries with input/result validators. `validatePluginPackage(path)` additionally validates package identity, version, `metafac` metadata, and entrypoint containment, then imports the entrypoint and validates the default export. Package validation executes that package's code and `describe()` methods with the current user's permissions; only validate code you trust. Local package validation is a development workflow, not an install identity: `metafac install` accepts canonical npm package names only.
+
 The [example package](../../examples/plugins/text-tools/) has a publishable `package.json` and exercises both a step and a check. Use `npm pack --dry-run --ignore-scripts` to inspect the artifact before publishing. For dependency, semver, credential, and publication guidance, see [Plugin package validation and publishing](../how-to-guides/publish-plugins.md).
+
+## Compatibility and versioning
+
+Plugin package SemVer and the integer `metafac.apiVersion` are independent. Package SemVer versions the plugin's public behavior and input/result contract. `metafac.apiVersion` identifies the host/plugin interface. This host currently supports API version `1`; the supported-version list is immutable at runtime, and the manifest's `metafac.apiVersion` must match the plugin's default export `apiVersion`.
+
+An incompatible host/plugin interface requires a new integer API version. Additive changes may remain within an existing API version only when old plugins and hosts remain compatible; do not add required fields or change existing semantics without a new API version. Hosts may support multiple versions explicitly, but Metafac provides no automatic adapter. `metafac install` rejects unsupported API versions before prompting or writing project state; `metafac list` marks already-installed incompatible packages, and `metafac prime` omits them without importing their code.
+
+API version 1 is currently supported; no API version is deprecated. Before removing a supported version, Metafac will publish a deprecation notice and migration guide in a prior major release, then remove support only in a later major release. Plugin package major releases remain governed by SemVer and require renewed trust when installed at a different version.
 
 ## Generated capability context
 

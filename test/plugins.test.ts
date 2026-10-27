@@ -2,8 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { textToolsPlugin } from "./fixtures/plugins/text-tools.js";
 import { validatePluginDefinition } from "../src/plugins/index.js";
+import { SUPPORTED_METAFAC_PLUGIN_API_VERSIONS } from "../src/plugins/types.js";
 
 const packageName = "@example/metafac-plugin-text-tools";
+
+test("supported plugin API majors cannot be widened at runtime", () => {
+  assert.deepEqual(SUPPORTED_METAFAC_PLUGIN_API_VERSIONS, [1]);
+  assert.equal(Object.isFrozen(SUPPORTED_METAFAC_PLUGIN_API_VERSIONS), true);
+  assert.throws(() => (SUPPORTED_METAFAC_PLUGIN_API_VERSIONS as unknown as number[]).push(2), TypeError);
+});
 
 test("plugin entries describe stable schemas and run directly without workflow context", async () => {
   const plugin = validatePluginDefinition(packageName, textToolsPlugin);

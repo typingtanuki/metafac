@@ -32,13 +32,18 @@ test("package validation rejects missing metadata, invalid identity, and incompa
   await assert.rejects(validatePluginPackage(root), /exact stable semantic version/);
   await writeFile(join(root, "package.json"), JSON.stringify({ name: "@acme/metafac-plugin-test", version: "1.0.0" }));
   await assert.rejects(validatePluginPackage(root), /metafac field must be an object/);
+  const importedMarker = "__metafac_incompatible_package_imported";
+  const globalState = globalThis as Record<string, unknown>;
+  delete globalState[importedMarker];
+  await writeFile(join(root, "index.js"), `globalThis[${JSON.stringify(importedMarker)}] = true;\nexport default {};\n`);
   await writeFile(join(root, "package.json"), JSON.stringify({
     name: "@acme/metafac-plugin-test",
     version: "1.0.0",
     type: "module",
     metafac: { apiVersion: 2, entrypoint: "./index.js" },
   }));
-  await assert.rejects(validatePluginPackage(root), /unsupported metafac.apiVersion/);
+  await assert.rejects(validatePluginPackage(root), /unsupported metafac.apiVersion.*host supports 1/);
+  assert.equal(globalState[importedMarker], undefined);
 });
 
 test("package validation rejects entrypoint traversal and manifest version mismatches", async () => {

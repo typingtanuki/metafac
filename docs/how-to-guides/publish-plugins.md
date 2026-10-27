@@ -9,7 +9,7 @@ A plugin is an npm package containing one or more independently callable Metafac
 3. Export a default `MetafacPlugin` object from that entrypoint. Keep entry IDs stable and local to the package; Metafac supplies the package namespace.
 4. Put behavior in `run(input, runtime?)` or `evaluate(input)`. Keep inputs/results serializable, publish Draft 2020-12 schemas, and keep workflow context out of the operation.
 5. Implement synchronous `describe()` on every entry. Include truthful effects, credential names, required tools, input/result schemas, examples, and documentation links. Do not read credentials, perform I/O, or mutate state in `describe()`.
-6. Test the operation directly and test the descriptor against `validatePluginDefinition`. If a workflow adapter is useful, add it as a thin optional wrapper around the same operation.
+6. Keep each operation directly callable from a test or CLI: accept explicit serializable input and return structured output without requiring workflow metadata, prompts, or ambient workflow state. Test the operation and descriptor directly. A human-facing CLI can be a thin boundary adapter that parses input and calls the same operation; optional workflow adapters should wrap that operation.
 7. Keep released versions semver-compatible: patch releases fix bugs, minor releases add backward-compatible behavior, and breaking operation/schema/API changes require a major version. Declare runtime dependencies in `dependencies`; never put secret values in package metadata, descriptors, examples, or logs.
 
 ## Validate locally
@@ -34,6 +34,6 @@ npm pack --dry-run --ignore-scripts
 
 ## Trust and publication
 
-Metafac plugins are executable code, not declarative data. Loading a package and calling `describe()` runs its JavaScript with the current user's permissions. Metafac provides no sandbox. Review the package and its dependencies before trusting it; integrity and metadata do not prove safety. The planned install/update commands disable npm lifecycle scripts, but imported plugin code and dependencies can still use filesystem, network, or environment access.
+Metafac plugins are executable code, not declarative data. Loading a package and calling `describe()` runs its JavaScript with the current user's permissions. Metafac provides no sandbox. Review the package and its dependencies before trusting it; integrity and metadata do not prove safety. Current install/update commands disable npm lifecycle scripts, but imported plugin code and dependencies can still use filesystem, network, or environment access.
 
-Publish a versioned npm package and retain stable API compatibility. Metafac's package validator, install commands, and package/lock checks are described in the [plugin-system roadmap](../PLUGIN_SYSTEM_ROADMAP.md); use only the commands supported by the installed Metafac release.
+Use package SemVer for compatible changes to the plugin's behavior and contract; increment `metafac.apiVersion` only for incompatible host/plugin interface changes. See the [compatibility policy](../reference/plugin-api.md#compatibility-and-versioning) and [migration guide](migrate-to-plugins.md) before publishing.

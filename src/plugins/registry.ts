@@ -47,7 +47,7 @@ export async function resolveRegistryPlugin(spec: string, projectDirectory: stri
 function parseMetafacMetadata(value: unknown, packageName: string): MetafacPackageMetadata {
   const metadata = asRecord(value, `npm package ${packageName} metafac metadata`);
   if (!Number.isInteger(metadata.apiVersion) || !SUPPORTED_METAFAC_PLUGIN_API_VERSIONS.includes(metadata.apiVersion as (typeof SUPPORTED_METAFAC_PLUGIN_API_VERSIONS)[number])) {
-    throw new Error(`npm package ${packageName} declares an unsupported Metafac API version`);
+    throw new Error(`npm package ${packageName} declares unsupported Metafac API version '${String(metadata.apiVersion)}'; this host supports ${SUPPORTED_METAFAC_PLUGIN_API_VERSIONS.join(", ")}`);
   }
   const entrypoint = requireString(metadata.entrypoint, `npm package ${packageName} entrypoint`);
   if (!entrypoint.startsWith("./") || entrypoint.split(/[\\/]/u).includes("..")) throw new Error(`npm package ${packageName} has an unsafe Metafac entrypoint`);

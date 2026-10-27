@@ -96,6 +96,34 @@ test("declining installation consent leaves project plugin state and trust uncha
   assert.deepEqual(await readTrustGrants(trustFilePath), []);
 });
 
+test("installation rejects unsupported plugin APIs before prompting or writing state", async () => {
+  const projectDirectory = join(tempRoot, "incompatible-install");
+  const trustFilePath = join(tempRoot, "incompatible-install-trust.json");
+  await mkdir(projectDirectory);
+  const registryMetadata = summary("1.0.0", integrityV1);
+  const packageMetadata = registryMetadata.metafac as Record<string, unknown>;
+  packageMetadata.apiVersion = 2;
+  let installCalls = 0;
+  let trustPrompts = 0;
+  const runNpm = async (args: string[]) => {
+    if (args[0] === "install") installCalls++;
+    return { stdout: JSON.stringify(registryMetadata) };
+  };
+
+  await assert.rejects(installPlugin(packageName, {
+    ...testOptions(projectDirectory, trustFilePath),
+    runNpm,
+    confirmTrust: async () => {
+      trustPrompts++;
+      return true;
+    },
+  }), /unsupported Metafac API version '2'; this host supports 1/);
+  assert.equal(installCalls, 0);
+  assert.equal(trustPrompts, 0);
+  await assert.rejects(readFile(join(projectDirectory, ".metafac", "package.json")), { code: "ENOENT" });
+  assert.deepEqual(await readTrustGrants(trustFilePath), []);
+});
+
 test("failed npm installation leaves existing project package state untouched", async () => {
   const projectDirectory = join(tempRoot, "failed-install");
   const trustFilePath = join(tempRoot, "failed-install-trust.json");

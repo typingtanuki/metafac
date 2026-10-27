@@ -46,6 +46,7 @@ Install and update show package identity, integrity, declared effects, credentia
 - [Use container checks](docs/how-to-guides/use-container-checks.md).
 - [Use Lighthouse audits](docs/how-to-guides/use-lighthouse.md).
 - [Author and validate a plugin](docs/how-to-guides/publish-plugins.md).
+- [Migrate reusable operations to plugins](docs/how-to-guides/migrate-to-plugins.md).
 
 ### Reference
 - [Utility and workflow sample reference](docs/reference/index.md).

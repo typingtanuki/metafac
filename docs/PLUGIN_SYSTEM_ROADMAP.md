@@ -1,6 +1,6 @@
 # Metafac plugin-system roadmap
 
-**Status:** phases 0–4 complete; the plugin API, package validation, publishing guidance, trusted lifecycle CLI, and generated context from trusted plugin descriptions are implemented. API/release hardening remains.
+**Status:** phases 0–5 complete. The CLI, standalone plugin API, package validation, trusted install lifecycle, generated context, compatibility policy, artifact checks, and migration guidance are implemented. The API currently supports version 1. No curated catalog or reporting command was added because no ecosystem evidence justified one. Release publication remains disabled while `package.json` is private.
 
 ## Goal
 
@@ -15,7 +15,7 @@ metafac prime
 
 The generated context should expose the installed plugin’s compatible steps and checks, their inputs, results, effects, and requirements. It should not require editing Metafac’s bundled skills every time a plugin is published.
 
-This proposal adds plugin-management commands to the same `metafac` CLI as `prime`: `install`, `list`, `update --plugins`, and `remove`. It does not restore the former built-in workflow catalog, task-specific graph runner, or broad factory CLI. The current package is library-only and has no `bin` entry or CLI scripts in [`package.json`](../package.json); this proposal adds a narrow CLI while preserving direct library use.
+The `metafac` CLI provides `prime`, `install`, `list`, `update --plugins`, and `remove`, while direct library use remains available through package exports. The plugin system does not restore the former built-in workflow catalog, task-specific graph runner, or broad factory CLI.
 
 ## Design constraints
 
@@ -120,7 +120,7 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 ## Delivery phases
 
-### Phase 0 — Trust model and install contract
+### Phase 0 — Trust model and install contract (complete)
 
 - Define project-local/global plugin storage and bind user-local trust to canonical package name, version, and integrity.
 - Require explicit trust before installation and renewed trust when an update changes the resolved package version or identity.
@@ -130,7 +130,7 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 **Exit:** reviewed RFC with package examples, failure behavior, data paths, trust boundaries, compatibility policy, and an explicit “not sandboxed” statement.
 
-### Phase 1 — Stable plugin API and descriptor validation
+### Phase 1 — Stable plugin API and descriptor validation (complete)
 
 - Define namespaced plugin/entry IDs, step/check interfaces, manifest schemas, API versioning, input/result schemas, effect/credential declarations, and standalone invocation contracts.
 - Ensure checks are reusable without workflow metadata and operations can be called directly from a small CLI or host.
@@ -139,7 +139,7 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 **Exit:** third-party fixture package can implement, describe, validate, and directly invoke one step and one check without importing Metafac’s internal workflow context.
 
-### Phase 2 — Package validation and publishing guidance
+### Phase 2 — Package validation and publishing guidance (complete)
 
 - Validate each entry’s `describe()` result against its exported API and package manifest; do not maintain a separate hand-authored descriptor catalog.
 - Document package structure, semver, API compatibility, dependencies, credential requirements, testing, examples, and publication.
@@ -167,14 +167,15 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 **Exit:** an agent can discover and correctly choose a third-party step/check from generated context; removal immediately removes it from subsequent `prime` output.
 
-### Phase 5 — Compatibility, release, and catalog growth
+### Phase 5 — Compatibility, release checks, and migration guidance (complete)
 
-- Establish supported Metafac API versions, deprecation rules, and compatibility tests across plugin and host versions.
-- Add CI checks for publish artifacts, descriptor/schema validity, dependency packaging, and example invocations.
-- Add plugin reporting and curated discovery only if the ecosystem demonstrates need. Keep catalog endorsement distinct from code trust.
-- Publish migration guidance from the current built-in reusable modules and bundled skills to plugins, without making old workflow compositions automatic defaults.
+- Metafac API v1 is supported; API compatibility is separate from package SemVer. Unsupported API versions fail before installation trust prompts or state writes, appear as incompatible in `list`, and are omitted from generated context before module import.
+- Compatibility errors show the host's supported API versions. No automatic adapter or compatibility shim is provided; breaking contract changes require a new API version and published migration guidance.
+- CI verifies the root npm artifact, bundled example plugin artifact, CLI startup, and prime JSON output. The installer integration exercises a plugin with a transitive runtime dependency and lifecycle scripts disabled.
+- Migration and publishing guidance documents standalone entry design, SemVer/API-version separation, trust boundaries, and the release workflow.
+- Curated discovery and reporting were not implemented: no ecosystem evidence demonstrated a need. The package remains private and this phase does not publish a release.
 
-**Exit:** plugin updates are predictable, untrusted entries stay inactive, and compatibility failures are clear before invocation.
+**Exit:** unsupported plugins fail clearly before invocation; supported artifacts, dependency installation, and CLI entry points are verified in CI.
 
 ## Required acceptance scenarios
 

@@ -30,9 +30,19 @@ test("npm install, list, update, and remove use pinned project state without lif
     await mkdir(packageDirectory);
     const packageManifest = JSON.parse(await readFile(join(exampleDirectory, "package.json"), "utf8")) as Record<string, unknown>;
     packageManifest.scripts = { preinstall: `node -e "require('node:fs').writeFileSync('${markerPath}', 'ran')"` };
-    await writeFile(join(packageDirectory, "index.js"), await readFile(join(exampleDirectory, "index.js")));
+    const runtimeDependencyName = "metafac-plugin-runtime-helper";
+    packageManifest.dependencies = { [runtimeDependencyName]: "1.0.0" };
+    await writeFile(join(packageDirectory, "index.js"), `import "${runtimeDependencyName}";\n${await readFile(join(exampleDirectory, "index.js"), "utf8")}`);
+
+    const runtimeDirectory = join(tempRoot, "runtime-dependency");
+    await mkdir(runtimeDirectory);
+    await writeFile(join(runtimeDirectory, "package.json"), JSON.stringify({ name: runtimeDependencyName, version: "1.0.0", type: "module", exports: "./index.js", files: ["index.js"] }));
+    await writeFile(join(runtimeDirectory, "index.js"), "export const runtimeDependencyLoaded = true;\n");
+    const runtimePackOutput = await execFileAsync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", tempRoot, runtimeDirectory], { cwd: process.cwd() });
+    const [runtimePacked] = JSON.parse(runtimePackOutput.stdout) as Array<{ filename: string; integrity: string; shasum: string }>;
+    const tarballs = new Map<string, Buffer>([[`/${runtimePacked.filename}`, await readFile(join(tempRoot, runtimePacked.filename))]]);
+    const tarballPaths = new Map<string, string>([[runtimePacked.integrity, `/${runtimePacked.filename}`]]);
     const versionDocuments: Record<string, Record<string, unknown>> = {};
-    const tarballs = new Map<string, Buffer>();
     for (const version of ["1.0.0", "1.1.0"]) {
       packageManifest.version = version;
       await writeFile(join(packageDirectory, "package.json"), JSON.stringify(packageManifest, null, 2));
@@ -40,23 +50,34 @@ test("npm install, list, update, and remove use pinned project state without lif
       const [packed] = JSON.parse(packOutput.stdout) as Array<{ filename: string; integrity: string; shasum: string }>;
       const tarball = await readFile(join(tempRoot, packed.filename));
       assert.equal(packed.integrity, `sha512-${createHash("sha512").update(tarball).digest("base64")}`);
+      tarballPaths.set(packed.integrity, `/${packed.filename}`);
       tarballs.set(`/${packed.filename}`, tarball);
       versionDocuments[version] = {
         name: packageName,
         version,
         description: "Example standalone steps and checks for Metafac plugin authors.",
         keywords: ["metafac-plugin"],
+        dependencies: packageManifest.dependencies,
         metafac: packageManifest.metafac,
         dist: { integrity: packed.integrity, shasum: packed.shasum, tarball: "" },
       };
     }
+    const runtimeVersionDocument: Record<string, unknown> = {
+      name: runtimeDependencyName,
+      version: "1.0.0",
+      dist: { integrity: runtimePacked.integrity, shasum: runtimePacked.shasum, tarball: "" },
+    };
+    const registryDocuments = new Map([
+      [packageName, { name: packageName, "dist-tags": { latest: "1.1.0" }, versions: versionDocuments }],
+      [runtimeDependencyName, { name: runtimeDependencyName, "dist-tags": { latest: "1.0.0" }, versions: { "1.0.0": runtimeVersionDocument } }],
+    ]);
     const downloadPaths = new Set(tarballs.keys());
-    const packageManifestForRegistry = { name: packageName, "dist-tags": { latest: "1.1.0" }, versions: versionDocuments };
     server = createServer((request, response) => {
       const path = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
-      if (path === `/${packageName}`) {
+      const registryDocument = registryDocuments.get(path.slice(1));
+      if (registryDocument) {
         response.writeHead(200, { "content-type": "application/vnd.npm.install-v1+json" });
-        response.end(JSON.stringify(packageManifestForRegistry));
+        response.end(JSON.stringify(registryDocument));
       } else if (downloadPaths.has(path)) {
         response.writeHead(200, { "content-type": "application/octet-stream" });
         response.end(tarballs.get(path));
@@ -72,11 +93,13 @@ test("npm install, list, update, and remove use pinned project state without lif
     const address = server.address();
     assert.ok(address && typeof address !== "string");
     const registry = `http://127.0.0.1:${address.port}/`;
-    for (const [version, document] of Object.entries(versionDocuments)) {
-      const dist = document.dist as Record<string, unknown>;
-      const filename = [...downloadPaths].find((path) => path.includes(`-${version}.tgz`));
-      assert.ok(filename);
-      dist.tarball = `${registry}${filename.slice(1)}`;
+    for (const registryDocument of registryDocuments.values()) {
+      for (const document of Object.values(registryDocument.versions)) {
+        const dist = document.dist as Record<string, unknown>;
+        const tarballPath = tarballPaths.get(String(dist.integrity));
+        assert.ok(tarballPath);
+        dist.tarball = `${registry}${tarballPath.slice(1)}`;
+      }
     }
     process.env.npm_config_registry = registry;
     process.env.npm_config_cache = join(tempRoot, "npm-cache");
@@ -94,6 +117,7 @@ test("npm install, list, update, and remove use pinned project state without lif
     assert.equal(plugin.compatible, true);
     await assert.rejects(readFile(markerPath), { code: "ENOENT" });
     const initialPrime = await buildPrimeReport({ projectDirectory, trustFilePath });
+    assert.equal(initialPrime.plugins.length, 1, JSON.stringify(initialPrime));
     assert.deepEqual(initialPrime.plugins[0].entries.map((entry) => entry.id), [
       `${packageName}#contains-word`,
       `${packageName}#word-count`,

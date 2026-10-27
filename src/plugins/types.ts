@@ -1,7 +1,7 @@
 import type { AnySchema } from "ajv/dist/2020.js";
 
 export const METAFAC_PLUGIN_API_VERSION = 1 as const;
-export const SUPPORTED_METAFAC_PLUGIN_API_VERSIONS = [METAFAC_PLUGIN_API_VERSION] as const;
+export const SUPPORTED_METAFAC_PLUGIN_API_VERSIONS = Object.freeze([METAFAC_PLUGIN_API_VERSION] as const);
 
 export type PluginApiVersion = (typeof SUPPORTED_METAFAC_PLUGIN_API_VERSIONS)[number];
 export type PluginJsonSchema = AnySchema;
@@ -51,6 +51,9 @@ export type MetafacPlugin = {
 export type MetafacPackageMetadata = {
   apiVersion: number;
   entrypoint: string;
+  effects: readonly PluginEffect[];
+  credentials: readonly string[];
+  requiredTools: readonly string[];
 };
 
 type ValidatedPluginEntryBase = {

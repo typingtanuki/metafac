@@ -14,7 +14,7 @@ export function validatePluginDefinition(packageName: string, value: unknown): V
   const plugin = record(value, "plugin default export");
   const apiVersion = plugin.apiVersion;
   if (!SUPPORTED_METAFAC_PLUGIN_API_VERSIONS.includes(apiVersion as (typeof SUPPORTED_METAFAC_PLUGIN_API_VERSIONS)[number])) {
-    throw new Error(`Plugin ${packageName} uses unsupported API version ${String(apiVersion)}`);
+    throw new Error(`Plugin ${packageName} uses unsupported API version ${String(apiVersion)}; this host supports ${SUPPORTED_METAFAC_PLUGIN_API_VERSIONS.join(", ")}`);
   }
 
   const steps = readEntries<MetafacStep>(plugin.steps, "steps");

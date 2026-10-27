@@ -8,7 +8,7 @@ The [capability index](capabilities.md) maps current bundled utilities to import
 
 ## Third-party plugin API
 
-See the [plugin API](plugin-api.md) and [authoring guide](../how-to-guides/publish-plugins.md) to implement standalone steps and pure checks as npm packages. The CLI supports project-local install, list, update, remove, and generated `prime` context; prime describes only trusted, API-compatible entries and never runs operations. Skills do not carry an enumerated plugin catalog.
+See the [plugin API](plugin-api.md), [authoring guide](../how-to-guides/publish-plugins.md), and [migration guide](../how-to-guides/migrate-to-plugins.md) for canonical package identity, compatibility, and standalone operation contracts. The CLI supports project-local install, list, update, remove, and generated `prime` context; prime describes only trusted, API-compatible entries and never runs operations. Skills do not carry an enumerated plugin catalog.
 
 ## Workflow samples
 

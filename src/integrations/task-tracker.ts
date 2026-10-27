@@ -139,6 +139,23 @@ async function githubProjectItem(options: TaskTrackerOptions, config: TrackerCon
   return { ...project!, items: { nodes: items } };
 }
 
+function jiraBase(config: TrackerConfig): string {
+  const trustedUrl = required(process.env.JIRA_URL, "Set operator-configured JIRA_URL");
+  let trusted: URL;
+  try { trusted = new URL(trustedUrl); } catch { throw new Error("JIRA_URL must be an absolute HTTPS URL"); }
+  if (trusted.protocol !== "https:" || trusted.username || trusted.password || trusted.search || trusted.hash) {
+    throw new Error("JIRA_URL must be an absolute HTTPS URL without credentials, query, or fragment");
+  }
+
+  const configuredUrl = config.taskTracker?.jiraUrl;
+  if (configuredUrl) {
+    let configured: URL;
+    try { configured = new URL(configuredUrl); } catch { throw new Error("Configured Jira URL must match the operator-configured JIRA_URL"); }
+    if (configured.origin !== trusted.origin) throw new Error("Configured Jira URL is not trusted; configure its host through JIRA_URL");
+  }
+  return trusted.href.replace(/\/$/, "");
+}
+
 function jiraAuth(): string {
   const email = required(process.env.JIRA_EMAIL, "Set JIRA_EMAIL");
   const token = required(process.env.JIRA_API_TOKEN, "Set JIRA_API_TOKEN");
@@ -146,9 +163,9 @@ function jiraAuth(): string {
 }
 
 async function jiraRequest(options: TaskTrackerOptions, config: TrackerConfig, runtime: TaskTrackerRuntime, method: string, path: string, body?: unknown): Promise<any> {
-  const base = required(config.taskTracker?.jiraUrl ?? process.env.JIRA_URL, "Jira URL is required in .software-factory.json or JIRA_URL").replace(/\/$/, "");
+  const base = jiraBase(config);
   const response = await (runtime.request ?? fetch)(`${base}/rest/api/3${path}`, {
-    method, signal: AbortSignal.timeout(timeout(options)),
+    method, redirect: "error", signal: AbortSignal.timeout(timeout(options)),
     headers: { Authorization: jiraAuth(), Accept: "application/json", "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
@@ -184,7 +201,7 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
       if (!Array.isArray(result.issues)) throw new Error("Jira returned invalid task search data");
       if (result.issues.length > 1) throw new Error("Multiple Jira tasks use this workflow reference");
       const issue = result.issues[0];
-      return issue ? { id: issue.key, title: issue.fields.summary, status: issue.fields.status.name, url: `${config.taskTracker?.jiraUrl ?? process.env.JIRA_URL}/browse/${issue.key}` } : undefined;
+      return issue ? { id: issue.key, title: issue.fields.summary, status: issue.fields.status.name, url: `${jiraBase(config)}/browse/${issue.key}` } : undefined;
     },
     async create(options) {
       const title = required(options.title, "Task title is required");
@@ -211,7 +228,7 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
       }
       const project = required(config.taskTracker?.jiraProject ?? process.env.JIRA_PROJECT, "Jira project key is required");
       const result = await jiraRequest(options, config, runtime, "POST", "/issue", { fields: { project: { key: project }, summary: title, ...(options.externalRef && { labels: [externalReference(options.externalRef)] }), description: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: description }] }] }, issuetype: { name: "Task" } } });
-      return { id: result.key, title, status: "open", url: `${config.taskTracker?.jiraUrl ?? process.env.JIRA_URL}/browse/${result.key}` };
+      return { id: result.key, title, status: "open", url: `${jiraBase(config)}/browse/${result.key}` };
     },
     async read(options) {
       const id = required(options.taskId, "Task ID is required");
@@ -224,7 +241,7 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
         return { id: item.id, title: item.content?.title ?? "", status: item.content?.state?.toLowerCase() ?? "open", url: item.content?.url };
       }
       const result = await jiraRequest(options, config, runtime, "GET", `/issue/${encodeURIComponent(id)}?fields=summary,status`);
-      return { id: result.key, title: result.fields.summary, status: result.fields.status.name, statusCategory: result.fields.status.statusCategory?.key, url: `${config.taskTracker?.jiraUrl ?? process.env.JIRA_URL}/browse/${result.key}` };
+      return { id: result.key, title: result.fields.summary, status: result.fields.status.name, statusCategory: result.fields.status.statusCategory?.key, url: `${jiraBase(config)}/browse/${result.key}` };
     },
     async close(options) {
       const current = await this.read(options);

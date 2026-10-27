@@ -11,8 +11,8 @@ function context(): WorkflowContext { return { id: "run", workflowName: "test", 
 
 test("feature task lifecycle uses the configured provider and checkpoints the created ID", async () => {
   const path = await mkdtemp(join(tmpdir(), "factory-feature-task-"));
-  const oldEmail = process.env.JIRA_EMAIL; const oldToken = process.env.JIRA_API_TOKEN;
-  process.env.JIRA_EMAIL = "agent@example.test"; process.env.JIRA_API_TOKEN = "test-token";
+  const oldUrl = process.env.JIRA_URL; const oldEmail = process.env.JIRA_EMAIL; const oldToken = process.env.JIRA_API_TOKEN;
+  process.env.JIRA_URL = "https://jira.example.test"; process.env.JIRA_EMAIL = "agent@example.test"; process.env.JIRA_API_TOKEN = "test-token";
   try {
     await writeFile(join(path, ".software-factory.json"), JSON.stringify({ taskTracker: { provider: "jira", jiraUrl: "https://jira.example.test", jiraProject: "OPS" } }));
     const requests: Array<{ method: string; url: string }> = [];
@@ -36,6 +36,7 @@ test("feature task lifecycle uses the configured provider and checkpoints the cr
     assert.ok(requests.some(({ url, method }) => url.endsWith("/issue") && method === "POST"));
     assert.ok(requests.some(({ url, method }) => url.includes("/transitions") && method === "POST"));
   } finally {
+    if (oldUrl === undefined) delete process.env.JIRA_URL; else process.env.JIRA_URL = oldUrl;
     if (oldEmail === undefined) delete process.env.JIRA_EMAIL; else process.env.JIRA_EMAIL = oldEmail;
     if (oldToken === undefined) delete process.env.JIRA_API_TOKEN; else process.env.JIRA_API_TOKEN = oldToken;
     await rm(path, { recursive: true, force: true });

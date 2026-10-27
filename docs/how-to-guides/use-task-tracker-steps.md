@@ -24,7 +24,7 @@ Supported providers are `beads`, `github-projects`, and `jira`.
 
 - **Beads:** use the `bd` CLI from the target repository.
 - **GitHub Projects:** set `GH_TOKEN` or `GITHUB_TOKEN` with project access. Create adds a draft project item; close sets the Status field to Done, Complete, or Closed.
-- **Jira:** set `JIRA_URL`, `JIRA_PROJECT`, `JIRA_EMAIL`, and `JIRA_API_TOKEN`, unless URL and project key are in the config file.
+- **Jira:** set operator-controlled `JIRA_URL`, `JIRA_PROJECT`, `JIRA_EMAIL`, and `JIRA_API_TOKEN`; `jiraProject` may instead be set in `.software-factory.json`. Jira requests always use the HTTPS `JIRA_URL` environment variable. A repository-configured `jiraUrl` is never a request destination and is accepted only when its origin matches `JIRA_URL`; untrusted origins are rejected before credentials are attached. Redirects are rejected.
 
 The feature workflow uses stable references to recover created tasks after retries. GitHub Project drafts keep the reference in an HTML comment; Jira uses a label. GitHub recovery currently searches the first 100 project items. Calls are bounded by a timeout, and errors omit response bodies and credentials. The workflow does not save task descriptions or credentials in run history.
 

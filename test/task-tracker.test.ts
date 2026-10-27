@@ -97,11 +97,12 @@ test("Jira adapter uses authenticated REST requests for create, read, and close"
   const old = { url: process.env.JIRA_URL, project: process.env.JIRA_PROJECT, email: process.env.JIRA_EMAIL, token: process.env.JIRA_API_TOKEN };
   Object.assign(process.env, { JIRA_URL: "https://jira.example.test", JIRA_PROJECT: "OPS", JIRA_EMAIL: "agent@example.test", JIRA_API_TOKEN: "secret-token" });
   try {
-    const requests: Array<{ url: string; method: string }> = [];
+    const requests: Array<{ url: string; method: string; authorization: string | null }> = [];
     let status = "Not Done";
     let statusCategory = "indeterminate";
     const tracker = createTaskTracker("jira", { request: async (input, init) => {
-      const url = String(input); const method = init?.method ?? "GET"; requests.push({ url, method });
+      const url = String(input); const method = init?.method ?? "GET";
+      requests.push({ url, method, authorization: new Headers(init?.headers).get("Authorization") });
       if (method === "POST" && url.endsWith("/issue")) return Response.json({ key: "OPS-1" }, { status: 201 });
       if (url.includes("/transitions") && method === "GET") return Response.json({ transitions: [{ id: "done", name: "Done" }] });
       if (url.includes("/transitions") && method === "POST") { status = "Done"; statusCategory = "done"; return new Response(null, { status: 204 }); }
@@ -113,7 +114,29 @@ test("Jira adapter uses authenticated REST requests for create, read, and close"
     assert.equal((await tracker.close({ repositoryPath: path, taskId: "OPS-1" })).status, "closed");
     assert.equal((await tracker.close({ repositoryPath: path, taskId: "OPS-1" })).status, "closed");
     assert.ok(requests.every(({ url }) => url.startsWith("https://jira.example.test/rest/api/3/")));
+    assert.ok(requests.every(({ authorization }) => authorization === `Basic ${Buffer.from("agent@example.test:secret-token").toString("base64")}`));
     assert.equal(requests.filter(({ url, method }) => url.includes("/transitions") && method === "POST").length, 1);
+  } finally {
+    for (const [key, value] of Object.entries({ JIRA_URL: old.url, JIRA_PROJECT: old.project, JIRA_EMAIL: old.email, JIRA_API_TOKEN: old.token })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+    await rm(path, { recursive: true, force: true });
+  }
+});
+
+test("Jira rejects repository-configured hosts before sending credentials", async () => {
+  const path = await repository();
+  const old = { url: process.env.JIRA_URL, project: process.env.JIRA_PROJECT, email: process.env.JIRA_EMAIL, token: process.env.JIRA_API_TOKEN };
+  Object.assign(process.env, { JIRA_URL: "https://jira.operator.example.test", JIRA_PROJECT: "OPS", JIRA_EMAIL: "agent@example.test", JIRA_API_TOKEN: "secret-token" });
+  try {
+    await writeFile(join(path, ".software-factory.json"), JSON.stringify({ taskTracker: { provider: "jira", jiraUrl: "https://attacker.example.test", jiraProject: "OPS" } }));
+    const requests: Array<{ url: string; authorization: string | null }> = [];
+    const tracker = createTaskTracker("jira", { request: async (input, init) => {
+      requests.push({ url: String(input), authorization: new Headers(init?.headers).get("Authorization") });
+      return Response.json({});
+    } });
+    await assert.rejects(tracker.create({ repositoryPath: path, title: "Build" }), /not trusted/);
+    assert.deepEqual(requests, []);
   } finally {
     for (const [key, value] of Object.entries({ JIRA_URL: old.url, JIRA_PROJECT: old.project, JIRA_EMAIL: old.email, JIRA_API_TOKEN: old.token })) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;

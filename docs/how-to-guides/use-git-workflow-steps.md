@@ -11,10 +11,10 @@
 - `mergeGitBaseBranchStep` merges a base branch into the current branch.
 - `pushGitBranchStep` pushes the current `HEAD` to a named remote branch.
 
-Pass `repositoryPath` and the relevant `branch`, `baseBranch`, or `remote` option. Keep push as a separate, clearly visible step so a workflow cannot publish code implicitly.
+Pass `repositoryPath` and the relevant `branch`, `baseBranch`, or `remote` option. Branch creation/switching and merging mutate local Git state; authorize the exact repository and refs before invoking them. Keep push as a separate, clearly visible step so a workflow cannot publish code implicitly.
 
 ## Safety rules
 
-Branch names are validated, commands use argument arrays, and operations have a 30-second default timeout (maximum five minutes). Branch switching and merging rely on Git's normal refusal to overwrite conflicting local changes. Push is non-force; inspect the repository and target remote before enabling it.
+Branch names are validated, commands use argument arrays, and operations have a 30-second default timeout (maximum five minutes). Branch switching and merging rely on Git's normal refusal to overwrite conflicting local changes; this is not a clean-tree gate or a substitute for caller authorization. Push is non-force, but still changes the named remote branch; inspect and authorize the target remote before enabling it.
 
-Do not add a push step unless the workflow's purpose and user approval authorize a remote mutation. Test operations with a temporary Git repository; see [`test/git-workflow.test.ts`](../../test/git-workflow.test.ts).
+Do not add a push step unless the workflow's purpose and caller authorization cover the exact remote/branch mutation. Test operations with a temporary Git repository; see [`test/git-workflow.test.ts`](../../test/git-workflow.test.ts).

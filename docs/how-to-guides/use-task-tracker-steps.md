@@ -20,6 +20,8 @@ Provider selection uses `.software-factory.json` first, then a local `.beads/` w
 
 Supported providers are `beads`, `github-projects`, and `jira`.
 
+`create` and `close` are writes to the selected tracker; authorize the target workspace/project and task change before invoking them. Provider credentials permit access but do not constitute caller approval. `read` and recovery lookup are read operations.
+
 ## Provider requirements and behavior
 
 - **Beads:** use the `bd` CLI from the target repository.

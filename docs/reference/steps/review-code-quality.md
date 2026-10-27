@@ -2,7 +2,7 @@
 
 ## Behavior
 
-Reviews implementation quality and returns approval or feedback to development.
+Reviews implementation quality and returns model approval or feedback to development. This approval is a workflow gate, not human authorization for commit or other mutations.
 
 ## Requirements and parameters
 

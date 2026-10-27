@@ -16,4 +16,4 @@ Use `createPullRequestStep`, `readPullRequestStep`, `checkPullRequestStatusStep`
 
 The only supported `PullRequestProvider` is `github`; provider selection accepts `github` in options or `.software-factory.json`, and GitHub is the default. GitLab, Bitbucket, and other PR providers are not implemented. `gh` must be installed and authenticated. The current create-response contract requires a `https://github.com/...` URL.
 
-Use argument-safe commands and fake the CLI in tests. Review PR creation and merge as remote mutations, and do not add merge automatically to workflows that only promise local verification. See [`test/pull-requests.test.ts`](../../test/pull-requests.test.ts).
+Use argument-safe commands and fake the CLI in tests. Caller authorization must cover the target GitHub repository for PR creation or the exact PR/head for merge; a successful check-status gate is not authorization. Do not add merge automatically to workflows that only promise local verification. See [`test/pull-requests.test.ts`](../../test/pull-requests.test.ts).

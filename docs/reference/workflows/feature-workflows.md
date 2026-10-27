@@ -48,6 +48,14 @@ export const examplePnpmWorkflow = featureWorkflow("pnpm workflow", "Implement a
 
 The sample selects developer and reviewer models independently before their consumers. Adapt the technology validation and task-tracker steps to the caller's requirements; do not add a workflow to metafac itself.
 
+## Mutation scope and caller authorization
+
+The clean-repository step runs before implementation and fails if the checkout has staged, unstaged, or untracked changes; it does not clean or preserve them. The quality and request reviews are model-backed gates, not human approval. Both must approve the same source snapshot before project validation can proceed.
+
+The commit step mutates local Git history. This sample does not set `FactoryOptions.commitPaths`, so `commitReviewedChanges` uses `git add -A` and stages all non-ignored Git-addable changes in the repository. The caller must authorize that full scope or supply repository-relative `commitPaths` to constrain it. The source must still match the reviewed and validated snapshot at commit time. No branch change, push, or pull-request operation is included.
+
+When enabled, the task-tracker steps create a task in the detected/configured provider and close that task after commit; the target provider and credentials determine whether this affects local Beads or an external service. The caller must authorize those task changes separately. Adapt the sample to the target repository, toolchain side effects, task provider, and requested commit scope before invoking it.
+
 ## Technology variants
 
 - Java Gradle: `createTechnologySteps("java-gradle")` runs the explicit Gradle `build` and `test` tasks.

@@ -2,7 +2,7 @@
 
 ## Behavior
 
-Checks implementation against the requested behavior; rejection routes back to development.
+Checks implementation against the requested behavior; rejection routes back to development. Model approval allows the graph to continue after both reviews cover the same source, but is not human authorization for a commit or other mutation.
 
 ## Requirements and parameters
 

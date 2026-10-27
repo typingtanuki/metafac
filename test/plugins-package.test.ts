@@ -14,13 +14,13 @@ test("a separately authored plugin package validates its manifest, schemas, and 
     expectedName: "@metafac/metafac-plugin-text-tools-example",
     expectedVersion: "1.0.0",
   });
-  assert.equal(result.apiVersion, 1);
+  assert.equal(result.apiVersion, 2);
   assert.equal(result.entrypoint, "./index.js");
   assert.deepEqual(result.plugin.entries.map(({ id, kind }) => ({ id, kind })), [
     { id: "@metafac/metafac-plugin-text-tools-example#word-count", kind: "step" },
     { id: "@metafac/metafac-plugin-text-tools-example#contains-word", kind: "check" },
   ]);
-  assert.deepEqual(await result.plugin.entries[0].invoke({ text: "one two" }), { wordCount: 2 });
+  assert.deepEqual(await result.plugin.entries[0].invoke({ text: "one two" }, {}), { wordCount: 2 });
 });
 
 test("package validation rejects missing metadata, invalid identity, and incompatible API versions", async () => {
@@ -40,9 +40,9 @@ test("package validation rejects missing metadata, invalid identity, and incompa
     name: "@acme/metafac-plugin-test",
     version: "1.0.0",
     type: "module",
-    metafac: { apiVersion: 2, entrypoint: "./index.js" },
+    metafac: { apiVersion: 3, entrypoint: "./index.js" },
   }));
-  await assert.rejects(validatePluginPackage(root), /unsupported metafac.apiVersion.*host supports 1/);
+  await assert.rejects(validatePluginPackage(root), /unsupported metafac.apiVersion.*host supports 2/);
   assert.equal(globalState[importedMarker], undefined);
 });
 
@@ -53,7 +53,7 @@ test("package validation rejects entrypoint traversal and manifest version misma
     name: "@acme/metafac-plugin-test",
     version: "1.0.0",
     type: "module",
-    metafac: { apiVersion: 1, entrypoint: "../outside.js", effects: ["read-only"], credentials: [], requiredTools: [] },
+    metafac: { apiVersion: 2, entrypoint: "../outside.js", effects: ["read-only"], credentials: [], requiredTools: [] },
   }));
   await assert.rejects(validatePluginPackage(root), /without traversal segments/);
 

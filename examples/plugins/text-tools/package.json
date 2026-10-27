@@ -5,8 +5,11 @@
   "keywords": ["metafac-plugin"],
   "type": "module",
   "files": ["index.js", "README.md"],
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
   "metafac": {
-    "apiVersion": 1,
+    "apiVersion": 2,
     "entrypoint": "./index.js",
     "effects": ["read-only"],
     "credentials": [],

@@ -28,7 +28,7 @@ export type OmittedPrimePlugin = {
 };
 
 export type PrimeReport = {
-  apiVersion: 1;
+  apiVersion: 2;
   plugins: PrimePlugin[];
   omitted: OmittedPrimePlugin[];
 };
@@ -38,7 +38,7 @@ export type PrimeOptions = Pick<PluginManagerOptions, "projectDirectory" | "trus
 /** Load only trusted, compatible plugin descriptions; never invoke operation bodies. */
 export async function buildPrimeReport(options: PrimeOptions = {}): Promise<PrimeReport> {
   const installed = await listPlugins(options);
-  const report: PrimeReport = { apiVersion: 1, plugins: [], omitted: [] };
+  const report: PrimeReport = { apiVersion: 2, plugins: [], omitted: [] };
   const entryIds = new Set<string>();
 
   for (const plugin of [...installed].sort((left, right) => left.packageName.localeCompare(right.packageName))) {
@@ -99,13 +99,13 @@ export function renderPrimeMarkdown(report: PrimeReport): string {
         `Details: ${inline(description.description)}`,
         "",
         `Input: \`${inline(schemaShape(description.inputSchema))}\``,
+        `Context requirements: \`${inline(schemaShape(description.contextSchema))}\``,
         `Result: \`${inline(schemaShape(description.resultSchema))}\``,
         `Effects: ${description.effects.join(", ")}`,
-        `Credentials: ${formatList(description.credentials)}`,
         `Required tools: ${formatList(description.requiredTools)}`,
         ...(description.docsUrl ? [`Documentation: \`${inline(description.docsUrl)}\``] : []),
         `Invocation: ${inline(entry.invocation)}`,
-        "A host must validate input and result and separately authorize declared effects; this command never invokes plugin operations.",
+        "A host must validate input and context, authorize declared effects, and validate results; this command never invokes plugin operations.",
         "",
       );
     }
@@ -127,7 +127,7 @@ function snapshotEntry(entry: ValidatedPluginEntry): PrimePluginEntry {
   return {
     id: entry.id,
     kind: entry.kind,
-    invocation: "Use validatePluginPackage() to resolve this package; call validateInput(), authorize declared effects, invoke(), then validateResult().",
+    invocation: "Use validatePluginPackage() to resolve this package; call validateInput(), validateContext(), authorize declared effects, invoke(), then validateResult().",
     description,
   };
 }

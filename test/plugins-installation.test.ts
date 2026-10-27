@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
@@ -30,18 +30,17 @@ test("npm install, list, update, and remove use pinned project state without lif
     await mkdir(packageDirectory);
     const packageManifest = JSON.parse(await readFile(join(exampleDirectory, "package.json"), "utf8")) as Record<string, unknown>;
     packageManifest.scripts = { preinstall: `node -e "require('node:fs').writeFileSync('${markerPath}', 'ran')"` };
-    const runtimeDependencyName = "metafac-plugin-runtime-helper";
-    packageManifest.dependencies = { [runtimeDependencyName]: "1.0.0" };
-    await writeFile(join(packageDirectory, "index.js"), `import "${runtimeDependencyName}";\n${await readFile(join(exampleDirectory, "index.js"), "utf8")}`);
+    await writeFile(join(packageDirectory, "index.js"), await readFile(join(exampleDirectory, "index.js")));
 
-    const runtimeDirectory = join(tempRoot, "runtime-dependency");
-    await mkdir(runtimeDirectory);
-    await writeFile(join(runtimeDirectory, "package.json"), JSON.stringify({ name: runtimeDependencyName, version: "1.0.0", type: "module", exports: "./index.js", files: ["index.js"] }));
-    await writeFile(join(runtimeDirectory, "index.js"), "export const runtimeDependencyLoaded = true;\n");
-    const runtimePackOutput = await execFileAsync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", tempRoot, runtimeDirectory], { cwd: process.cwd() });
-    const [runtimePacked] = JSON.parse(runtimePackOutput.stdout) as Array<{ filename: string; integrity: string; shasum: string }>;
-    const tarballs = new Map<string, Buffer>([[`/${runtimePacked.filename}`, await readFile(join(tempRoot, runtimePacked.filename))]]);
-    const tarballPaths = new Map<string, string>([[runtimePacked.integrity, `/${runtimePacked.filename}`]]);
+    const zodDirectory = await realpath(resolve("node_modules/zod"));
+    const zodManifest = JSON.parse(await readFile(join(zodDirectory, "package.json"), "utf8")) as { name: string; version: string; dependencies?: Record<string, string> };
+    await execFileAsync("pnpm", ["pack", "--pack-destination", tempRoot], { cwd: zodDirectory });
+    const zodFilename = `${zodManifest.name}-${zodManifest.version}.tgz`;
+    const zodTarball = await readFile(join(tempRoot, zodFilename));
+    const zodIntegrity = `sha512-${createHash("sha512").update(zodTarball).digest("base64")}`;
+    const zodShasum = createHash("sha1").update(zodTarball).digest("hex");
+    const tarballs = new Map<string, Buffer>([[`/${zodFilename}`, zodTarball]]);
+    const tarballPaths = new Map<string, string>([[zodIntegrity, `/${zodFilename}`]]);
     const versionDocuments: Record<string, Record<string, unknown>> = {};
     for (const version of ["1.0.0", "1.1.0"]) {
       packageManifest.version = version;
@@ -62,14 +61,15 @@ test("npm install, list, update, and remove use pinned project state without lif
         dist: { integrity: packed.integrity, shasum: packed.shasum, tarball: "" },
       };
     }
-    const runtimeVersionDocument: Record<string, unknown> = {
-      name: runtimeDependencyName,
-      version: "1.0.0",
-      dist: { integrity: runtimePacked.integrity, shasum: runtimePacked.shasum, tarball: "" },
+    const zodVersionDocument: Record<string, unknown> = {
+      name: zodManifest.name,
+      version: zodManifest.version,
+      dependencies: zodManifest.dependencies,
+      dist: { integrity: zodIntegrity, shasum: zodShasum, tarball: "" },
     };
     const registryDocuments = new Map([
       [packageName, { name: packageName, "dist-tags": { latest: "1.1.0" }, versions: versionDocuments }],
-      [runtimeDependencyName, { name: runtimeDependencyName, "dist-tags": { latest: "1.0.0" }, versions: { "1.0.0": runtimeVersionDocument } }],
+      [zodManifest.name, { name: zodManifest.name, "dist-tags": { latest: zodManifest.version }, versions: { [zodManifest.version]: zodVersionDocument } }],
     ]);
     const downloadPaths = new Set(tarballs.keys());
     server = createServer((request, response) => {

@@ -1,6 +1,6 @@
 # Metafac plugin-system roadmap
 
-**Status:** phases 0–5 complete. The CLI, standalone plugin API, package validation, trusted install lifecycle, generated context, compatibility policy, artifact checks, and migration guidance are implemented. The API currently supports version 1. No curated catalog or reporting command was added because no ecosystem evidence justified one. Release publication remains disabled while `package.json` is private.
+**Status:** phases 0–5 complete. The CLI, standalone plugin API, package validation, trusted install lifecycle, generated context, compatibility policy, artifact checks, and migration guidance are implemented. The API currently supports version 2; API v1 was a private pre-release contract. No curated catalog or reporting command was added because no ecosystem evidence justified one. Release publication remains disabled while `package.json` is private.
 
 ## Goal
 
@@ -67,12 +67,12 @@ A plugin package should have a canonical package identity and an explicit Metafa
 
 - Plugin ID, package name, package version, supported Metafac plugin API version, and entrypoint.
 - Exported step/check IDs, each namespaced by plugin ID to prevent collisions.
-- For every entry: kind, stable ID, short and detailed descriptions, input and result JSON Schemas, examples, required capabilities/tools, credentials, effects, timeout/cancellation behavior, and links to detailed docs.
+- For every entry: kind, stable ID, short and detailed descriptions, Zod input/context schemas, result JSON Schema, examples, required capabilities/tools, credentials, effects, timeout/cancellation behavior, and links to detailed docs.
 - Whether a step/check is directly invocable, a workflow adapter, or both. The workflow adapter must not be required for direct use.
 
-The likely public shape is a plugin descriptor containing typed entries. Each entry supplies a metadata operation such as `describe()` and a behavior operation such as `run(input, runtime)` or `evaluate(input)`. Keep checks pure and deterministic where possible; checks that need I/O should be split into an explicit probe operation plus a pure evaluator. Keep state, filesystem/network access, and credentials explicit in the operation’s runtime contract rather than hidden in ambient global context.
+The plugin exports entries with typed Zod input/context schemas, a metadata operation such as `describe()`, and a behavior operation such as `run(input, context, runtime)` or `evaluate(input, context)`. Use the schemas as the source of argument types; keep checks pure and deterministic where possible. Keep state, filesystem/network access, and credentials explicit in the operation’s declared context or runtime contract rather than hidden in ambient global context.
 
-**Metadata execution:** every step/check implements `describe()` as the source of its context metadata. `metafac prime` imports each installed, explicitly trusted plugin and calls `describe()` for every entry on each run, so new or changed descriptions are reflected without a hard-coded catalog or skill edit. It never calls `run()` or evaluates the check. Because importing a module can execute top-level code, trust at installation covers metadata discovery too. Require `describe()` to be deterministic, bounded, credential-free, and side-effect-free by contract, but do not claim that this contract or process isolation can stop malicious code. Validate and size-limit returned descriptors.
+**Metadata execution:** every step/check implements `describe()` for descriptive metadata and provides Zod input/context schemas on the entry. `metafac prime` imports each installed, explicitly trusted plugin and calls `describe()` for every entry on each run, converts the Zod schemas to JSON Schema, and exposes the generated contracts without a hard-coded catalog or skill edit. It never calls `run()` or evaluates the check. Because importing a module can execute top-level code, trust at installation covers metadata discovery too. Require `describe()` to be deterministic, bounded, credential-free, and side-effect-free by contract, but do not claim that this contract or process isolation can stop malicious code. Validate and size-limit returned descriptors.
 
 ## Registry and installation plan
 
@@ -111,9 +111,9 @@ Do not silently load every package found in `node_modules`; the project manifest
 `metafac prime` is the deterministic source of installed capability descriptions:
 
 1. Read the project plugin manifest/lock and user-local trust records; include only installed, trusted, API-compatible packages.
-2. Import each trusted plugin and ask every declared step/check for its validated `describe()` result; do not invoke step behavior or evaluate checks.
+2. Import each trusted plugin and validate every entry's `describe()` metadata and Zod input/context schemas; do not invoke step behavior or evaluate checks.
 3. Sort by canonical package and entry ID; fully qualified IDs prevent same-name collisions across packages.
-4. Render a bounded Markdown summary with purpose, input/result shape, effects/credentials, invocation guidance, and the plugin documentation link. `--json` includes complete schemas and examples. Output over the documented byte limit fails rather than truncating context.
+4. Render a bounded Markdown summary with purpose, input/context/result shape, effects/credentials, invocation guidance, and the plugin documentation link. `--json` includes the generated input/context JSON Schemas and result schema. Output over the documented byte limit fails rather than truncating context.
 5. Exclude packages with missing/revoked trust, incompatible APIs, or invalid descriptors and explain why they were omitted.
 
 Refactor Metafac skills to describe **how to select, inspect, authorize, and invoke a plugin**, not enumerate bundled step/check names or behavior. Keep generic API and safety rules in the skill. Bundled steps/checks can remain as clearly labeled examples. `metafac prime` supplies installed inventory at runtime; installation must not copy plugin-specific paragraphs into skills or `AGENTS.md`, avoiding stale duplicated guidance.
@@ -132,7 +132,7 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 ### Phase 1 — Stable plugin API and descriptor validation (complete)
 
-- Define namespaced plugin/entry IDs, step/check interfaces, manifest schemas, API versioning, input/result schemas, effect/credential declarations, and standalone invocation contracts.
+- Define namespaced plugin/entry IDs, step/check interfaces, manifest schemas, API versioning, Zod input/context schemas, result schemas, effect/credential declarations, and standalone invocation contracts.
 - Ensure checks are reusable without workflow metadata and operations can be called directly from a small CLI or host.
 - Add a plugin authoring kit and one or two bundled example plugins; examples exercise real APIs but remain examples, not a built-in workflow catalog.
 - Validate manifests for malformed schemas, duplicate IDs, missing metadata, invalid versions, and incompatible API requirements.
@@ -141,7 +141,7 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 ### Phase 2 — Package validation and publishing guidance (complete)
 
-- Validate each entry’s `describe()` result against its exported API and package manifest; do not maintain a separate hand-authored descriptor catalog.
+- Validate each entry's Zod schemas and `describe()` metadata against its exported API and package manifest; generate JSON Schema from Zod for agent context rather than maintaining duplicate input/context schemas.
 - Document package structure, semver, API compatibility, dependencies, credential requirements, testing, examples, and publication.
 - Provide a local-path development loop before public registry installation.
 - Add validation tests for valid/invalid packages, schema boundaries, ID collisions, compatibility failures, and descriptor generation.
@@ -160,8 +160,8 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 ### Phase 4 — Dynamic `prime` context and skill cutover (complete)
 
-- Generate prompt context by calling `describe()` on every declared step/check in each installed and trusted plugin, not from a hard-coded Metafac catalog.
-- Never invoke step/check behavior while priming. Document that loading trusted plugins and calling `describe()` executes code with user permissions; require metadata methods to be deterministic, bounded, and side-effect-free.
+- Generate prompt context from each entry's `describe()` metadata and Zod input/context schemas in each installed and trusted plugin, not from a hard-coded Metafac catalog.
+- Never invoke step/check behavior while priming. Document that loading trusted plugins and calling `describe()` or validating schemas executes code with user permissions; require metadata methods and schemas to be deterministic, bounded, and side-effect-free.
 - Refactor installed/bundled Metafac skills to generic plugin-use guidance. Retain a small number of bundled examples with clear source links.
 - Ensure installing a new fixture plugin changes `prime` output without changing skills or hard-coded catalog code.
 
@@ -169,9 +169,9 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 ### Phase 5 — Compatibility, release checks, and migration guidance (complete)
 
-- Metafac API v1 is supported; API compatibility is separate from package SemVer. Unsupported API versions fail before installation trust prompts or state writes, appear as incompatible in `list`, and are omitted from generated context before module import.
+- Metafac API v2 is the first supported contract; API v1 was used only before release while the package was private. API compatibility is separate from package SemVer. Unsupported API versions fail before installation trust prompts or state writes, appear as incompatible in `list`, and are omitted from generated context before module import.
 - Compatibility errors show the host's supported API versions. No automatic adapter or compatibility shim is provided; breaking contract changes require a new API version and published migration guidance.
-- CI verifies the root npm artifact, bundled example plugin artifact, CLI startup, and prime JSON output. The installer integration exercises a plugin with a transitive runtime dependency and lifecycle scripts disabled.
+- CI verifies the root npm artifact, bundled example plugin artifact, CLI startup, and prime JSON output. The installer integration exercises a plugin with a Zod runtime dependency and lifecycle scripts disabled.
 - Migration and publishing guidance documents standalone entry design, SemVer/API-version separation, trust boundaries, and the release workflow.
 - Curated discovery and reporting were not implemented: no ecosystem evidence demonstrated a need. The package remains private and this phase does not publish a release.
 
@@ -183,7 +183,7 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 - A second package with the same short entry name does not shadow the first; fully qualified IDs remain unambiguous.
 - A checked-in plugin declaration does not establish trust for a new user or machine; `prime` omits the plugin until that user explicitly trusts and installs it.
 - `prime` calls `describe()` but never runs a step/check. A conforming descriptor is deterministic, bounded, and side-effect-free; trusted plugin code is not sandboxed, so a malicious plugin can violate that contract.
-- A host rejects schema-invalid input and malformed plugin output, then independently authorizes effects before dispatch.
+- A host rejects input/context values that fail their Zod schemas and malformed plugin output, then independently authorizes effects before dispatch.
 - The same step/check works directly and through an optional caller-owned workflow adapter.
 - Install/update/remove failures leave a recoverable manifest/lock state and never silently change an installed plugin’s resolved version.
 
@@ -191,7 +191,7 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 - `install`, `list`, `update --plugins`, `remove`, and `prime` are commands in the same `metafac` CLI.
 - A package must be explicitly trusted before it is installed. `prime` may call `describe()` only for installed, trusted plugins; it does not invoke their step/check behavior.
-- Plugins use `describe()` as their source of context metadata. Runtime metadata discovery executes trusted plugin code, so `describe()` has a strict side-effect-free contract but no sandbox guarantee.
+- Plugins provide `describe()` metadata and entry-level Zod input/context schemas. Runtime metadata discovery executes trusted plugin code, so metadata methods and schemas have a strict side-effect-free contract but no sandbox guarantee.
 - Install accepts canonical npm package names only. No short aliases; a future catalog may help users discover canonical names.
 
 

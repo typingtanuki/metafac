@@ -33,7 +33,7 @@ for (const requiredFile of [
 }
 
 const exampleManifest = JSON.parse(readFileSync("examples/plugins/text-tools/package.json", "utf8"));
-assert.equal(exampleManifest.metafac?.apiVersion, 1, "example plugin must declare a supported API version");
+assert.equal(exampleManifest.metafac?.apiVersion, 2, "example plugin must declare a supported API version");
 const exampleFiles = inspectPack("examples/plugins/text-tools");
 for (const requiredFile of ["package.json", "index.js", "README.md"]) {
   assert.equal(exampleFiles.has(requiredFile), true, `example plugin artifact is missing '${requiredFile}'`);

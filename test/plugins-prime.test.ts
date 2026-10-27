@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { after, test } from "node:test";
+import { z } from "zod";
 import { addTrustGrants } from "../src/plugins/state.js";
 import { buildPrimeReport, renderPrimeJson, renderPrimeMarkdown } from "../src/plugins/prime.js";
 import type { PrimeReport } from "../src/plugins/prime.js";
@@ -17,16 +18,17 @@ const trustedBeta = "@acme/metafac-plugin-beta";
 const untrustedName = "@acme/metafac-plugin-untrusted";
 const brokenName = "@acme/metafac-plugin-broken";
 const incompatibleName = "@acme/metafac-plugin-future";
+const zodUrl = import.meta.resolve("zod");
 const integrity = (seed: number) => `sha512-${Buffer.alloc(64, seed).toString("base64")}`;
 
 async function installFixtureMetadata(): Promise<void> {
   await mkdir(projectDirectory);
   const plugins = [
-    { name: trustedAlpha, integrity: integrity(1), apiVersion: 1, source: createPluginModule("Alpha", true) },
-    { name: trustedBeta, integrity: integrity(2), apiVersion: 1, source: createPluginModule("Beta", true) },
-    { name: brokenName, integrity: integrity(5), apiVersion: 1, source: "throw new Error('trusted descriptor error must not leak');\n" },
-    { name: untrustedName, integrity: integrity(3), apiVersion: 1, source: "throw new Error('untrusted plugin must not load');\n" },
-    { name: incompatibleName, integrity: integrity(4), apiVersion: 2, source: "throw new Error('incompatible plugin must not load');\n" },
+    { name: trustedAlpha, integrity: integrity(1), apiVersion: 2, source: createPluginModule("Alpha", true) },
+    { name: trustedBeta, integrity: integrity(2), apiVersion: 2, source: createPluginModule("Beta", true) },
+    { name: brokenName, integrity: integrity(5), apiVersion: 2, source: "throw new Error('trusted descriptor error must not leak');\n" },
+    { name: untrustedName, integrity: integrity(3), apiVersion: 2, source: "throw new Error('untrusted plugin must not load');\n" },
+    { name: incompatibleName, integrity: integrity(4), apiVersion: 3, source: "throw new Error('incompatible plugin must not load');\n" },
   ];
   const dependencies: Record<string, string> = {};
   const lockPackages: Record<string, { version: string; integrity: string }> = {
@@ -57,10 +59,15 @@ async function installFixtureMetadata(): Promise<void> {
 function createPluginModule(label: string, includeCheck: boolean): string {
   const checks = includeCheck ? `checks: [{
     id: "is-valid",
+    inputSchema,
+    contextSchema,
     describe: () => makeDescription("${label} check"),
     evaluate() { throw new Error("check evaluator must never run during prime"); }
   }],` : "";
   return `
+import { z } from ${JSON.stringify(zodUrl)};
+const inputSchema = z.strictObject({ value: z.string() });
+const contextSchema = z.strictObject({ model: z.enum(["fast", "accurate"]) });
 let descriptionCalls = 0;
 const makeDescription = (title) => {
   descriptionCalls++;
@@ -68,17 +75,18 @@ const makeDescription = (title) => {
     title: title + " " + descriptionCalls,
     summary: "Select this capability for a bounded text operation.",
     description: "Reads the provided value and returns a small structured result.",
-    inputSchema: { type: "object", properties: { value: { type: "string" } }, required: ["value"], additionalProperties: false },
     resultSchema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false },
     effects: ["read-only"], credentials: [], requiredTools: [],
-    examples: [{ input: { value: "example" }, result: { ok: true } }],
+    examples: [{ input: { value: "example" }, context: { model: "fast" }, result: { ok: true } }],
     docsUrl: "https://example.test/plugin-docs"
   };
 };
 export default {
-  apiVersion: 1,
+  apiVersion: 2,
   steps: [{
     id: "shared",
+    inputSchema,
+    contextSchema,
     describe: () => makeDescription("${label} step"),
     run() { throw new Error("step operation must never run during prime"); }
   }],
@@ -98,28 +106,25 @@ test("prime describes only trusted compatible plugins and never invokes operatio
   ]);
   assert.equal(report.plugins[0].entries[1].description.title, "Alpha step 1");
   assert.equal(report.plugins[0].entries[0].kind, "check");
-  assert.match(report.plugins[0].entries[1].invocation, /validateInput\(\).*authorize.*invoke\(\).*validateResult\(\)/);
+  assert.match(report.plugins[0].entries[1].invocation, /validateInput\(\).*validateContext\(\).*authorize.*invoke\(\).*validateResult\(\)/);
   assert.deepEqual(report.omitted.map(({ packageName, reasons }) => ({ packageName, reasons })), [
     { packageName: brokenName, reasons: ["trusted package descriptors could not be validated"] },
-    { packageName: incompatibleName, reasons: ["Metafac API version 2 is unsupported"] },
+    { packageName: incompatibleName, reasons: ["Metafac API version 3 is unsupported"] },
     { packageName: untrustedName, reasons: ["not trusted by the current user"] },
   ]);
 
   const markdown = renderPrimeMarkdown(report);
   assert.match(markdown, /Alpha step 1/);
   assert.match(markdown, /Input: `object/);
+  assert.match(markdown, /Context requirements: `object/);
   assert.match(markdown, /Omitted plugins/);
   assert.match(markdown, /not trusted by the current user/);
   assert.doesNotMatch(markdown, /untrusted plugin must not load|incompatible plugin must not load|trusted descriptor error must not leak/);
 
   const json = JSON.parse(renderPrimeJson(report)) as PrimeReport;
   assert.equal(json.plugins[0].entries[0].description.examples?.length, 1);
-  assert.deepEqual(json.plugins[0].entries[1].description.inputSchema, {
-    type: "object",
-    properties: { value: { type: "string" } },
-    required: ["value"],
-    additionalProperties: false,
-  });
+  assert.deepEqual(json.plugins[0].entries[1].description.inputSchema, z.toJSONSchema(z.strictObject({ value: z.string() }), { io: "input" }));
+  assert.deepEqual(json.plugins[0].entries[1].description.contextSchema, z.toJSONSchema(z.strictObject({ model: z.enum(["fast", "accurate"]) }), { io: "input" }));
 
   const nextReport = await buildPrimeReport({ projectDirectory, trustFilePath });
   assert.equal(nextReport.plugins[0].entries[1].description.title, "Alpha step 3");
@@ -131,18 +136,19 @@ test("prime renderers reject context that would exceed output bounds", () => {
     summary: "A bounded description.",
     description: "x".repeat(4000),
     inputSchema: { type: "string" },
+    contextSchema: { type: "object", additionalProperties: false },
     resultSchema: { type: "string" },
     effects: ["read-only"] as const,
     credentials: [],
     requiredTools: [],
   };
   const markdownReport: PrimeReport = {
-    apiVersion: 1,
+    apiVersion: 2,
     omitted: [],
     plugins: [{
       packageName: trustedAlpha,
       version: "1.0.0",
-      apiVersion: 1,
+      apiVersion: 2,
       entries: Array.from({ length: 140 }, (_, index) => ({ id: `${trustedAlpha}#entry-${index}`, kind: "step" as const, invocation: "validate and invoke", description })),
     }],
   };

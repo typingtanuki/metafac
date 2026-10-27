@@ -24,7 +24,7 @@ function summary(version: string, packageIntegrity: string, name = packageName):
     version,
     dist: { integrity: packageIntegrity },
     metafac: {
-      apiVersion: 1,
+      apiVersion: 2,
       entrypoint: "./index.js",
       effects: ["read-only"],
       credentials: [],
@@ -40,7 +40,7 @@ async function createManagedState(
   trustFilePath: string,
   version: string,
   packageIntegrity: string,
-  apiVersion = 1,
+  apiVersion = 2,
 ): Promise<void> {
   const stateDirectory = join(projectDirectory, ".metafac");
   const packageDirectory = join(stateDirectory, "node_modules", ...packageName.split("/"));
@@ -102,7 +102,7 @@ test("installation rejects unsupported plugin APIs before prompting or writing s
   await mkdir(projectDirectory);
   const registryMetadata = summary("1.0.0", integrityV1);
   const packageMetadata = registryMetadata.metafac as Record<string, unknown>;
-  packageMetadata.apiVersion = 2;
+  packageMetadata.apiVersion = 3;
   let installCalls = 0;
   let trustPrompts = 0;
   const runNpm = async (args: string[]) => {
@@ -117,7 +117,7 @@ test("installation rejects unsupported plugin APIs before prompting or writing s
       trustPrompts++;
       return true;
     },
-  }), /unsupported Metafac API version '2'; this host supports 1/);
+  }), /unsupported Metafac API version '3'; this host supports 2/);
   assert.equal(installCalls, 0);
   assert.equal(trustPrompts, 0);
   await assert.rejects(readFile(join(projectDirectory, ".metafac", "package.json")), { code: "ENOENT" });
@@ -210,7 +210,7 @@ test("all changed packages need consent before any update or trust write", async
   await writeFile(join(secondPackageDirectory, "package.json"), JSON.stringify({
     name: secondPackageName,
     version: "1.0.0",
-    metafac: { apiVersion: 1, entrypoint: "./index.js", effects: ["read-only"], credentials: [], requiredTools: [] },
+    metafac: { apiVersion: 2, entrypoint: "./index.js", effects: ["read-only"], credentials: [], requiredTools: [] },
   }));
   await addTrustGrants(trustFilePath, [{ packageName: secondPackageName, version: "1.0.0", integrity: secondIntegrityV1 }]);
   const previousManifest = await readFile(manifestPath, "utf8");
@@ -240,7 +240,7 @@ test("list reports compatibility and exact-integrity trust status", async () => 
   const projectDirectory = join(tempRoot, "list-status");
   const trustFilePath = join(tempRoot, "list-status-trust.json");
   await mkdir(projectDirectory);
-  await createManagedState(projectDirectory, trustFilePath, "1.0.0", integrityV1, 2);
+  await createManagedState(projectDirectory, trustFilePath, "1.0.0", integrityV1, 1);
 
   const [plugin] = await listPlugins(testOptions(projectDirectory, trustFilePath));
   assert.equal(plugin.packageName, packageName);

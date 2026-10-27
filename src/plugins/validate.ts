@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import { SUPPORTED_METAFAC_PLUGIN_API_VERSIONS } from "./types.js";
-import type { MetafacCheck, MetafacStep, PluginEffect, PluginEntryDescription, PluginRuntimeContext, ValidatedPlugin, ValidatedPluginEntry } from "./types.js";
-import { compilePluginSchema, validatePluginValue } from "./schema.js";
+import type { MetafacCheck, MetafacStep, PluginEffect, PluginEntryDescription, PluginEntryMetadata, PluginRuntimeContext, ValidatedPlugin, ValidatedPluginEntry } from "./types.js";
+import { compilePluginSchema, pluginSchemaToJsonSchema, requirePluginZodSchema, validatePluginValue, validateZodPluginValue } from "./schema.js";
 
 const MAX_ENTRIES = 100;
 const MAX_DESCRIPTOR_BYTES = 16 * 1024;
@@ -17,8 +17,8 @@ export function validatePluginDefinition(packageName: string, value: unknown): V
     throw new Error(`Plugin ${packageName} uses unsupported API version ${String(apiVersion)}; this host supports ${SUPPORTED_METAFAC_PLUGIN_API_VERSIONS.join(", ")}`);
   }
 
-  const steps = readEntries<MetafacStep>(plugin.steps, "steps");
-  const checks = readEntries<MetafacCheck>(plugin.checks, "checks");
+  const steps = readEntries<MetafacStep<any, any>>(plugin.steps, "steps");
+  const checks = readEntries<MetafacCheck<any, any>>(plugin.checks, "checks");
   if (steps.length + checks.length === 0) throw new Error(`Plugin ${packageName} must export at least one step or check`);
   if (steps.length + checks.length > MAX_ENTRIES) throw new Error(`Plugin ${packageName} exceeds the ${MAX_ENTRIES}-entry limit`);
 
@@ -46,26 +46,36 @@ function validateEntry(packageName: string, value: unknown, kind: "step" | "chec
   if (kind === "step" && typeof entry.run !== "function") throw new Error(`Step '${localId}' must provide run()`);
   if (kind === "check" && typeof entry.evaluate !== "function") throw new Error(`Check '${localId}' must provide evaluate()`);
 
-  const description = entry.describe();
-  if (description && typeof description.then === "function") throw new Error(`${kind} '${localId}' describe() must be synchronous`);
+  const metadata = entry.describe();
+  if (metadata && typeof (metadata as { then?: unknown }).then === "function") throw new Error(`${kind} '${localId}' describe() must be synchronous`);
+  if (metadata && typeof metadata === "object" && (Object.hasOwn(metadata, "inputSchema") || Object.hasOwn(metadata, "contextSchema"))) {
+    throw new Error(`${kind} '${localId}' must declare inputSchema and contextSchema on the entry, not in describe()`);
+  }
+  const inputSchema = requirePluginZodSchema(entry.inputSchema, `${kind} '${localId}' inputSchema`);
+  const contextSchema = requirePluginZodSchema(entry.contextSchema, `${kind} '${localId}' contextSchema`);
+  const description: PluginEntryDescription = {
+    ...(metadata as PluginEntryMetadata),
+    inputSchema: pluginSchemaToJsonSchema(inputSchema, `${kind} '${localId}' inputSchema`),
+    contextSchema: pluginSchemaToJsonSchema(contextSchema, `${kind} '${localId}' contextSchema`),
+  };
   validateDescription(description, kind, localId);
-  const inputValidator = compilePluginSchema(description.inputSchema, `${kind} '${localId}' inputSchema`);
   const resultValidator = compilePluginSchema(description.resultSchema, `${kind} '${localId}' resultSchema`);
   const base = {
     id: `${packageName}#${localId}`,
     localId,
     packageName,
     description,
-    validateInput: (input: unknown) => validatePluginValue(inputValidator, input, "input"),
+    validateInput: (input: unknown) => validateZodPluginValue(inputSchema, input, "input"),
+    validateContext: (context: unknown) => validateZodPluginValue(contextSchema, context, "context"),
     validateResult: (result: unknown) => validatePluginValue(resultValidator, result, "result"),
   };
 
   if (kind === "step") {
-    const run = entry.run as (input: unknown, runtime?: PluginRuntimeContext) => unknown;
-    return { ...base, kind, invoke: async (input, runtime) => run.call(entry, input, runtime) };
+    const run = entry.run as (input: unknown, context: unknown, runtime?: PluginRuntimeContext) => unknown;
+    return { ...base, kind, invoke: async (input, context, runtime) => run.call(entry, input, context, runtime) };
   }
-  const evaluate = entry.evaluate as (input: unknown) => unknown;
-  return { ...base, kind, invoke: async (input) => evaluate.call(entry, input) };
+  const evaluate = entry.evaluate as (input: unknown, context: unknown) => unknown;
+  return { ...base, kind, invoke: async (input, context) => evaluate.call(entry, input, context) };
 }
 
 function validateDescription(value: unknown, kind: string, id: string): asserts value is PluginEntryDescription {
@@ -90,7 +100,9 @@ function validateDescription(value: unknown, kind: string, id: string): asserts 
   if (description.examples !== undefined) {
     for (const [index, example] of description.examples.entries()) {
       const item = record(example, `${label}.examples[${index}]`);
-      if (!Object.hasOwn(item, "input") || !Object.hasOwn(item, "result")) throw new Error(`${label}.examples[${index}] requires input and result`);
+      if (!Object.hasOwn(item, "input") || !Object.hasOwn(item, "context") || !Object.hasOwn(item, "result")) {
+        throw new Error(`${label}.examples[${index}] requires input, context, and result`);
+      }
       if (item.description !== undefined && (typeof item.description !== "string" || item.description.length > 500)) {
         throw new Error(`${label}.examples[${index}].description must be a string of at most 500 characters`);
       }

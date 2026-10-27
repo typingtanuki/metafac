@@ -43,15 +43,22 @@ Step declarations under `metafac/workflow/steps/` can be composed with the gener
 | code | Approve findings | Requests explicit approval before issue creation. | [Reference](steps/approve-findings.md) |
 | code | Create finding beads | Creates linked issues for approved findings. | [Reference](steps/create-finding-beads.md) |
 
-## Integration factories
+## Workflow adapter families
 
-These integration helpers produce caller-owned workflow steps; they are not entries in a workflow lifecycle category.
+Workflow adapters provide optional Actions, Checks, and lifecycle Steps over the directly callable integrations. They do not require the built-in runner for the underlying operation; import contracts from `metafac/workflow/*` only when composing a graph.
 
-| Integration | Export | Purpose | Reference |
+| Category | Adapters | Purpose | Reference |
 | --- | --- | --- | --- |
-| Technology build/test commands | `createTechnologySteps` | Returns selected, explicit technology build/test command steps. | [Behavior and requirements](technology-commands.md); [implementation](../../src/integrations/technology-commands.ts). |
+| code | Compiler, linter, unit-test, project-validation steps | Compose direct verification operations as build/validation steps. | [Compiler](../how-to-guides/use-compiler-steps.md), [linter](../how-to-guides/use-linter-steps.md), [unit test](../how-to-guides/use-unit-test-steps.md); [project validation adapter](../../src/workflow/steps/code/project-validation.ts). |
+| code | Technology command and static-analysis step factories | Create caller-owned steps for explicit build/test commands or an analyzer. | [Technology command contract](technology-commands.md), [static analysis](../how-to-guides/use-static-analysis.md). |
+| signal | Host, network, and system-resource actions, checks, and steps | Collect local diagnostics and gate on structured results. | [Host adapters](../../src/workflow/actions/host-diagnostics.ts), [network adapters](../../src/workflow/actions/network-diagnostics.ts), [resource adapters](../../src/workflow/actions/system-resources.ts); [direct capability contracts](capabilities.md). |
+| triage | Task-tracker actions and steps | Create, read, or close provider-neutral work items. | [Task tracker guide](../how-to-guides/use-task-tracker-steps.md). |
+| release | Git workflow actions and steps | Change/create branches, merge a base branch, or push explicitly. | [Git workflow guide](../how-to-guides/use-git-workflow-steps.md). |
+| release | Pull-request actions, check, and steps | Create/read PRs, verify exact-head checks, and explicitly merge. | [Pull-request guide](../how-to-guides/use-pull-request-steps.md). |
+| workflow actions/checks | SSH actions and readiness check | Execute a declared remote command or transfer files with strict SSH settings. | [SSH example](../../examples/ssh-workflow.ts); [direct capability contract](capabilities.md). |
 
-## Integration guides
+## Direct integration guides
+
 
 - [Task trackers](../how-to-guides/use-task-tracker-steps.md)
 - [Pull requests](../how-to-guides/use-pull-request-steps.md)

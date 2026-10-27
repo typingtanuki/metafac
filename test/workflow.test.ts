@@ -27,7 +27,7 @@ import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDIN
 import { getPiModel, selectModelAction, type PiSelection } from "../src/workflow/actions/select-model.js";
 import { selectModelStep } from "../src/workflow/steps/triage/select-model.js";
 import { readOnlyReviewSessionOptions } from "../src/workflow/actions/review-session-options.js";
-import { createTechnologySteps } from "../src/integrations/technology-commands.js";
+import { createTechnologySteps } from "../src/workflow/steps/code/technology-commands.js";
 import { formatWorkflowGraph, formatWorkflowRunDetail } from "../src/workflow/presentation.js";
 import { runWorkflow } from "../src/workflow/runner.js";
 import { lookupWorkflowRun, persistWorkflowRun, recentWorkflowRuns } from "../src/workflow/run-store.js";

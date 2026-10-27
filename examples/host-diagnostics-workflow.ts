@@ -1,5 +1,6 @@
 import type { Workflow } from "../src/workflow/types.js";
-import { collectHostDiagnosticsAction, processCountCheck, type ProcessLimitOptions } from "../src/integrations/host-diagnostics.js";
+import { collectHostDiagnosticsAction, type ProcessLimitOptions } from "../src/workflow/actions/host-diagnostics.js";
+import { processCountCheck } from "../src/workflow/checks/host-diagnostics.js";
 
 export const hostDiagnosticsWorkflow: Workflow<ProcessLimitOptions> = {
   name: "Inspect host processes",

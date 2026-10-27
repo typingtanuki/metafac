@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { createServer, type AddressInfo, type Socket } from "node:net";
 import test from "node:test";
-import { DNS_PROBE, TCP_PROBE, dnsResolvedCheck, probeDns, probeDnsAction, probeTcp, probeTcpAction, tcpReachableCheck } from "../src/integrations/network-diagnostics.js";
+import { checkDnsResolution, checkTcpReachability, probeDns, probeTcp } from "../src/integrations/network-diagnostics.js";
+import { DNS_PROBE, TCP_PROBE, probeDnsAction, probeTcpAction } from "../src/workflow/actions/network-diagnostics.js";
+import { dnsResolvedCheck, tcpReachableCheck } from "../src/workflow/checks/network-diagnostics.js";
 import type { WorkflowContext } from "../src/workflow/types.js";
 import { networkDiagnosticsWorkflow } from "../examples/network-diagnostics-workflow.js";
 
@@ -17,10 +19,12 @@ test("DNS probe validates and stores structured success, failure, and timeout re
   ]);
   assert.deepEqual(success.addresses, ["192.0.2.12", "2001:db8::1"]);
   assert.equal(success.resolved, true);
+  assert.equal(checkDnsResolution(success), true);
   assert.ok(success.durationMs >= 0);
 
   const failure = await probeDns("missing.test", 1_000, async () => { throw Object.assign(new Error("not found"), { code: "ENOTFOUND" }); });
   assert.equal(failure.resolved, false);
+  assert.match(String(checkDnsResolution(failure)), /ENOTFOUND/);
   assert.equal(failure.errorCode, "ENOTFOUND");
   const timeout = await probeDns("slow.test", 100, () => new Promise(() => {}));
   assert.equal(timeout.errorCode, "ETIMEDOUT");
@@ -41,6 +45,7 @@ test("TCP probe establishes local reachability, reports failures, and bounds pen
   try {
     const success = await probeTcp("127.0.0.1", port, 1_000);
     assert.equal(success.reachable, true);
+    assert.equal(checkTcpReachability(success), true);
     const context = workflowContext();
     await probeTcpAction.execute({ context, host: "127.0.0.1", port, timeoutMs: 1_000 });
     assert.equal((context.metadata.get(TCP_PROBE) as { reachable: boolean }).reachable, true);
@@ -51,6 +56,7 @@ test("TCP probe establishes local reachability, reports failures, and bounds pen
 
   const closedPort = await probeTcp("127.0.0.1", port, 1_000);
   assert.equal(closedPort.reachable, false);
+  assert.match(String(checkTcpReachability(closedPort)), /failed/);
   assert.ok(closedPort.errorCode);
 
   const fakeSocket = Object.assign(new EventEmitter(), { destroy() {} }) as unknown as Pick<Socket, "once" | "destroy">;

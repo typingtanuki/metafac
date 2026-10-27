@@ -1,8 +1,10 @@
 # Use pull-request workflow steps
 
-**Use this guide when:** a workflow needs to create, inspect, or merge a GitHub pull request.
+**Use this guide when:** calling GitHub pull-request operations directly or composing them into workflow steps.
 
-## Compose the operation
+## Direct operation and workflow adapters
+
+`runPullRequestOperation(operation, options, runtime?)` directly performs `create`, `read`, `checks`, or `merge`. Workflow steps are in `metafac/workflow/steps/release/pull-requests`; the check adapter requires successful checks for the exact current head before merge, and the merge operation verifies live status again and passes the verified SHA to GitHub.
 
 Use `createPullRequestStep`, `readPullRequestStep`, `checkPullRequestStatusStep`, and `mergePullRequestStep`. Put the check-status step before merge: it queries GitHub check runs and commit statuses for the PR head SHA, and the merge step's gate refuses missing, pending, failed, or stale results. The merge action checks live status again and passes the verified SHA to GitHub, so a head update between the check and merge is rejected. The adapter uses the installed `gh` CLI in the supplied `repositoryPath`; it reuses existing authentication and does not write tokens to run history.
 

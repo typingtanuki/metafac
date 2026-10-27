@@ -1,8 +1,8 @@
-# Technology build/test command factory
+# Technology build/test commands
 
-## Behavior
+## Direct command utilities
 
-`createTechnologySteps(technology, runtime?)` returns caller-owned workflow steps for explicit build and test commands. It does not autodetect a project, select a workflow, or register the commands as lifecycle steps. Choose the factory only when a caller needs these particular commands; use the direct compiler/test utilities when a standalone operation is more useful.
+`technologyCommandFactories(technology)` returns explicit command specifications; each `create(repositoryPath)` resolves the executable and argument array for that project. `runTechnologyCommand(file, args, cwd, runtime?)` runs one specification and returns `{ exitCode, stdout?, stderr? }`. Both functions are directly callable without a workflow runner. The caller owns presentation and mapping `exitCode` to its CLI's exit status.
 
 | Technology | Commands |
 | --- | --- |
@@ -12,10 +12,10 @@
 | `kotlin-gradle` | Gradle `build`, then `test`. |
 | `kmp-gradle` | Gradle `build`, then `allTests`. |
 
-## Requirements and parameters
+## Workflow adapter
 
-Pass one of `java-gradle`, `pnpm`, `npm`, `jest`, `kotlin-gradle`, or `kmp-gradle`. The returned steps use `FactoryOptions.repositoryPath`. Install the selected package manager, Gradle toolchain, project scripts, or Jest dependency in the target repository first. `runtime.run(file, args, cwd)` can be injected for tests.
+`createTechnologySteps(technology, runtime?)` in `src/workflow/steps/code/technology-commands.ts` returns caller-owned steps that call the direct command utilities. It does not autodetect a project or select/register a workflow. Returned steps use `FactoryOptions.repositoryPath`, store a successful source fingerprint as `VALIDATED_SOURCE`, and throw on non-zero exit, timeout, or missing executable.
 
-Commands run locally with a five-minute timeout. A non-zero exit, timeout, or missing executable fails the step; a successful command records the source fingerprint as `VALIDATED_SOURCE`. Project scripts and build plugins are executable code and may have side effects; review them before composing these steps.
+The adapter uses a five-minute timeout. Install the selected package manager, Gradle toolchain, project scripts, or Jest dependency in the target repository first. Project scripts and build plugins are executable code and may have side effects; review them before composing these steps.
 
-Implementation: [`src/integrations/technology-commands.ts`](../../src/integrations/technology-commands.ts). These are steps returned by an integration factory, not declarations under `src/workflow/steps/`.
+Direct operations and runtime types: [`src/integrations/technology-commands.ts`](../../src/integrations/technology-commands.ts). Workflow step factory: [`src/workflow/steps/code/technology-commands.ts`](../../src/workflow/steps/code/technology-commands.ts).

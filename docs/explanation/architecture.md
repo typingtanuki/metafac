@@ -15,13 +15,13 @@ flowchart LR
 
 ## Responsibilities and data flow
 
-- **Integrations (`src/integrations/`)** own the details of process execution, network requests, input validation, timeouts, and normalized results. Direct integration calls are the preferred path when one operation is sufficient.
+- **Integrations (`src/integrations/`)** own directly callable operations, serializable inputs, typed results, provider/process execution, input validation, timeouts, and normalized errors. They do not import workflow contracts, metadata, or run storage.
+- **Workflow adapters (`src/workflow/actions/`, `src/workflow/checks/`, `src/workflow/steps/`)** translate caller inputs and results into workflow context. Actions and checks remain thin adapters over callable integration operations; steps are organized by lifecycle and can be used without a built-in workflow.
 - **Workflow contracts (`src/workflow/types.ts`, `src/workflow/runner.ts`)** provide generic graph validation, step execution, per-run context, and bounded transitions. They do not select tasks or workflows.
-- **Reusable steps, actions, and checks (`src/workflow/steps/`, `src/workflow/actions/`, `src/workflow/checks/`)** adapt utility integrations for caller-owned graphs. Checks are read-only decisions; actions perform side effects and may update metadata.
 - **Documentation samples (`docs/reference/workflows/`)** show feature implementation and closed-bead review compositions. They are not imported by production code and are not automatically selected or executed.
 - **Package exports** expose modules through `metafac/integrations/*` and `metafac/workflow/*`. There is no package root CLI or implicit workflow registration.
 
-An LLM decides whether a direct utility call or a graph best fits the requested work. Workflow context is local to a run; metadata producers must precede their consumers. Conditional transitions use pure checks and named edges. Graph cycles require a finite execution bound.
+An LLM decides whether a direct utility call or a graph best fits the requested work. Integration operations stay usable without a runner; a caller may expose them through its own CLI or other interface. Workflow context is local to a run; metadata producers must precede their consumers. Conditional transitions use pure checks and named edges. Graph cycles require a finite execution bound.
 
 ## Failure and safety boundaries
 

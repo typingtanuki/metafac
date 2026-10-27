@@ -1,8 +1,10 @@
 # Use Git workflow steps
 
-**Use this guide when:** composing explicit branch, merge, or push operations in a workflow.
+**Use this guide when:** calling Git branch/merge/push utilities directly or composing them into a workflow.
 
 ## Choose the operation
+
+`createGitWorkflowOperations()` provides directly callable `changeBranch`, `createBranch`, `mergeBaseBranch`, and `push` functions. Use these without a workflow runner when one operation is sufficient. Workflow adapters are declared in `metafac/workflow/steps/release/git-workflow`.
 
 - `createGitBranchStep` creates a branch.
 - `changeGitBranchStep` switches to a branch.

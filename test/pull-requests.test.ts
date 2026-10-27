@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createPullRequestClient, mergePullRequestStep, pullRequestChecksPassed, type PullRequestRuntime } from "../src/integrations/pull-requests.js";
-import { PULL_REQUEST_CHECK_STATUS } from "../src/integrations/pull-requests.js";
+import { checkPullRequestChecksPassed, createPullRequestClient, type PullRequestRuntime } from "../src/integrations/pull-requests.js";
+import { mergePullRequestStep } from "../src/workflow/steps/release/pull-requests.js";
+import { PULL_REQUEST_CHECK_STATUS } from "../src/workflow/actions/pull-requests.js";
+import { pullRequestChecksPassed } from "../src/workflow/checks/pull-requests.js";
 import type { WorkflowContext } from "../src/workflow/types.js";
 
 const SHA = "a".repeat(40);
@@ -109,6 +111,8 @@ test("merge workflow gate requires recorded successful checks for the same SHA",
   assert.equal(pullRequestChecksPassed.check({ context }), true);
   context.metadata.set(PULL_REQUEST_CHECK_STATUS, { state: "success", checkedSha: SHA, currentHeadSha: NEXT_SHA, checks: [{ name: "CI", state: "success" }] });
   assert.match(String(pullRequestChecksPassed.check({ context })), /merge is blocked/);
+  assert.equal(checkPullRequestChecksPassed({ state: "success", checkedSha: SHA, currentHeadSha: SHA, checks: [{ name: "CI", state: "success" }] }), true);
+  assert.match(String(checkPullRequestChecksPassed({ state: "success", checkedSha: SHA, currentHeadSha: NEXT_SHA, checks: [{ name: "CI", state: "success" }] })), /merge is blocked/);
 });
 
 test("pull request client rejects invalid input and malformed CLI output", async () => {

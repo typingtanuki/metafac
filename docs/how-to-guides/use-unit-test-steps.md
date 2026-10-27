@@ -4,7 +4,7 @@
 
 ## Select and run
 
-`runUnitTestsStep` stores a normalized result as `unitTestResult`. It supports Jest, Node's built-in test runner, and JUnit. If multiple frameworks are configured, pass `framework` explicitly (`jest`, `node`, or `junit`).
+`runUnitTests(options, runtime?)` directly runs the selected/detected test framework and returns a normalized result. The workflow adapter `runUnitTestsStep` stores it as `unitTestResult`. Supported frameworks are Jest, Node's built-in test runner, and JUnit. If multiple frameworks are configured, pass `framework` explicitly (`jest`, `node`, or `junit`). Import the step from `metafac/workflow/steps/code/unit-tests`.
 
 - Node projects run their `test` script when present; otherwise the step runs `node --test`.
 - Jest runs offline with `--runInBand`.

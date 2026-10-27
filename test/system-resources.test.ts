@@ -3,7 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { DISK_USAGE, SYSTEM_RESOURCES, collectDiskUsageAction, collectSystemResourcesAction, getDiskUsage, getSystemResources, minimumAvailableDiskCheck } from "../src/integrations/system-resources.js";
+import { checkMinimumAvailableDiskSpace, getDiskUsage, getSystemResources } from "../src/integrations/system-resources.js";
+import { DISK_USAGE, SYSTEM_RESOURCES, collectDiskUsageAction, collectSystemResourcesAction } from "../src/workflow/actions/system-resources.js";
+import { minimumAvailableDiskCheck } from "../src/workflow/checks/system-resources.js";
 import type { WorkflowContext } from "../src/workflow/types.js";
 import { runWorkflow } from "../src/workflow/runner.js";
 import { systemResourcesWorkflow } from "../examples/system-resources-workflow.js";
@@ -40,6 +42,10 @@ test("disk usage returns structured filesystem data and the check reads metadata
     assert.ok(usage.availableBytes >= 0);
     assert.ok(usage.usedBytes + usage.availableBytes <= usage.totalBytes);
     assert.ok(usage.capacityPercent >= 0 && usage.capacityPercent <= 100);
+    assert.equal(checkMinimumAvailableDiskSpace(usage, 0), true);
+    assert.match(String(checkMinimumAvailableDiskSpace(usage, Number.MAX_SAFE_INTEGER)), /Only .* bytes are available/);
+    assert.match(String(checkMinimumAvailableDiskSpace(undefined, 1)), /not been collected/);
+    assert.match(String(checkMinimumAvailableDiskSpace(usage, -1)), /non-negative safe integer/);
     await assert.rejects(getDiskUsage("  "), /Disk path is required/);
     await assert.rejects(getDiskUsage(join(path, "missing")));
 

@@ -8,7 +8,8 @@ An action receives one options object containing workflow inputs and mutable `co
 
 ```ts
 import type { Action } from "../../workflow/types.js";
-import { DISK_USAGE, getDiskUsage, type DiskUsageOptions } from "../../integrations/system-resources.js";
+import { getDiskUsage } from "../../integrations/system-resources.js";
+import { DISK_USAGE, type DiskUsageOptions } from "../../workflow/actions/system-resources.js";
 
 export const collectDiskUsageAction: Action<DiskUsageOptions> = {
   name: "Collect disk usage",

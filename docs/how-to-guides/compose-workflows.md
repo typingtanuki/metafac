@@ -2,12 +2,14 @@
 
 Use this guide when an LLM needs to sequence Metafac utilities for one task. Metafac ships no workflow catalog or executable CLI. Workflow compositions belong to the calling agent's project; these docs contain reference samples.
 
-Workflows are typed TypeScript graphs. Reuse integration APIs, steps, checks, and actions from `metafac/integrations/*` and `metafac/workflow/*`; do not copy utility implementations into the caller.
+Workflows are typed TypeScript graphs. Reuse direct operations from `metafac/integrations/*` and workflow steps, checks, and actions from `metafac/workflow/*`; do not copy utility implementations into the caller.
 
 ## Define a graph
 
 ```ts
-import { collectDiskUsageAction, minimumAvailableDiskCheck, type DiskCapacityOptions, type DiskUsageOptions } from "metafac/integrations/system-resources";
+import { collectDiskUsageAction } from "metafac/workflow/actions/system-resources";
+import { minimumAvailableDiskCheck, type DiskCapacityOptions } from "metafac/workflow/checks/system-resources";
+import type { DiskUsageOptions } from "metafac/workflow/actions/system-resources";
 import { runWorkflow } from "metafac/workflow/runner";
 import type { Workflow } from "metafac/workflow/types";
 

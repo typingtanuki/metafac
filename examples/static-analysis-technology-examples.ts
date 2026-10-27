@@ -1,4 +1,5 @@
-import { createStaticAnalysisStep, type StaticAnalysisRuntime } from "../src/integrations/static-analysis.js";
+import type { StaticAnalysisRuntime } from "../src/integrations/static-analysis.js";
+import { createStaticAnalysisStep } from "../src/workflow/steps/code/static-analysis.js";
 
 export const staticAnalysisTechnologies = ["java-gradle", "pnpm", "npm", "jest", "kotlin-gradle", "kmp-gradle"] as const;
 export type StaticAnalysisTechnology = typeof staticAnalysisTechnologies[number];

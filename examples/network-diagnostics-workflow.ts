@@ -1,5 +1,6 @@
 import type { Workflow } from "../src/workflow/types.js";
-import { dnsResolvedCheck, probeDnsAction, probeTcpAction, tcpReachableCheck, type DnsOptions, type TcpOptions } from "../src/integrations/network-diagnostics.js";
+import { probeDnsAction, probeTcpAction, type DnsOptions, type TcpOptions } from "../src/workflow/actions/network-diagnostics.js";
+import { dnsResolvedCheck, tcpReachableCheck } from "../src/workflow/checks/network-diagnostics.js";
 
 type Options = DnsOptions & TcpOptions;
 

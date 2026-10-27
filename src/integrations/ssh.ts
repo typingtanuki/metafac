@@ -2,7 +2,6 @@ import { execFile } from "node:child_process";
 import { isIP } from "node:net";
 import { promisify } from "node:util";
 import { resolve } from "node:path";
-import type { Action, Check } from "../workflow/types.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -10,7 +9,6 @@ export type SshProcessRunner = (binary: string, args: string[], options: { timeo
 const runProcess: SshProcessRunner = (binary, args, options) => execFileAsync(binary, args, options);
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TIMEOUT_MS = 300_000;
-const SSH_RESULT = "sshRemoteCommandResult";
 
 export type SshTargetOptions = {
   host: string;
@@ -108,36 +106,3 @@ export async function copyFileFromRemote(options: Partial<SshTransferOptions>, r
   await invoke("scp", ["-B", ...sshOptions(target, true), paths.remotePath, paths.localPath], target.timeoutMs, "SSH download", runner);
 }
 
-export const sshReadinessCheck: Check<SshTargetOptions> = {
-  name: "SSH host is ready",
-  description: "Verifies a batch-mode SSH connection using strict host-key checks and existing SSH configuration or agent credentials.",
-  async check(options) {
-    try {
-      await checkSshReadiness(options);
-      return true;
-    } catch (error) {
-      return error instanceof Error ? error.message : "SSH readiness check failed";
-    }
-  },
-};
-
-export const runRemoteCommandAction: Action<RemoteCommandOptions> = {
-  name: "Run remote command",
-  description: "Runs an explicit command on a declared SSH host without logging its output or credentials.",
-  async execute(options) {
-    const result = await executeRemoteCommand(options);
-    options.context.metadata.set(SSH_RESULT, result);
-  },
-};
-
-export const copyFileToRemoteAction: Action<SshTransferOptions> = {
-  name: "Copy file to remote host",
-  description: "Uploads a local file to an absolute, validated POSIX or Windows drive path on a declared SSH host.",
-  execute: copyFileToRemote,
-};
-
-export const copyFileFromRemoteAction: Action<SshTransferOptions> = {
-  name: "Copy file from remote host",
-  description: "Downloads a file from an absolute, validated POSIX or Windows drive path on a declared SSH host.",
-  execute: copyFileFromRemote,
-};

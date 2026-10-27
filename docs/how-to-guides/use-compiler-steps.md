@@ -4,11 +4,11 @@
 
 ## Select and run
 
-`compileProjectStep` detects a supported build tool from the target repository, or you can pass `compiler` explicitly. Supported tools are `gradle`, `tsc`, and `javac`; results are normalized and stored as `compilerResult`.
+`runCompiler(options, runtime?)` is the directly callable operation; it detects a supported build tool or uses the explicit `compiler` option and returns a normalized result. The workflow adapter `compileProjectStep` stores that result as `compilerResult`.
 
 Detection prefers Gradle files (`build.gradle` or `build.gradle.kts`), then `tsconfig.json`, then Java sources. Gradle runs the wrapper's `build` task via its wrapper JAR when available, or an installed `gradle` executable otherwise. TypeScript runs `tsc --noEmit --project tsconfig.json`, so it does not write generated output. Plain Java sources compile with `javac` into a temporary directory that is removed afterward.
 
-This integration does not run automatically. A caller must choose it explicitly and compose `compileProjectStep` in its own workflow.
+For workflow composition, import `compileProjectStep` from `metafac/workflow/steps/code/compilers`. Standalone callers can invoke `runCompiler` without creating a graph.
 
 ## Before using it
 

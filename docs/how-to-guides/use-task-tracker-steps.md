@@ -1,10 +1,10 @@
 # Use task-tracker workflow steps
 
-**Use this guide when:** a workflow should create, read, or close tasks without depending on one tracker API.
+**Use this guide when:** calling task-tracker operations directly or composing them into workflow steps.
 
 ## Configure the provider
 
-The integration exposes `createTaskStep`, `readTaskStep`, and `closeTaskStep`. Supply `repositoryPath`; provide `title` and `description` for create or `taskId` for read/close. Results are stored as `taskTrackerResult` in workflow metadata.
+`runTaskTrackerOperation(operation, options, runtime?)` directly creates, reads, or closes tasks. Workflow steps are in `metafac/workflow/steps/triage/task-tracker`; the action adapters store returned `TaskRecord`s as `taskTrackerResult`. Supply `repositoryPath`; provide `title` and `description` for create or `taskId` for read/close.
 
 Provider selection uses `.software-factory.json` first, then a local `.beads/` workspace, then complete Jira environment configuration. Configure explicitly when you want to override detection:
 

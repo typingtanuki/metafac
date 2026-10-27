@@ -3,12 +3,10 @@ import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import type { Action, Step } from "../workflow/types.js";
 import { processDiagnostics } from "./process-diagnostics.js";
 
 const execFileAsync = promisify(execFile);
 const MAX_TIMEOUT_MS = 300_000;
-export const COMPILER_RESULT = "compilerResult";
 export type CompilerTool = "tsc" | "javac" | "gradle";
 export type CompilerOptions = { projectPath: string; compiler?: CompilerTool; timeoutMs?: number };
 export type CompileResult = { compiler: CompilerTool; passed: boolean; exitCode: number; summary: string };
@@ -74,5 +72,3 @@ export async function runCompiler(options: CompilerOptions, runtime: CompilerRun
     return { compiler, passed: result.exitCode === 0, exitCode: result.exitCode, summary: result.exitCode === 0 ? `${compiler} build passed` : `${compiler} build failed (exit ${result.exitCode})${processDiagnostics(result)}` };
   } finally { if (output) await rm(output, { recursive: true, force: true }); }
 }
-export const compileProjectAction: Action<CompilerOptions> = { name: "Compile project", description: "Detects the project's compiler or an explicitly selected tool and runs a bounded build.", async execute(options) { options.context.metadata.set(COMPILER_RESULT, await runCompiler({ ...options, projectPath: options.projectPath ?? "" })); } };
-export const compileProjectStep: Step<CompilerOptions> = { name: "Compile project", description: "Builds the project with the compiler selected from its configuration.", action: compileProjectAction };

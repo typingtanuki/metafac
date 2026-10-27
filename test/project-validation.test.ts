@@ -5,7 +5,10 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createProjectValidationAction, createProjectValidationStep, projectValidationsPassed, projectValidationRetryLimit, runProjectValidations } from "../src/integrations/project-validation.js";
+import { checkProjectValidations, runProjectValidations } from "../src/integrations/project-validation.js";
+import { createProjectValidationAction } from "../src/workflow/actions/project-validation.js";
+import { checkProjectValidationRetryLimit, projectValidationsPassed, projectValidationRetryLimit } from "../src/workflow/checks/project-validation.js";
+import { createProjectValidationStep } from "../src/workflow/steps/code/project-validation.js";
 import { PROJECT_VALIDATION_EVIDENCE, PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RETRIES, PROJECT_VALIDATION_RESULTS } from "../src/workflow/metadata.js";
 import { runWorkflow } from "../src/workflow/runner.js";
 import type { Workflow, WorkflowContext } from "../src/workflow/types.js";
@@ -60,6 +63,10 @@ test("no configured tool is a clean skip and the pure check rejects a failed res
     assert.equal(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { sourceFingerprint: "snapshot", sourceStable: true }]]) } }), true);
     assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { sourceFingerprint: "snapshot", sourceStable: true, lint: [{ passed: false, summary: "eslint failed" }, { passed: true, summary: "prettier passed" }] }]]) } })), /eslint failed/);
     assert.match(String(projectValidationRetryLimit({ context: { metadata: new Map([[PROJECT_VALIDATION_RETRIES, 5]]) } })), /five times/);
+    assert.equal(checkProjectValidations(undefined), "Project validation did not produce results.");
+    assert.match(String(checkProjectValidations({ sourceFingerprint: "snapshot", sourceStable: true, lint: [{ tool: "eslint", exitCode: 1, passed: false, summary: "eslint failed" }] })), /eslint failed/);
+    assert.equal(checkProjectValidationRetryLimit(0), true);
+    assert.match(String(checkProjectValidationRetryLimit(5)), /five times/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

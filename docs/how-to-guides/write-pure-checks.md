@@ -8,19 +8,25 @@ Checks must not write files, run state-changing commands, mutate options, or upd
 
 ```ts
 import type { Check } from "../../workflow/types.js";
-import type { DiskCapacityOptions } from "../../integrations/system-resources.js";
-import { DISK_USAGE, type DiskUsage } from "../../integrations/system-resources.js";
+import type { DiskCapacityOptions } from "../../workflow/checks/system-resources.js";
+import { DISK_USAGE } from "../../workflow/actions/system-resources.js";
+import type { DiskUsage } from "../../integrations/system-resources.js";
+
+export function enoughDiskSpace(usage: DiskUsage, minimumAvailableBytes: number): true | string {
+  if (!Number.isSafeInteger(minimumAvailableBytes) || minimumAvailableBytes < 0) {
+    return "Minimum available bytes must be a non-negative safe integer.";
+  }
+  if (usage.availableBytes < minimumAvailableBytes) return "Not enough disk space is available.";
+  return true;
+}
 
 export const enoughDiskSpaceCheck: Check<DiskCapacityOptions> = {
   name: "Minimum available disk space",
   description: "Checks a collected disk snapshot without changing state.",
   check({ context, minimumAvailableBytes }) {
-    if (!Number.isSafeInteger(minimumAvailableBytes) || minimumAvailableBytes! < 0) {
-      return "Minimum available bytes must be a non-negative safe integer.";
-    }
     const usage = context.metadata.get(DISK_USAGE) as DiskUsage | undefined;
     if (!usage) return "Disk usage has not been collected.";
-    return usage.availableBytes >= minimumAvailableBytes! ? true : "Not enough disk space is available.";
+    return enoughDiskSpace(usage, minimumAvailableBytes!);
   },
 };
 
@@ -36,7 +42,7 @@ Return `true` to pass or a non-empty explanation string to fail. Use a `preExecu
 
 ## Test and validate
 
-Cover passing and failing values, missing metadata, invalid inputs, and unchanged metadata. The disk-capacity check in `src/integrations/system-resources.ts` and [`test/system-resources.test.ts`](../../test/system-resources.test.ts) are references.
+Cover passing and failing values, missing operation results, invalid inputs, and unchanged metadata. The pure evaluator can be called directly by a CLI; its workflow adapter reads the collected result from context. See [`src/workflow/checks/system-resources.ts`](../../src/workflow/checks/system-resources.ts) and [`test/system-resources.test.ts`](../../test/system-resources.test.ts).
 
 Run `pnpm typecheck && pnpm test && git diff --check`.
 

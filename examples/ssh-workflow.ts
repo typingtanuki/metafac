@@ -1,5 +1,7 @@
 import type { Workflow } from "../src/workflow/types.js";
-import { copyFileFromRemoteAction, copyFileToRemoteAction, runRemoteCommandAction, sshReadinessCheck, type RemoteCommandOptions, type SshTransferOptions } from "../src/integrations/ssh.js";
+import { copyFileFromRemoteAction, copyFileToRemoteAction, runRemoteCommandAction } from "../src/workflow/actions/ssh.js";
+import { sshReadinessCheck } from "../src/workflow/checks/ssh.js";
+import type { RemoteCommandOptions, SshTransferOptions } from "../src/integrations/ssh.js";
 
 type Options = RemoteCommandOptions & SshTransferOptions;
 

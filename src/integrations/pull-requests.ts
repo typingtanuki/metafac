@@ -2,12 +2,9 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
-import type { Action, Check, Step } from "../workflow/types.js";
 
 const execFileAsync = promisify(execFile);
 const MAX_TIMEOUT_MS = 300_000;
-export const PULL_REQUEST_RESULT = "pullRequestResult";
-export const PULL_REQUEST_CHECK_STATUS = "pullRequestCheckStatus";
 export type PullRequestProvider = "github";
 export type PullRequest = { id: string; title: string; state: string; url: string; headSha?: string; baseRepository?: string };
 export type PullRequestCheckState = "success" | "failure" | "pending";
@@ -169,28 +166,12 @@ export async function runPullRequestOperation(operation: "create" | "read" | "ch
   const provider = await resolveProvider(options);
   return createPullRequestClient(runtime)[operation]({ ...options, provider });
 }
-function opts(options: import("../workflow/types.js").ActionOptions<PullRequestOptions>): PullRequestOptions {
-  return { ...options, repositoryPath: required(options.repositoryPath, "Repository path") };
+export function checkPullRequestChecksPassed(value: unknown): true | string {
+  if (!value || typeof value !== "object") return "Pull request checks have not been verified.";
+  const status = value as Partial<PullRequestCheckStatus>;
+  const allChecksPassed = Array.isArray(status.checks) && status.checks.length > 0 &&
+    status.checks.every((check) => check && check.state === "success" && typeof check.name === "string");
+  return status.state === "success" && allChecksPassed && typeof status.checkedSha === "string" && status.checkedSha === status.currentHeadSha
+    ? true
+    : `Pull request checks are ${["success", "failure", "pending"].includes(String(status.state)) ? status.state : "unverified"}; merge is blocked.`;
 }
-export const createPullRequestAction: Action<PullRequestOptions> = { name: "Create pull request", description: "Creates a pull request through the configured provider.", async execute(options) { options.context.metadata.set(PULL_REQUEST_RESULT, await runPullRequestOperation("create", opts(options))); } };
-export const readPullRequestAction: Action<PullRequestOptions> = { name: "Read pull request", description: "Reads a pull request through the configured provider.", async execute(options) { options.context.metadata.set(PULL_REQUEST_RESULT, await runPullRequestOperation("read", opts(options))); } };
-export const checkPullRequestStatusAction: Action<PullRequestOptions> = { name: "Check pull request status", description: "Queries GitHub checks for the pull request's exact current head SHA.", async execute(options) { options.context.metadata.set(PULL_REQUEST_CHECK_STATUS, await runPullRequestOperation("checks", opts(options))); } };
-export const pullRequestChecksPassed: Check<PullRequestOptions> = {
-  name: "Pull request checks passed for current head",
-  description: "Allows merging only after successful checks for the exact pull request head SHA.",
-  check: ({ context }) => {
-    const value = context.metadata.get(PULL_REQUEST_CHECK_STATUS);
-    if (!value || typeof value !== "object") return "Pull request checks have not been verified.";
-    const status = value as Partial<PullRequestCheckStatus>;
-    const allChecksPassed = Array.isArray(status.checks) && status.checks.length > 0 &&
-      status.checks.every((check) => check && check.state === "success" && typeof check.name === "string");
-    return status.state === "success" && allChecksPassed && typeof status.checkedSha === "string" && status.checkedSha === status.currentHeadSha
-      ? true
-      : `Pull request checks are ${["success", "failure", "pending"].includes(String(status.state)) ? status.state : "unverified"}; merge is blocked.`;
-  },
-};
-export const mergePullRequestAction: Action<PullRequestOptions> = { name: "Merge pull request", description: "Merges only after successful GitHub checks for the unchanged head SHA.", async execute(options) { options.context.metadata.set(PULL_REQUEST_RESULT, await runPullRequestOperation("merge", opts(options)) as PullRequest); } };
-export const createPullRequestStep: Step<PullRequestOptions> = { name: "Create pull request", description: "Creates a provider-neutral pull request.", action: createPullRequestAction };
-export const readPullRequestStep: Step<PullRequestOptions> = { name: "Read pull request", description: "Reads a provider-neutral pull request.", action: readPullRequestAction };
-export const checkPullRequestStatusStep: Step<PullRequestOptions> = { name: "Check pull request status", description: "Verifies provider checks for the exact pull request head SHA.", action: checkPullRequestStatusAction };
-export const mergePullRequestStep: Step<PullRequestOptions> = { name: "Merge pull request", description: "Merges only after the verified pull-request checks pass.", preExecutionGate: pullRequestChecksPassed, action: mergePullRequestAction };

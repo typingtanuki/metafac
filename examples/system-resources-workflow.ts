@@ -1,11 +1,6 @@
 import type { Workflow } from "../src/workflow/types.js";
-import {
-  collectDiskUsageAction,
-  collectSystemResourcesAction,
-  minimumAvailableDiskCheck,
-  type DiskCapacityOptions,
-  type DiskUsageOptions,
-} from "../src/integrations/system-resources.js";
+import { collectDiskUsageAction, collectSystemResourcesAction, type DiskUsageOptions } from "../src/workflow/actions/system-resources.js";
+import { minimumAvailableDiskCheck, type DiskCapacityOptions } from "../src/workflow/checks/system-resources.js";
 
 type Options = DiskUsageOptions & DiskCapacityOptions;
 

@@ -9,7 +9,7 @@
 
    ```ts
    import type { Step } from "../../workflow/types.js";
-   import { collectDiskUsageAction, type DiskUsageOptions } from "../../integrations/system-resources.js";
+   import { collectDiskUsageAction, type DiskUsageOptions } from "../../workflow/actions/system-resources.js";
 
    export const collectDiskUsageStep: Step<DiskUsageOptions> = {
      name: "Collect disk usage",

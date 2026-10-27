@@ -2,12 +2,10 @@ import { execFile } from "node:child_process";
 import { access, readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import type { Action, Step } from "../workflow/types.js";
 import { processDiagnostics } from "./process-diagnostics.js";
 
 const execFileAsync = promisify(execFile);
 const MAX_TIMEOUT_MS = 300_000;
-export const LINTER_RESULT = "linterResult";
 export type LinterTool = "eslint" | "biome" | "ktlint" | "prettier";
 export type LinterOptions = { projectPath: string; tool?: LinterTool; timeoutMs?: number };
 export type LintResult = { tool: LinterTool; passed: boolean; exitCode: number; summary: string };
@@ -69,5 +67,3 @@ export async function runLinter(options: LinterOptions, runtime: LinterRuntime =
   const result = await (runtime.run ?? run)(binary, args, root, timeout);
   return { tool, passed: result.exitCode === 0, exitCode: result.exitCode, summary: result.exitCode === 0 ? `${tool} passed` : `${tool} reported issues (exit ${result.exitCode})${processDiagnostics(result)}` };
 }
-export const lintProjectAction: Action<LinterOptions> = { name: "Lint project", description: "Selects the project's configured linter or an explicitly selected tool and checks without modifying files.", async execute(options) { options.context.metadata.set(LINTER_RESULT, await runLinter({ ...options, projectPath: options.projectPath ?? "" })); } };
-export const lintProjectStep: Step<LinterOptions> = { name: "Lint project", description: "Runs a non-mutating lint check using the detected project tool.", action: lintProjectAction };

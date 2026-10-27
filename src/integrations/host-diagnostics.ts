@@ -1,15 +1,12 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import type { Action, Check, Step } from "../workflow/types.js";
 import { getSystemResources, type SystemResources } from "./system-resources.js";
 
 const execFileAsync = promisify(execFile);
-export const HOST_DIAGNOSTICS = "hostDiagnostics";
 const MAX_PROCESSES_OUTPUT_BYTES = 1024 * 1024;
 
 export type ProcessInfo = { pid: number; name: string };
 export type HostDiagnostics = { resources: SystemResources; processes: ProcessInfo[] };
-export type ProcessLimitOptions = { maximumProcesses: number };
 export type HostCommandRunner = (program: string, args: string[], options: { timeout: number; maxBuffer: number; windowsHide: true }) => Promise<{ stdout: string }>;
 
 const runProcess: HostCommandRunner = (program, args, options) => execFileAsync(program, args, options);
@@ -66,6 +63,7 @@ export async function getHostDiagnostics(
   return { resources, processes };
 }
 
+
 function isHostDiagnostics(value: unknown): value is HostDiagnostics {
   if (!value || typeof value !== "object") return false;
   const diagnostics = value as HostDiagnostics;
@@ -74,29 +72,10 @@ function isHostDiagnostics(value: unknown): value is HostDiagnostics {
   );
 }
 
-export const collectHostDiagnosticsAction: Action<object> = {
-  name: "Collect host diagnostics",
-  description: "Stores a read-only host resource snapshot and process list in workflow metadata.",
-  async execute({ context }) {
-    context.metadata.set(HOST_DIAGNOSTICS, await getHostDiagnostics());
-  },
-};
-
-export const processCountCheck: Check<ProcessLimitOptions> = {
-  name: "Process count is within limit",
-  description: "Checks a collected process count without changing state.",
-  check({ context, maximumProcesses }) {
-    if (!Number.isSafeInteger(maximumProcesses) || maximumProcesses! < 1) return "Maximum process count must be a positive safe integer.";
-    const diagnostics = context.metadata.get(HOST_DIAGNOSTICS);
-    if (!isHostDiagnostics(diagnostics)) return "Host diagnostics have not been collected or are invalid.";
-    return diagnostics.processes.length <= maximumProcesses!
-      ? true
-      : `${diagnostics.processes.length} processes exceed the limit of ${maximumProcesses}.`;
-  },
-};
-
-export const collectHostDiagnosticsStep: Step<object> = {
-  name: "Collect host diagnostics",
-  description: "Capture host resources and process names without process command-line arguments.",
-  action: collectHostDiagnosticsAction,
-};
+export function checkProcessCount(diagnostics: unknown, maximumProcesses: number): true | string {
+  if (!Number.isSafeInteger(maximumProcesses) || maximumProcesses < 1) return "Maximum process count must be a positive safe integer.";
+  if (!isHostDiagnostics(diagnostics)) return "Host diagnostics have not been collected or are invalid.";
+  return diagnostics.processes.length <= maximumProcesses
+    ? true
+    : `${diagnostics.processes.length} processes exceed the limit of ${maximumProcesses}.`;
+}

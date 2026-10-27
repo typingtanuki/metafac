@@ -2,12 +2,10 @@ import { execFile } from "node:child_process";
 import { access, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
-import type { Action, Step } from "../workflow/types.js";
 
 const execFileAsync = promisify(execFile);
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_OUTPUT = 1024 * 1024;
-export const TASK_TRACKER_RESULT = "taskTrackerResult";
 
 export type TaskTrackerProvider = "beads" | "github-projects" | "jira";
 export type TaskRecord = { id: string; title: string; status: string; statusCategory?: string; url?: string };
@@ -278,13 +276,3 @@ export async function runTaskTrackerOperation(operation: "create" | "read" | "cl
   return createTaskTracker(provider, runtime)[operation](options);
 }
 
-function actionOptions(options: import("../workflow/types.js").ActionOptions<TaskTrackerOptions>): TaskTrackerOptions {
-  return { ...options, repositoryPath: required(options.repositoryPath, "Repository path is required") };
-}
-
-export const createTaskAction: Action<TaskTrackerOptions> = { name: "Create task", description: "Creates a task using the configured or detected task tracker.", async execute(options) { options.context.metadata.set(TASK_TRACKER_RESULT, await runTaskTrackerOperation("create", actionOptions(options))); } };
-export const readTaskAction: Action<TaskTrackerOptions> = { name: "Read task", description: "Reads a task using the configured or detected task tracker.", async execute(options) { options.context.metadata.set(TASK_TRACKER_RESULT, await runTaskTrackerOperation("read", actionOptions(options))); } };
-export const closeTaskAction: Action<TaskTrackerOptions> = { name: "Close task", description: "Closes a task using the configured or detected task tracker.", async execute(options) { options.context.metadata.set(TASK_TRACKER_RESULT, await runTaskTrackerOperation("close", actionOptions(options))); } };
-export const createTaskStep: Step<TaskTrackerOptions> = { name: "Create task", description: "Creates a provider-neutral task using the project's configured tracker.", action: createTaskAction };
-export const readTaskStep: Step<TaskTrackerOptions> = { name: "Read task", description: "Reads a provider-neutral task using the project's configured tracker.", action: readTaskAction };
-export const closeTaskStep: Step<TaskTrackerOptions> = { name: "Close task", description: "Closes a provider-neutral task using the project's configured tracker.", action: closeTaskAction };

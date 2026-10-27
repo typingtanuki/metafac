@@ -18,7 +18,7 @@ import { updateDocumentationStep } from "metafac/workflow/steps/code/update-docu
 import { reviewCodeQualityStep, reviewRequestComplianceStep } from "metafac/workflow/steps/code/review-feature";
 import { lighthouseAuditStep } from "metafac/workflow/steps/code/lighthouse-audit";
 import { commitStep } from "metafac/workflow/steps/release/commit";
-import { createTechnologySteps } from "metafac/integrations/technology-commands";
+import { createTechnologySteps } from "metafac/workflow/steps/code/technology-commands";
 import type { FactoryOptions } from "metafac/workflow/steps/types";
 
 type Technology = "java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle" | "kmp-gradle";

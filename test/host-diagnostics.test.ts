@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { collectHostDiagnosticsAction, getHostDiagnostics, HOST_DIAGNOSTICS, parseHostProcessList, processCountCheck } from "../src/integrations/host-diagnostics.js";
+import { checkProcessCount, getHostDiagnostics, parseHostProcessList } from "../src/integrations/host-diagnostics.js";
+import { collectHostDiagnosticsAction, HOST_DIAGNOSTICS } from "../src/workflow/actions/host-diagnostics.js";
+import { processCountCheck } from "../src/workflow/checks/host-diagnostics.js";
 import type { WorkflowContext } from "../src/workflow/types.js";
 import { hostDiagnosticsWorkflow } from "../examples/host-diagnostics-workflow.js";
 
@@ -33,6 +35,10 @@ test("host diagnostic success works on the current OS and failures do not leak s
   const diagnostics = await getHostDiagnostics();
   assert.ok(diagnostics.processes.length > 0);
   assert.ok(diagnostics.processes.every(({ pid, name }) => Number.isSafeInteger(pid) && name.length > 0));
+  assert.equal(checkProcessCount(diagnostics, Number.MAX_SAFE_INTEGER), true);
+  assert.match(String(checkProcessCount({ ...diagnostics, processes: [{ pid: 1, name: "node" }] }, 0)), /positive safe integer/);
+  assert.match(String(checkProcessCount(undefined, 1)), /not been collected/);
+  assert.match(String(checkProcessCount({ ...diagnostics, processes: [{ pid: 1, name: "node" }, { pid: 2, name: "shell" }] }, 1)), /exceed the limit of 1/);
 
   const context = workflowContext();
   await collectHostDiagnosticsAction.execute({ context });

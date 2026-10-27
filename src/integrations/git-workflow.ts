@@ -1,10 +1,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import type { Action, Step } from "../workflow/types.js";
 
 const execFileAsync = promisify(execFile);
 const MAX_TIMEOUT_MS = 300_000;
-export const GIT_OPERATION_RESULT = "gitOperationResult";
 export type GitWorkflowOptions = { repositoryPath: string; branch?: string; baseBranch?: string; remote?: string; timeoutMs?: number };
 export type GitCommandRunner = (repositoryPath: string, args: string[], timeoutMs: number) => Promise<string>;
 
@@ -62,20 +60,3 @@ export function createGitWorkflowOperations(runner: GitCommandRunner = runGit) {
   };
 }
 export type GitWorkflowOperations = ReturnType<typeof createGitWorkflowOperations>;
-function optionsFrom(action: import("../workflow/types.js").ActionOptions<GitWorkflowOptions>): GitWorkflowOptions {
-  return { ...action, repositoryPath: action.repositoryPath ?? "" };
-}
-function makeAction<K extends keyof GitWorkflowOperations>(key: K, label: string): Action<GitWorkflowOptions> {
-  return { name: label, description: `${label} using validated Git arguments and a bounded subprocess timeout.`, async execute(options) {
-    const result = await createGitWorkflowOperations()[key](optionsFrom(options));
-    options.context.metadata.set(GIT_OPERATION_RESULT, result);
-  } };
-}
-export const changeGitBranchAction = makeAction("changeBranch", "Change Git branch");
-export const createGitBranchAction = makeAction("createBranch", "Create Git branch");
-export const mergeGitBaseBranchAction = makeAction("mergeBaseBranch", "Merge base branch");
-export const pushGitBranchAction = makeAction("push", "Push branch to remote");
-export const changeGitBranchStep: Step<GitWorkflowOptions> = { name: "Change Git branch", description: "Switches to the selected branch.", action: changeGitBranchAction };
-export const createGitBranchStep: Step<GitWorkflowOptions> = { name: "Create Git branch", description: "Creates and switches to a branch.", action: createGitBranchAction };
-export const mergeGitBaseBranchStep: Step<GitWorkflowOptions> = { name: "Merge base branch", description: "Merges the configured base branch into the current branch.", action: mergeGitBaseBranchAction };
-export const pushGitBranchStep: Step<GitWorkflowOptions> = { name: "Push branch to remote", description: "Pushes the current HEAD to the configured remote branch; this step mutates remote state.", action: pushGitBranchAction };

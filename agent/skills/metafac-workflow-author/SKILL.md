@@ -5,7 +5,7 @@ description: Compose caller-owned TypeScript workflow graphs from Metafac utilit
 
 # Compose a caller-owned workflow
 
-Use this skill only when the task benefits from sequencing multiple utilities. Metafac ships no CLI, built-in workflow catalog, or task-specific graph. Prefer a direct utility API when it fully serves the task.
+Use this skill only when the task benefits from sequencing multiple utilities. Metafac's CLI manages plugins and generates trusted plugin capability context; it does not select or execute a default workflow. Prefer a direct utility API when it fully serves the task.
 
 ## Before composing
 
@@ -39,4 +39,4 @@ When a task needs API discovery, use the [capability index](../../../docs/refere
 
 Run the caller repository's typecheck, tests, and build. Exercise the graph with isolated temporary repositories and injected commands/requests for external services. Review actions for destructive operations and confirm authorization before running them.
 
-There is no `metafac init`, `prime`, `check`, or `run` CLI in this package. A globally installed command may come from an older installation; do not treat its `prime` output as current guidance. Do not register task-specific workflows in Metafac. These workflows belong to the calling agent and should be documented there when they become reusable.
+There is no `metafac init`, `check`, or `run` workflow CLI. `metafac prime` describes trusted compatible plugins; it does not execute plugin operations or caller-owned workflows. A globally installed command may be older; verify its version and commands. Do not register task-specific workflows in Metafac. Reusable workflows belong to the calling agent.

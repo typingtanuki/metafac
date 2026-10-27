@@ -2,6 +2,7 @@
 import { confirm } from "@inquirer/prompts";
 import { installPlugin, listPlugins, removePlugin, updatePlugins } from "./plugins/manager.js";
 import type { RegistryPluginSummary } from "./plugins/registry.js";
+import { buildPrimeReport, renderPrimeJson, renderPrimeMarkdown } from "./plugins/prime.js";
 
 const usage = `Usage: metafac <command>
 
@@ -10,7 +11,7 @@ Commands:
   list
   update --plugins [--trust]
   remove <canonical-package-name>
-  help
+  prime [--json]
 
 Without --trust, install and update ask for explicit confirmation after showing package identity, version, integrity, publisher, effects, credentials, and runtime requirements.`;
 
@@ -26,6 +27,14 @@ async function main(args: string[]): Promise<void> {
   const [command, ...rest] = args;
   if (!command || command === "help" || command === "--help" || command === "-h") {
     console.log(usage);
+    return;
+  }
+
+  if (command === "prime") {
+    if (rest.length > 1 || (rest.length === 1 && rest[0] !== "--json")) throw new Error(`prime accepts only the optional --json flag\n\n${usage}`);
+    const report = await buildPrimeReport();
+    const output = rest[0] === "--json" ? renderPrimeJson(report) : renderPrimeMarkdown(report);
+    process.stdout.write(`${output}\n`);
     return;
   }
 

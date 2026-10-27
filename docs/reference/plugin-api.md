@@ -67,3 +67,9 @@ Descriptions are the source of context metadata. They include a title, summary, 
 
 `validatePluginDefinition(packageName, plugin)` validates API version, entry IDs, operations, descriptions, and schemas, returning namespaced entries with input/result validators. `validatePluginPackage(path)` additionally validates package identity, version, `metafac` metadata, and entrypoint containment, then imports the entrypoint and validates the default export. Package validation executes that package's code and `describe()` methods with the current user's permissions; only validate code you trust. Local package validation is a development workflow, not an install identity: `metafac install` accepts canonical npm package names only.
 The [example package](../../examples/plugins/text-tools/) has a publishable `package.json` and exercises both a step and a check. Use `npm pack --dry-run --ignore-scripts` to inspect the artifact before publishing. For dependency, semver, credential, and publication guidance, see [Plugin package validation and publishing](../how-to-guides/publish-plugins.md).
+
+## Generated capability context
+
+`metafac prime` imports each installed, user-trusted, API-compatible package and calls each entry's `describe()` method. The default Markdown output summarizes purpose, schemas, effects, credential/tool requirements, invocation guidance, and documentation links; `metafac prime --json` emits complete validated schemas and examples. Markdown is limited to 128 KiB and JSON to 1 MiB; output over either limit fails rather than silently truncating descriptors.
+
+Priming never calls a step's `run()` or a check's `evaluate()`. Importing a trusted package and calling `describe()` still execute arbitrary JavaScript with the user's permissions; there is no sandbox. Generated descriptions are metadata, not authorization. A host must validate inputs/results and authorize effects independently.

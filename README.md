@@ -26,7 +26,7 @@ metafac update --plugins
 metafac remove @acme/metafac-plugin-example
 ```
 
-Install and update show package identity, integrity, declared effects, credentials, and tool requirements, then require explicit trust. `--trust` is an explicit non-interactive consent flag; do not use it without user authorization. Plugin loading and generated `prime` context are being implemented separately.
+Install and update show package identity, integrity, declared effects, credentials, and tool requirements, then require explicit trust. `--trust` is an explicit non-interactive consent flag; do not use it without user authorization. `metafac prime` builds current capability context from trusted, API-compatible plugin descriptions; it does not run operations.
 
 ## Documentation
 

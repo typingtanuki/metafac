@@ -1,6 +1,6 @@
 # Metafac plugin-system roadmap
 
-**Status:** phases 0–3 complete; the plugin API, package validation, publishing guidance, and trusted project-local install/list/update/remove lifecycle are implemented. Runtime-generated `prime` context and the skill cutover remain.
+**Status:** phases 0–4 complete; the plugin API, package validation, publishing guidance, trusted lifecycle CLI, and generated context from trusted plugin descriptions are implemented. API/release hardening remains.
 
 ## Goal
 
@@ -108,13 +108,13 @@ Do not silently load every package found in `node_modules`; the project manifest
 
 ## Generated agent context and skill changes
 
-`metafac prime` becomes the current, deterministic source of installed capability descriptions. It should:
+`metafac prime` is the deterministic source of installed capability descriptions:
 
 1. Read the project plugin manifest/lock and user-local trust records; include only installed, trusted, API-compatible packages.
 2. Import each trusted plugin and ask every declared step/check for its validated `describe()` result; do not invoke step behavior or evaluate checks.
-3. Sort by canonical package and entry ID; detect duplicate IDs rather than silently overriding one.
-4. Render a compact summary with plugin version, entry ID/kind, purpose, when to use it, input/result shape, effects/credentials, invocation path, and detailed-doc link. Keep the complete schema available in JSON or on demand rather than flooding the default prompt.
-5. Exclude packages with missing/revoked trust or incompatible APIs and explain why they were omitted. Bound output size and support machine-readable `--json` for other hosts.
+3. Sort by canonical package and entry ID; fully qualified IDs prevent same-name collisions across packages.
+4. Render a bounded Markdown summary with purpose, input/result shape, effects/credentials, invocation guidance, and the plugin documentation link. `--json` includes complete schemas and examples. Output over the documented byte limit fails rather than truncating context.
+5. Exclude packages with missing/revoked trust, incompatible APIs, or invalid descriptors and explain why they were omitted.
 
 Refactor Metafac skills to describe **how to select, inspect, authorize, and invoke a plugin**, not enumerate bundled step/check names or behavior. Keep generic API and safety rules in the skill. Bundled steps/checks can remain as clearly labeled examples. `metafac prime` supplies installed inventory at runtime; installation must not copy plugin-specific paragraphs into skills or `AGENTS.md`, avoiding stale duplicated guidance.
 
@@ -158,7 +158,7 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 **Exit:** a clean fixture repository can install, list, update, and remove pinned plugins without changing unrelated files.
 
-### Phase 4 — Dynamic `prime` context and skill cutover
+### Phase 4 — Dynamic `prime` context and skill cutover (complete)
 
 - Generate prompt context by calling `describe()` on every declared step/check in each installed and trusted plugin, not from a hard-coded Metafac catalog.
 - Never invoke step/check behavior while priming. Document that loading trusted plugins and calling `describe()` executes code with user permissions; require metadata methods to be deterministic, bounded, and side-effect-free.

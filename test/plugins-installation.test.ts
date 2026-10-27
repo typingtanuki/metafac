@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { test } from "node:test";
 import { installPlugin, listPlugins, removePlugin, updatePlugins } from "../src/plugins/manager.js";
 import { readTrustGrants } from "../src/plugins/state.js";
+import { buildPrimeReport } from "../src/plugins/prime.js";
 
 const execFileAsync = promisify(execFile);
 const packageName = "@metafac/metafac-plugin-text-tools-example";
@@ -92,6 +93,11 @@ test("npm install, list, update, and remove use pinned project state without lif
     assert.equal(plugin.trusted, true);
     assert.equal(plugin.compatible, true);
     await assert.rejects(readFile(markerPath), { code: "ENOENT" });
+    const initialPrime = await buildPrimeReport({ projectDirectory, trustFilePath });
+    assert.deepEqual(initialPrime.plugins[0].entries.map((entry) => entry.id), [
+      `${packageName}#contains-word`,
+      `${packageName}#word-count`,
+    ]);
 
     let updateConsentRequests = 0;
     await updatePlugins({
@@ -109,9 +115,13 @@ test("npm install, list, update, and remove use pinned project state without lif
     assert.equal(updateConsentRequests, 1);
     assert.equal((await readTrustGrants(trustFilePath)).length, 2);
     await assert.rejects(readFile(markerPath), { code: "ENOENT" });
+    const updatedPrime = await buildPrimeReport({ projectDirectory, trustFilePath });
+    assert.equal(updatedPrime.plugins[0].version, "1.1.0");
 
     await removePlugin(packageName, { projectDirectory, trustFilePath, print: () => undefined });
     assert.deepEqual(await listPlugins({ projectDirectory, trustFilePath }), []);
+    const removedPrime = await buildPrimeReport({ projectDirectory, trustFilePath });
+    assert.deepEqual(removedPrime.plugins, []);
   } finally {
     if (server?.listening) await new Promise<void>((resolveClose, rejectClose) => server!.close((error) => error ? rejectClose(error) : resolveClose()));
     if (originalRegistry === undefined) delete process.env.npm_config_registry;

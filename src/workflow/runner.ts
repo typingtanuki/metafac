@@ -35,13 +35,14 @@ function renderWorkflowEvent(event: WorkflowRunEvent): void {
       console.log(`[workflow] Run ${event.runId}: cancelled`);
       break;
     case "persistence.warning":
-      console.warn(`[workflow] Could not persist run ${event.runId}; continuing without history: ${event.error}`);
+      console.warn(`[workflow] Could not persist run ${event.runId}: ${event.error}`);
       break;
     case "step.cancelled":
     case "workflow.started":
       break;
   }
 }
+
 type CheckMode = "gate" | "switch" | "transition";
 
 function throwIfCancelled(signal?: AbortSignal): void {
@@ -128,6 +129,10 @@ export async function runWorkflow<T extends object>(
   runOptions: WorkflowRunOptions = {},
 ): Promise<WorkflowContext> {
   validateWorkflow(workflow);
+  const persistenceFailurePolicy = runOptions.persistenceFailurePolicy ?? "best-effort";
+  if (persistenceFailurePolicy !== "best-effort" && persistenceFailurePolicy !== "required") {
+    throw new Error(`Unknown workflow persistence failure policy "${String(persistenceFailurePolicy)}"`);
+  }
   const context: WorkflowContext = {
     id: randomUUID(),
     workflowName: workflow.name,
@@ -135,6 +140,7 @@ export async function runWorkflow<T extends object>(
     status: "running",
     steps: [],
     metadata: new Map(workflow.initialMetadata),
+    persistenceFailurePolicy,
   };
   context.metadata.set(WORKFLOW_DEFINITION_FINGERPRINT, workflowDefinitionFingerprint(workflow));
   const options = { ...input, context, signal: runOptions.signal } as ActionOptions<T>;
@@ -158,7 +164,11 @@ export async function runWorkflow<T extends object>(
       await persistWorkflowRun(context);
     } catch (error) {
       persistenceDisabled = true;
-      emit({ type: "persistence.warning", runId: context.id, workflowName: workflow.name, error: error instanceof Error ? error.message : String(error) });
+      const message = error instanceof Error ? error.message : String(error);
+      emit({ type: "persistence.warning", runId: context.id, workflowName: workflow.name, error: message });
+      if (persistenceFailurePolicy === "required") {
+        throw new Error(`Required workflow run persistence failed for run ${context.id}: ${message}`, { cause: error });
+      }
     }
   };
 

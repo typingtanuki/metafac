@@ -16,10 +16,13 @@ export type WorkflowRunEvent =
   | { type: "workflow.cancelled"; runId: string; workflowName: string; error: string }
   | { type: "persistence.warning"; runId: string; workflowName: string; error: string };
 
+export type WorkflowPersistenceFailurePolicy = "best-effort" | "required";
+
 export type WorkflowRunOptions = {
   output?: "console" | "silent";
   onEvent?: (event: WorkflowRunEvent) => void;
   signal?: AbortSignal;
+  persistenceFailurePolicy?: WorkflowPersistenceFailurePolicy;
 };
 
 export type StepRunRecord = {
@@ -40,6 +43,7 @@ export type WorkflowContext = {
   error?: string;
   steps: StepRunRecord[];
   metadata: WorkflowMetadata;
+  persistenceFailurePolicy?: WorkflowPersistenceFailurePolicy;
 };
 
 export type WorkflowContextView = Omit<Readonly<WorkflowContext>, "metadata" | "steps"> & {

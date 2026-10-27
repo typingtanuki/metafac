@@ -21,6 +21,7 @@ export function formatWorkflowRunDetail(run: PersistedWorkflowRun): string {
     `Workflow: ${safeDisplay(run.workflowName, 200) ?? "unknown"}`,
     ...(typeof run.workflowDefinitionFingerprint === "string" ? [`Workflow definition: ${run.workflowDefinitionFingerprint}`] : []),
     `Status: ${run.status}`,
+    ...(run.persistenceFailurePolicy ? [`Persistence failure policy: ${run.persistenceFailurePolicy}`] : []),
     `Started: ${safeDisplay(run.startedAt, 100) ?? "unknown"}`,
     ...(run.finishedAt ? [`Finished: ${safeDisplay(run.finishedAt, 100) ?? "unknown"}`] : []),
     ...(run.error ? [`Error: ${safeDisplay(run.error) ?? "unknown"}`] : []),

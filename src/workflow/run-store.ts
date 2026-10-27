@@ -22,7 +22,7 @@ import {
   WORKFLOW_DEFINITION_FINGERPRINT,
   piModelKey,
 } from "./metadata.js";
-import type { WorkflowContext, WorkflowRunStatus } from "./types.js";
+import type { WorkflowContext, WorkflowPersistenceFailurePolicy, WorkflowRunStatus } from "./types.js";
 import { sanitizeDiagnosticText } from "../integrations/process-diagnostics.js";
 
 const MAX_RUN_RECORDS = 100;
@@ -37,6 +37,7 @@ export type PersistedWorkflowRun = {
   steps: WorkflowContext["steps"];
   metadata: Record<string, unknown>;
   workflowDefinitionFingerprint?: string;
+  persistenceFailurePolicy?: WorkflowPersistenceFailurePolicy;
 };
 
 function runsDirectory(): string {
@@ -132,6 +133,7 @@ function persistedRun(context: WorkflowContext): PersistedWorkflowRun {
     metadata: safeMetadata(context.metadata),
     ...(typeof context.metadata.get(WORKFLOW_DEFINITION_FINGERPRINT) === "string" && /^[a-f0-9]{64}$/.test(context.metadata.get(WORKFLOW_DEFINITION_FINGERPRINT) as string)
       ? { workflowDefinitionFingerprint: context.metadata.get(WORKFLOW_DEFINITION_FINGERPRINT) as string } : {}),
+    ...(context.persistenceFailurePolicy ? { persistenceFailurePolicy: context.persistenceFailurePolicy } : {}),
   };
 }
 
@@ -166,6 +168,9 @@ export async function checkpointWorkflowRun(context: WorkflowContext): Promise<v
   try {
     await persistWorkflowRun(context);
   } catch (error) {
+    if (context.persistenceFailurePolicy === "required") {
+      throw new Error(`Required workflow checkpoint failed for run ${context.id}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    }
     console.warn(`[workflow] Could not checkpoint run ${context.id}; continuing: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
@@ -188,7 +193,8 @@ function isPersistedRun(value: unknown): value is PersistedWorkflowRun {
       (step.finishedAt === undefined || validTimestamp(step.finishedAt) && Date.parse(step.finishedAt) >= Date.parse(step.startedAt)) &&
       (step.error === undefined || typeof step.error === "string")) &&
     !!run.metadata && typeof run.metadata === "object" && !Array.isArray(run.metadata) &&
-    (run.workflowDefinitionFingerprint === undefined || typeof run.workflowDefinitionFingerprint === "string" && /^[a-f0-9]{64}$/.test(run.workflowDefinitionFingerprint));
+    (run.workflowDefinitionFingerprint === undefined || typeof run.workflowDefinitionFingerprint === "string" && /^[a-f0-9]{64}$/.test(run.workflowDefinitionFingerprint)) &&
+    (run.persistenceFailurePolicy === undefined || run.persistenceFailurePolicy === "best-effort" || run.persistenceFailurePolicy === "required");
 }
 
 export type WorkflowRunLookup =

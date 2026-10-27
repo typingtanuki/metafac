@@ -59,6 +59,20 @@ Pass an `AbortSignal` in the runner options: `runWorkflow(workflow, input, { sig
 
 Cancellation before a step prevents that step from starting. The runner cannot forcibly interrupt an action or check that ignores the signal; it waits for that operation to settle, then stops before running another stage or scheduling another step.
 
+## Require durable run history
+
+Run history and action checkpoints are best-effort by default: write failures emit `persistence.warning` and the workflow continues without durable history. Workflows that must not proceed unless run evidence can be written can opt into `persistenceFailurePolicy: "required"`:
+
+```ts
+await runWorkflow(workflow, input, {
+  persistenceFailurePolicy: "required",
+});
+```
+
+Required mode rejects the run on the first persistence failure, including failures from `checkpointWorkflowRun` called by actions, so later steps do not run. It cannot roll back an action that already produced an external side effect before its checkpoint failed. The selected policy is stored with successful run records.
+
+Run files remain intentionally under `~/.software-factory/runs/` by default; set `SOFTWARE_FACTORY_RUNS_DIR` to choose another directory. This preserves the existing per-user location and deployment override; no storage-path migration is required.
+
 ## Adapt a documented sample
 
 The [feature workflow sample](../reference/workflows/feature-workflows.md) composes model-backed implementation, review, validation, and release steps. The [closed-bead review sample](../reference/workflows/review-closed-bead.md) composes repository review and approval steps. They are documentation examples, not registered production workflows. Adapt them in the agent's task context and use only the stages and side effects the task requires.

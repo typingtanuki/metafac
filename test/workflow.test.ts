@@ -30,7 +30,7 @@ import { readOnlyReviewSessionOptions } from "../src/workflow/actions/review-ses
 import { createTechnologySteps } from "../src/workflow/steps/code/technology-commands.js";
 import { formatWorkflowGraph, formatWorkflowRunDetail } from "../src/workflow/presentation.js";
 import { runWorkflow } from "../src/workflow/runner.js";
-import { lookupWorkflowRun, persistWorkflowRun, recentWorkflowRuns } from "../src/workflow/run-store.js";
+import { checkpointWorkflowRun, lookupWorkflowRun, persistWorkflowRun, recentWorkflowRuns } from "../src/workflow/run-store.js";
 import type { Workflow, WorkflowContext } from "../src/workflow/types.js";
 
 const execFileAsync = promisify(execFile);
@@ -679,6 +679,94 @@ test("run-history persistence failures do not change workflow outcomes", async (
     await assert.rejects(runWorkflow(fails), /original workflow failure/);
   } finally {
     console.warn = previousWarn;
+    if (previousDirectory === undefined) delete process.env.SOFTWARE_FACTORY_RUNS_DIR;
+    else process.env.SOFTWARE_FACTORY_RUNS_DIR = previousDirectory;
+    await rm(blocker, { force: true });
+  }
+});
+test("required run-history persistence fails before workflow actions run", async () => {
+  const durable = await runWorkflow({
+    name: "Required persistence succeeds",
+    description: "Records the configured policy.",
+    startStep: "Done",
+    steps: [{ name: "Done", description: "Completes.", action: { name: "No-op", description: "No-op.", execute: () => {} } }],
+  }, {}, { output: "silent", persistenceFailurePolicy: "required" });
+  assert.equal(durable.persistenceFailurePolicy, "required");
+  const stored = await lookupWorkflowRun(durable.id);
+  assert.equal(stored.status, "found");
+  if (stored.status === "found") {
+    assert.equal(stored.run.persistenceFailurePolicy, "required");
+    assert.match(formatWorkflowRunDetail(stored.run), /Persistence failure policy: required/);
+  }
+
+  const blocker = join(testRunsDirectory, "required-persistence-blocker");
+  await writeFile(blocker, "block");
+  const previousDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;
+  process.env.SOFTWARE_FACTORY_RUNS_DIR = blocker;
+  let actionRuns = 0;
+  const events: string[] = [];
+  const workflow: Workflow<object> = {
+    name: "Required persistence failure",
+    description: "Does not execute actions without durable run history.",
+    startStep: "Action",
+    steps: [{ name: "Action", description: "Must not run.", action: { name: "Count", description: "Counts execution.", execute: () => { actionRuns++; } } }],
+  };
+  try {
+    await assert.rejects(runWorkflow(workflow, {}, {
+      output: "silent",
+      persistenceFailurePolicy: "required",
+      onEvent: (event) => events.push(event.type),
+    }), /Required workflow run persistence failed/);
+    assert.equal(actionRuns, 0);
+    assert.ok(events.includes("persistence.warning"));
+    assert.ok(events.includes("workflow.failed"));
+  } finally {
+    if (previousDirectory === undefined) delete process.env.SOFTWARE_FACTORY_RUNS_DIR;
+    else process.env.SOFTWARE_FACTORY_RUNS_DIR = previousDirectory;
+    await rm(blocker, { force: true });
+  }
+});
+
+test("required persistence checkpoints stop later workflow steps", async () => {
+  const blocker = join(testRunsDirectory, "required-checkpoint-blocker");
+  await writeFile(blocker, "block");
+  const previousDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;
+  let nextStepRan = false;
+  const workflow: Workflow<object> = {
+    name: "Required checkpoint failure",
+    description: "Stops when an in-action checkpoint cannot be written.",
+    startStep: "Checkpoint",
+    steps: [
+      {
+        name: "Checkpoint",
+        description: "Forces the persistence failure after run start.",
+        action: {
+          name: "Checkpoint",
+          description: "Changes the run directory and checkpoints.",
+          execute: async ({ context }) => {
+            const currentDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;
+            process.env.SOFTWARE_FACTORY_RUNS_DIR = blocker;
+            try {
+              await checkpointWorkflowRun(context);
+            } finally {
+              if (currentDirectory === undefined) delete process.env.SOFTWARE_FACTORY_RUNS_DIR;
+              else process.env.SOFTWARE_FACTORY_RUNS_DIR = currentDirectory;
+            }
+          },
+        },
+        next: "Must not run",
+      },
+      {
+        name: "Must not run",
+        description: "Proves the failed checkpoint halts the workflow.",
+        action: { name: "Flag", description: "Records unexpected continuation.", execute: () => { nextStepRan = true; } },
+      },
+    ],
+  };
+  try {
+    await assert.rejects(runWorkflow(workflow, {}, { output: "silent", persistenceFailurePolicy: "required" }), /Required workflow checkpoint failed/);
+    assert.equal(nextStepRan, false);
+  } finally {
     if (previousDirectory === undefined) delete process.env.SOFTWARE_FACTORY_RUNS_DIR;
     else process.env.SOFTWARE_FACTORY_RUNS_DIR = previousDirectory;
     await rm(blocker, { force: true });

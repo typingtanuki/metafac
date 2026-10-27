@@ -187,6 +187,52 @@ export const agentToolContracts = {
       ],
     }),
   },
+  readGitHubContext: {
+    description: "Read bounded GitHub issue, pull-request review, and failed Actions context for an explicit repository and revision.",
+    effect: "network-read",
+    credentials: ["Authenticated gh CLI"],
+    input: schema({
+      oneOf: [
+        schema({ type: "object", properties: { operation: { type: "string", enum: ["issue"] }, repositoryPath: projectPath, issueNumber: { type: "integer", minimum: 1 }, timeoutMs }, required: ["operation", "repositoryPath", "issueNumber"], additionalProperties: false }),
+        schema({ type: "object", properties: { operation: { type: "string", enum: ["pullRequest"] }, repositoryPath: projectPath, pullRequestNumber: { type: "integer", minimum: 1 }, timeoutMs }, required: ["operation", "repositoryPath", "pullRequestNumber"], additionalProperties: false }),
+        schema({ type: "object", properties: { operation: { type: "string", enum: ["reviewComments"] }, repositoryPath: projectPath, pullRequestNumber: { type: "integer", minimum: 1 }, expectedHeadSha: { type: "string", pattern: "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$" }, maxItems: { type: "integer", minimum: 1, maximum: 100 }, timeoutMs }, required: ["operation", "repositoryPath", "pullRequestNumber", "expectedHeadSha"], additionalProperties: false }),
+        schema({ type: "object", properties: { operation: { type: "string", enum: ["failedActionsRun"] }, repositoryPath: projectPath, runId: { type: "integer", minimum: 1 }, expectedHeadSha: { type: "string", pattern: "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$" }, timeoutMs }, required: ["operation", "repositoryPath", "runId", "expectedHeadSha"], additionalProperties: false }),
+      ],
+    }),
+    operationEffects: { issue: "network-read", pullRequest: "network-read", reviewComments: "network-read", failedActionsRun: "network-read" },
+    result: schema({
+      oneOf: [
+        passedResult({
+          repository: nonEmptyString("Resolved GitHub repository."), number: { type: "integer", minimum: 1 }, title: { type: "string" }, state: { type: "string" },
+          body: { type: "string", maxLength: 4000 }, bodyTruncated: { type: "boolean" }, url: { type: "string" }, author: { type: "string" },
+          labels: { type: "array", items: { type: "string" } }, labelsTruncated: { type: "boolean" }, isPullRequest: { type: "boolean" },
+        }, ["repository", "number", "title", "state", "body", "bodyTruncated", "url", "author", "labels", "labelsTruncated", "isPullRequest"]),
+        passedResult({
+          repository: nonEmptyString("Resolved GitHub repository."), number: { type: "integer", minimum: 1 }, title: { type: "string" }, state: { type: "string" },
+          body: { type: "string", maxLength: 4000 }, bodyTruncated: { type: "boolean" }, url: { type: "string" }, author: { type: "string" },
+          labels: { type: "array", items: { type: "string" } }, labelsTruncated: { type: "boolean" }, isPullRequest: { type: "boolean", enum: [true] },
+          headSha: { type: "string" }, baseSha: { type: "string" }, headBranch: { type: "string" }, baseBranch: { type: "string" }, headRepository: { type: "string" },
+        }, ["repository", "number", "title", "state", "body", "bodyTruncated", "url", "author", "labels", "labelsTruncated", "isPullRequest", "headSha", "baseSha", "headBranch", "baseBranch"]),
+        passedResult({
+          repository: nonEmptyString("Resolved GitHub repository."), pullRequestNumber: { type: "integer", minimum: 1 }, headSha: { type: "string" },
+          comments: { type: "array", items: { type: "object", properties: {
+            id: { type: "integer", minimum: 1 }, author: { type: "string" }, path: { type: "string" }, body: { type: "string", maxLength: 2000 },
+            bodyTruncated: { type: "boolean" }, commitSha: { type: "string" }, createdAt: { type: "string" }, updatedAt: { type: "string" }, inReplyToId: { type: "integer", minimum: 1 },
+          }, required: ["id", "author", "path", "body", "bodyTruncated", "commitSha", "createdAt", "updatedAt"], additionalProperties: false } }, truncated: { type: "boolean" },
+        }, ["repository", "pullRequestNumber", "headSha", "comments", "truncated"]),
+        passedResult({
+          repository: nonEmptyString("Resolved GitHub repository."), runId: { type: "integer", minimum: 1 }, headSha: { type: "string" },
+          workflowName: { type: "string" }, event: { type: "string" }, conclusion: { type: "string" }, url: { type: "string" },
+          jobs: { type: "array", items: { type: "object", properties: {
+            name: { type: "string", maxLength: 200 }, nameTruncated: { type: "boolean" }, conclusion: { type: "string" },
+            failedSteps: { type: "array", items: { type: "object", properties: { name: { type: "string", maxLength: 200 }, nameTruncated: { type: "boolean" }, conclusion: { type: "string" } }, required: ["name", "nameTruncated", "conclusion"], additionalProperties: false } },
+            stepsTruncated: { type: "boolean" },
+          }, required: ["name", "conclusion", "failedSteps", "stepsTruncated"], additionalProperties: false } }, jobsTruncated: { type: "boolean" },
+          logSummary: { type: "string", maxLength: 8000 }, logTruncated: { type: "boolean" },
+        }, ["repository", "runId", "headSha", "workflowName", "event", "conclusion", "url", "jobs", "jobsTruncated", "logSummary", "logTruncated"]),
+      ],
+    }),
+  },
   executeRemoteCommand: {
     description: "Run a caller-specified command on a declared SSH host.",
     effect: "remote-write",

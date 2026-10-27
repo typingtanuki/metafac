@@ -65,6 +65,7 @@ Workflow adapters provide optional Actions, Checks, and lifecycle Steps over the
 - [Pull requests](../how-to-guides/use-pull-request-steps.md)
 - [Git operations](../how-to-guides/use-git-workflow-steps.md)
 - [Compilers](../how-to-guides/use-compiler-steps.md)
+- [GitHub issue, pull-request, review, and Actions context](../how-to-guides/use-github-context.md)
 - [Linters](../how-to-guides/use-linter-steps.md)
 - [Unit tests](../how-to-guides/use-unit-test-steps.md)
 - [Static analysis](../how-to-guides/use-static-analysis.md)

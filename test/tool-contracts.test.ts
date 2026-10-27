@@ -26,6 +26,13 @@ test("agent tool input schemas validate bounded, operation-specific arguments", 
     operation: "merge", repositoryPath: "/workspace/project", pullRequestId: "42", mergeMethod: "squash",
   }), []);
   assert.equal(agentToolContracts.runPullRequestOperation.operationEffects?.merge, "remote-write");
+  assert.deepEqual(validateAgentToolValue("readGitHubContext", "input", {
+    operation: "reviewComments", repositoryPath: "/workspace/project", pullRequestNumber: 42, expectedHeadSha: "a".repeat(40), maxItems: 20,
+  }), []);
+  assert.ok(validateAgentToolValue("readGitHubContext", "input", {
+    operation: "failedActionsRun", repositoryPath: "/workspace/project", runId: 9,
+  }).some((error) => error.includes("match exactly one allowed result shape")));
+  assert.equal(agentToolContracts.readGitHubContext.operationEffects?.failedActionsRun, "network-read");
 });
 
 test("agent tool result schemas reject malformed operation results", () => {
@@ -42,6 +49,18 @@ test("agent tool result schemas reject malformed operation results", () => {
   assert.ok(validateAgentToolValue("runPullRequestOperation", "result", {
     id: "", title: "Fix defect", state: "open", url: "https://example.invalid/pr/42", checkedSha: "abc",
   }).some((error) => error.includes("match exactly one allowed result shape")));
+  assert.deepEqual(validateAgentToolValue("readGitHubContext", "result", {
+    repository: "acme/service",
+    pullRequestNumber: 42,
+    headSha: "a".repeat(40),
+    comments: [{ id: 9, author: "reviewer", path: "src/app.ts", body: "Please add a check.", bodyTruncated: false, commitSha: "a".repeat(40), createdAt: "2026-10-27T10:00:00Z", updatedAt: "2026-10-27T10:00:00Z" }],
+    truncated: false,
+  }), []);
+  assert.deepEqual(validateAgentToolValue("readGitHubContext", "result", {
+    repository: "acme/service", runId: 7, headSha: "a".repeat(40), workflowName: "CI", event: "pull_request", conclusion: "failure",
+    url: "https://github.com/acme/service/actions/runs/7", jobs: [{ name: "test", nameTruncated: false, conclusion: "failure", stepsTruncated: false, failedSteps: [{ name: "Unit tests", nameTruncated: false, conclusion: "failure" }] }],
+    jobsTruncated: false, logSummary: "Test failed", logTruncated: false,
+  }), []);
 });
 
 test("project validation result schema checks the per-tool result shapes", () => {

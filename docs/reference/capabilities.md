@@ -4,6 +4,8 @@ Use a direct integration for one operation. Compose a caller-owned workflow only
 
 Unless stated otherwise, direct operations validate arguments and throw on invalid input, missing required tools, malformed external responses, and timeouts. Build, lint, test, scan, and audit operations generally return a typed result with `passed` and a bounded summary for a completed command (including non-zero exits).
 
+`agentToolContracts` documents only selected agent-facing operations; it is not a complete tool registry or dispatcher and does not expose every capability below. Tool hosts must choose and wire operations, authorize each effect, and validate results. Inspect the operation declarations for the complete API and security-sensitive behavior.
+
 | Task | Import and operation | Inputs and result | Effects, credentials, and important behavior |
 | --- | --- | --- | --- |
 | Detect or run a compiler | `metafac/integrations/compilers`: `detectCompiler`, `runCompiler` | `CompilerOptions`: `projectPath`, optional `compiler` (`tsc`, `javac`, `gradle`) and `timeoutMs`; returns `CompileResult`. | Runs a local compiler/build command. TypeScript uses `--noEmit`; bare Java compiles to a temporary directory. Requires the selected tool/configuration. |

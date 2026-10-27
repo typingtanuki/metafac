@@ -77,3 +77,32 @@ test("project validation result schema checks the per-tool result shapes", () =>
     compile: { compiler: "tsc", passed: true, exitCode: 0 },
   }).some((error) => error.includes("$.compile.summary is required")));
 });
+
+test("remote command contracts reject empty commands and preserve the remote-write boundary", () => {
+  assert.deepEqual(validateAgentToolValue("executeRemoteCommand", "input", {
+    host: "build-host", command: "git status", timeoutMs: 30_000,
+  }), []);
+  assert.ok(validateAgentToolValue("executeRemoteCommand", "input", {
+    host: "build-host", command: "", port: 22,
+  }).some((error) => error.includes("$.command is too short")));
+  assert.ok(validateAgentToolValue("executeRemoteCommand", "input", {
+    host: "build-host", command: "git status", unexpected: true,
+  }).some((error) => error.includes("$.unexpected is not allowed")));
+  assert.equal(agentToolContracts.executeRemoteCommand.effect, "remote-write");
+  assert.deepEqual(validateAgentToolValue("executeRemoteCommand", "result", {
+    stdout: "clean", stderr: "",
+  }), []);
+});
+
+test("reviewed-commit contracts require the source fingerprint and expose local-write effects", () => {
+  assert.deepEqual(validateAgentToolValue("commitReviewedChanges", "input", {
+    repositoryPath: "/workspace/project", message: "fix: guard mutation", expectedSource: "HEAD:tree",
+  }), []);
+  assert.ok(validateAgentToolValue("commitReviewedChanges", "input", {
+    repositoryPath: "/workspace/project", message: "fix: guard mutation",
+  }).some((error) => error.includes("$.expectedSource is required")));
+  assert.equal(agentToolContracts.commitReviewedChanges.effect, "local-write");
+  assert.deepEqual(validateAgentToolValue("commitReviewedChanges", "result", {
+    commitId: "abc123", alreadyCommitted: false,
+  }), []);
+});

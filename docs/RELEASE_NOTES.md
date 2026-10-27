@@ -2,6 +2,8 @@
 
 This project has no Git tags or published release boundaries yet. The entries below are an initial history derived from the commits available in this checkout; they describe development milestones, not versioned releases. Entries are oldest first.
 
+The CLI, history-command, and built-in workflow entries below describe historical prototypes; they are not supported by the current package. The current package exports reusable library subpaths only, has no `metafac` executable or `start` script, and contains no registered workflow catalog. Workflow compositions are caller-owned documentation samples. A globally installed `metafac` binary may come from an older installation; its `metafac prime` output is not authoritative for this checkout.
+
 ## 2026-10-22 — Initial MVP development
 
 - Scaffolded a TypeScript command-line application and sequential DAG workflow executor.

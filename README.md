@@ -35,7 +35,10 @@ Package subpaths are grouped under `metafac/integrations/*` and `metafac/workflo
 
 ### Reference
 - [Utility and workflow sample reference](docs/reference/index.md).
-- [Library API](docs/reference/library-api.md).
+- [Agent capability index](docs/reference/capabilities.md).
+- [Machine-readable tool contracts and library API](docs/reference/library-api.md).
+- [GitHub issue, pull-request, review, and Actions context](docs/how-to-guides/use-github-context.md).
+- [Mutation retry and recovery contracts](docs/reference/mutation-retries.md).
 - [Platform support](docs/reference/platform-support.md).
 - [Feature workflow sample](docs/reference/workflows/feature-workflows.md).
 - [Closed-bead review sample](docs/reference/workflows/review-closed-bead.md).

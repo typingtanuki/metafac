@@ -33,9 +33,10 @@ When adding a step or check, put its behavior in an exported operation with expl
 
 For LLM tool boundaries, publish input and result JSON Schemas with the TypeScript API, side-effect class, and credential requirements. Update `agentToolContracts` in `metafac/integrations/tool-contracts` for new agent-facing operations. Validate tool arguments before dispatch, but keep authorization in the host and repeat security-sensitive validation in the operation.
 
+When a task needs API discovery, use the [capability index](../../../docs/reference/capabilities.md); for agent-facing schemas, consult the [library API](../../../docs/reference/library-api.md). The exported tool contracts cover selected operations only and are neither a complete tool registry nor a dispatcher; the host still wires each operation and enforces authorization.
 
 ## Validate
 
 Run the caller repository's typecheck, tests, and build. Exercise the graph with isolated temporary repositories and injected commands/requests for external services. Review actions for destructive operations and confirm authorization before running them.
 
-There is no `metafac init`, `prime`, `check`, or `run` CLI. Do not register task-specific workflows in Metafac. These workflows belong to the calling agent and should be documented there when they become reusable.
+There is no `metafac init`, `prime`, `check`, or `run` CLI in this package. A globally installed command may come from an older installation; do not treat its `prime` output as current guidance. Do not register task-specific workflows in Metafac. These workflows belong to the calling agent and should be documented there when they become reusable.

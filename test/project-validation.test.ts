@@ -54,17 +54,38 @@ test("project validation runs each detected adapter and normalizes failures", as
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test("no configured tool is a clean skip and the pure check rejects a failed result", async () => {
+test("no configured checks are an explicit failure and verification policies require the selected coverage", async () => {
   const root = await project();
   try {
     const emptyResults = await runProjectValidations(root);
-    assert.deepEqual(Object.keys(emptyResults), ["sourceFingerprint", "sourceStable"]);
+    assert.equal(emptyResults.outcome, "no-checks");
+    assert.deepEqual(emptyResults.checksRun, []);
     assert.equal(emptyResults.sourceStable, true);
-    assert.equal(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { sourceFingerprint: "snapshot", sourceStable: true }]]) } }), true);
-    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { sourceFingerprint: "snapshot", sourceStable: true, lint: [{ passed: false, summary: "eslint failed" }, { passed: true, summary: "prettier passed" }] }]]) } })), /eslint failed/);
+    assert.match(String(checkProjectValidations(emptyResults)), /No project validation checks were executed/);
+    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, emptyResults]]) } })), /No project validation checks were executed/);
+    const noCheckContext = context();
+    noCheckContext.id = "no-checks-validation-test";
+    await createProjectValidationAction().execute({ repositoryPath: root, context: noCheckContext });
+    assert.match(String(noCheckContext.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /No project validation checks were executed/);
+    const noCheckEvidence = noCheckContext.metadata.get(PROJECT_VALIDATION_EVIDENCE) as { outcome: string; checksRun: string[]; policy: { requiredChecks: string[] } }[];
+    assert.equal(noCheckEvidence[0]?.outcome, "no-checks");
+    assert.deepEqual(noCheckEvidence[0]?.checksRun, []);
+    assert.deepEqual(noCheckEvidence[0]?.policy.requiredChecks, []);
+
+    const requiredButUnavailable = await runProjectValidations(root, {}, { requiredChecks: ["tests"], minimumChecks: 2 });
+    assert.match(String(checkProjectValidations(requiredButUnavailable)), /Required project checks did not run: tests/);
+    assert.match(String(checkProjectValidations(requiredButUnavailable)), /at least 2 checks; 0 ran/);
+
+    await writeFile(join(root, "tsconfig.json"), "{}");
+    const checkedResults = await runProjectValidations(root, { compiler: { run: async () => ({ exitCode: 0 }) } }, { requiredChecks: ["compile"], minimumChecks: 1 });
+    assert.equal(checkedResults.outcome, "checks-run");
+    assert.deepEqual(checkedResults.checksRun, ["compile"]);
+    assert.equal(checkProjectValidations(checkedResults), true);
+
+    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { ...checkedResults, checksRun: ["compile", "lint"], lint: [{ tool: "eslint", exitCode: 1, passed: false, summary: "eslint failed" }, { tool: "prettier", exitCode: 0, passed: true, summary: "prettier passed" }] }]]) } })), /eslint failed/);
+    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { ...checkedResults, sourceStable: false }]]) } })), /changed while project checks ran/);
     assert.match(String(projectValidationRetryLimit({ context: { metadata: new Map([[PROJECT_VALIDATION_RETRIES, 5]]) } })), /five times/);
     assert.equal(checkProjectValidations(undefined), "Project validation did not produce results.");
-    assert.match(String(checkProjectValidations({ sourceFingerprint: "snapshot", sourceStable: true, lint: [{ tool: "eslint", exitCode: 1, passed: false, summary: "eslint failed" }] })), /eslint failed/);
     assert.equal(checkProjectValidationRetryLimit(0), true);
     assert.match(String(checkProjectValidationRetryLimit(5)), /five times/);
   } finally { await rm(root, { recursive: true, force: true }); }
@@ -115,11 +136,14 @@ test("validation attempts persist bounded, redacted evidence without arbitrary m
       compiler: { run: async () => ++calls === 1
         ? { exitCode: 1, stderr: `${"diagnostic ".repeat(200)}\nAPI_TOKEN=super-secret-token\nBearer super-secret-bearer` }
         : { exitCode: 0 } },
-    });
+    }, { requiredChecks: ["compile"], minimumChecks: 1 });
     await action.execute({ repositoryPath: root, context: ctx });
     await action.execute({ repositoryPath: root, context: ctx });
-    const evidence = ctx.metadata.get(PROJECT_VALIDATION_EVIDENCE) as { attempt: number; sourceFingerprint: string; sourceStable: boolean; checks: { tool: string; passed: boolean; summary: string }[] }[];
+    const evidence = ctx.metadata.get(PROJECT_VALIDATION_EVIDENCE) as { attempt: number; sourceFingerprint: string; sourceStable: boolean; outcome: string; checksRun: string[]; policy: { requiredChecks: string[]; minimumChecks?: number }; checks: { tool: string; passed: boolean; summary: string }[] }[];
     assert.deepEqual(evidence.map(({ attempt }) => attempt), [1, 2]);
+    assert.equal(evidence[0]?.outcome, "checks-run");
+    assert.deepEqual(evidence[0]?.checksRun, ["compile"]);
+    assert.deepEqual(evidence[0]?.policy, { requiredChecks: ["compile"], minimumChecks: 1 });
     assert.equal(evidence[0]?.checks[0]?.tool, "tsc");
     assert.equal(evidence[0]?.checks[0]?.passed, false);
     assert.equal(evidence[1]?.checks[0]?.passed, true);

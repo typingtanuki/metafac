@@ -44,6 +44,7 @@ function runsDirectory(): string {
 }
 
 const VALIDATION_TOOLS = new Set(["tsc", "javac", "gradle", "eslint", "biome", "ktlint", "prettier", "jest", "node", "junit", "osv-scanner", "docker", "podman"]);
+const VALIDATION_CHECK_TYPES: Record<string, true> = { compile: true, lint: true, tests: true, security: true, container: true, lighthouse: true };
 
 function safeValidationEvidence(value: unknown): unknown[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -59,7 +60,20 @@ function safeValidationEvidence(value: unknown): unknown[] | undefined {
       if (typeof item.tool !== "string" || !VALIDATION_TOOLS.has(item.tool) || typeof item.passed !== "boolean" || typeof item.summary !== "string") return [];
       return [{ tool: item.tool, passed: item.passed, summary: sanitizeDiagnosticText(item.summary, 500) }];
     });
-    return [{ attempt: evidence.attempt, sourceFingerprint: evidence.sourceFingerprint, sourceStable: evidence.sourceStable, checks }];
+    const checksRun = Array.isArray(evidence.checksRun)
+      ? evidence.checksRun.slice(0, 20).filter((check): check is string => typeof check === "string" && VALIDATION_CHECK_TYPES[check] === true)
+      : [];
+    const outcome = checksRun.length || checks.length ? "checks-run" : "no-checks";
+    const policyInput = evidence.policy && typeof evidence.policy === "object" ? evidence.policy as Record<string, unknown> : {};
+    const requiredChecks = Array.isArray(policyInput.requiredChecks)
+      ? policyInput.requiredChecks.filter((check): check is string => typeof check === "string" && VALIDATION_CHECK_TYPES[check] === true)
+      : [];
+    const policy = {
+      requiredChecks: [...new Set(requiredChecks)],
+      ...(Number.isInteger(policyInput.minimumChecks) && Number(policyInput.minimumChecks) > 0
+        ? { minimumChecks: Number(policyInput.minimumChecks) } : {}),
+    };
+    return [{ attempt: evidence.attempt, sourceFingerprint: evidence.sourceFingerprint, sourceStable: evidence.sourceStable, outcome, checksRun, policy, checks }];
   });
 }
 

@@ -2,6 +2,11 @@
 
 Metafac is a utility library; it has no CLI entrypoint, registered workflow catalog, or built-in workflow compositions. Import operations from `metafac/integrations/*` and compose task-specific graphs from `metafac/workflow/*` when sequencing is useful.
 
+## Agent capability index
+
+The [capability index](capabilities.md) maps common agent tasks to direct imports, inputs, results, effects, credentials, and failure behavior.
+
+
 ## Workflow samples
 
 | Sample | Composition |

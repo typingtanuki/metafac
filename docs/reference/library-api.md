@@ -2,6 +2,9 @@
 
 Metafac is consumed as a TypeScript library. Its package export map exposes subpaths under `metafac/integrations/*` and `metafac/workflow/*`; there is no root CLI entrypoint, default workflow, or registered workflow catalog.
 
+See the [agent capability index](capabilities.md) for task-oriented entry points, input/result summaries, side effects, and credential requirements.
+
+
 ## Use a focused integration
 
 Import only the operation needed by the agent task:

@@ -1,6 +1,6 @@
 # Metafac plugin-system roadmap
 
-**Status:** proposal; no plugin runtime, registry, installer, or `metafac prime` command exists in this checkout.
+**Status:** reviewed implementation contract; implementation not started.
 
 ## Goal
 
@@ -193,6 +193,37 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 - Plugins use `describe()` as their source of context metadata. Runtime metadata discovery executes trusted plugin code, so `describe()` has a strict side-effect-free contract but no sandbox guarantee.
 - Install accepts canonical npm package names only. No short aliases; a future catalog may help users discover canonical names.
 
+
+## Implementation contract
+
+### Project package state
+
+- Project-local installation is the only v1 scope. The project root is `.metafac/`; npm manages `.metafac/package.json`, `.metafac/package-lock.json`, and `.metafac/node_modules/`. The package manifest is the explicit installed-plugin allowlist; the lockfile records exact versions, dependency graph, and tarball integrity.
+- Metafac writes only inside `.metafac/` for package state. `remove` removes the selected direct dependency and its now-unused dependency subtree through npm; it never deletes project files outside that directory.
+- Plugin declarations and lockfiles are reviewable project state, but are not trust grants. V1 has no global plugin install, custom registry, catalog, alias, Git URL, or local-directory install.
+- The CLI uses npm as a child process with an argument array, never a shell. Plugin install and update use `--ignore-scripts`; packages requiring install lifecycle scripts are unsupported in v1. Package imports still execute arbitrary JavaScript with the user's permissions.
+
+### Canonical identity, resolution, and trust
+
+- `metafac install <canonical-package-name>[@<exact-version>]` accepts only npm package names, optionally followed by an exact stable semver version. A bare name resolves the registry's current `latest` tag once. Tags, ranges, aliases, URLs, Git specs, and local paths are rejected.
+- The npm name is the identity; the resolved exact version and `dist.integrity` bind the trust grant. The CLI displays canonical name, version, integrity, publisher metadata when available, and declared effects/credentials before requesting confirmation.
+- Trust records live outside the repository at `$XDG_CONFIG_HOME/metafac/trust.json`, defaulting to `~/.config/metafac/trust.json`. Each grant is bound to the canonical package name, exact version, and integrity. An absent or changed tuple requires a new explicit confirmation; checked-in package state cannot create or alter a grant.
+- A decline or non-interactive invocation without explicit user confirmation fails before package installation or plugin loading. `prime` imports only packages whose installed lock entry matches a current trust record.
+- Integrity identifies fetched package contents; it does not establish publisher identity or safety. No signature, metadata declaration, static scan, or package review is treated as a permission or sandbox.
+
+### Update, dependency, and recovery behavior
+
+- `update --plugins` computes all candidate updates first and shows every version/integrity change. It obtains trust for every changed package before applying any change. One declined grant aborts the entire update without changing project state.
+- npm scripts are disabled for install/update. The trusted-package boundary still includes importing package entrypoints and running `describe()`; package code and dependencies are not sandboxed.
+- Install/update build the requested dependency state in an isolated staging directory, validate the resulting lock and package tree, then replace only Metafac-managed package state. On failure, the prior manifest, lockfile, and installed tree remain usable; incomplete staging is removed or clearly recoverable.
+- User-local trust records persist after project removal because they are user-wide; project state is removed without revoking trust needed by other projects. Users may revoke grants by editing the documented trust file.
+- The plugin API uses an explicit integer major version. A host accepts only API versions it implements; an incompatible package remains listed as incompatible and is not loaded. No automatic compatibility shim is provided.
+
+### Threat model and limits
+
+V1 protects against accidental package-name ambiguity, unreviewed repository declarations being mistaken for consent, silent dependency/version changes, npm lifecycle scripts during install/update, and partial writes corrupting prior plugin state. It does not protect against a user who trusts malicious code, malicious code in dependencies, module-import side effects, compromised registry accounts, or code that misrepresents declared effects. Imported plugin code runs with the current process user's filesystem, network, and environment access. Metafac does not sandbox plugins.
+
+The implementation must avoid logging or rendering credentials and must bound descriptor size before adding it to agent context. These controls reduce accidental disclosure and prompt flooding; they do not constrain trusted plugin code.
 ## References
 
 - [Pi packages](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/packages.md) — sources, package manifests, dependencies, package settings, and discovery metadata.

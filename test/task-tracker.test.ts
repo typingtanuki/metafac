@@ -152,3 +152,43 @@ test("tracker rejects empty task titles and unsafe external references before in
     await assert.rejects(createTaskTracker("jira").findByExternalRef({ repositoryPath: path, externalRef: '" OR project is not EMPTY' }), /External reference must contain only/);
   } finally { await rm(path, { recursive: true, force: true }); }
 });
+
+test("Beads task commands receive the workflow abort signal", async () => {
+  const path = await repository();
+  try {
+    const signal = new AbortController().signal;
+    let receivedSignal: AbortSignal | undefined;
+    const tracker = createTaskTracker("beads", {
+      run: async (_file, _args, _cwd, _timeoutMs, callSignal) => {
+        receivedSignal = callSignal;
+        return "factory-signal";
+      },
+    });
+    await tracker.create({ repositoryPath: path, title: "Cancellable task", signal });
+    assert.equal(receivedSignal, signal);
+  } finally { await rm(path, { recursive: true, force: true }); }
+});
+
+test("Jira request timeouts compose with the workflow cancellation signal", async () => {
+  const path = await repository();
+  const previous = { url: process.env.JIRA_URL, project: process.env.JIRA_PROJECT, email: process.env.JIRA_EMAIL, token: process.env.JIRA_API_TOKEN };
+  Object.assign(process.env, { JIRA_URL: "https://jira.example.test", JIRA_PROJECT: "OPS", JIRA_EMAIL: "agent@example.test", JIRA_API_TOKEN: "test-token" });
+  try {
+    const controller = new AbortController();
+    let requestSignal: AbortSignal | null | undefined;
+    const tracker = createTaskTracker("jira", { request: async (_input, init) => {
+      requestSignal = init?.signal;
+      return Response.json({ key: "OPS-2" }, { status: 201 });
+    } });
+    await tracker.create({ repositoryPath: path, title: "Cancellable", signal: controller.signal });
+    assert.ok(requestSignal);
+    assert.equal(requestSignal.aborted, false);
+    controller.abort();
+    assert.equal(requestSignal.aborted, true);
+  } finally {
+    for (const [key, value] of Object.entries({ JIRA_URL: previous.url, JIRA_PROJECT: previous.project, JIRA_EMAIL: previous.email, JIRA_API_TOKEN: previous.token })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+    await rm(path, { recursive: true, force: true });
+  }
+});

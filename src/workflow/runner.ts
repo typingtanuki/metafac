@@ -26,8 +26,13 @@ function renderWorkflowEvent(event: WorkflowRunEvent): void {
       console.error(`[workflow] ${event.stepName}: failed (${event.error})`);
       break;
     case "workflow.succeeded":
+      console.log(`[workflow] Run ${event.runId}: succeeded`);
+      break;
     case "workflow.failed":
-      console.log(`[workflow] Run ${event.runId}: ${event.type === "workflow.succeeded" ? "succeeded" : event.status}`);
+      console.log(`[workflow] Run ${event.runId}: failed`);
+      break;
+    case "workflow.cancelled":
+      console.log(`[workflow] Run ${event.runId}: cancelled`);
       break;
     case "persistence.warning":
       console.warn(`[workflow] Could not persist run ${event.runId}; continuing without history: ${event.error}`);
@@ -38,6 +43,13 @@ function renderWorkflowEvent(event: WorkflowRunEvent): void {
   }
 }
 type CheckMode = "gate" | "switch" | "transition";
+
+function throwIfCancelled(signal?: AbortSignal): void {
+  if (!signal?.aborted) return;
+  const error = new Error("Workflow was cancelled.", { cause: signal.reason });
+  error.name = "AbortError";
+  throw error;
+}
 
 function assertMetadataRequirements(
   component: "Action" | "Check",
@@ -52,8 +64,10 @@ function assertMetadataRequirements(
 }
 
 async function runCheck<T extends object>(check: Check<T>, options: CheckOptions<T>, mode: CheckMode): Promise<true | string> {
+  throwIfCancelled(options.signal);
   assertMetadataRequirements("Check", check.name, check.requiresMetadata, options.context.metadata);
   const result = await check.check(options);
+  throwIfCancelled(options.signal);
   if (result !== true && (typeof result !== "string" || !result.trim())) {
     throw new Error(`Check "${check.name}" must return true or a non-empty explanation`);
   }
@@ -123,7 +137,7 @@ export async function runWorkflow<T extends object>(
     metadata: new Map(workflow.initialMetadata),
   };
   context.metadata.set(WORKFLOW_DEFINITION_FINGERPRINT, workflowDefinitionFingerprint(workflow));
-  const options = { ...input, context } as ActionOptions<T>;
+  const options = { ...input, context, signal: runOptions.signal } as ActionOptions<T>;
   const steps = new Map(workflow.steps.map((step) => [step.name, step]));
   const maxExecutions = workflow.maxStepExecutions ?? 100;
   let current: string | undefined = workflow.startStep;
@@ -150,8 +164,10 @@ export async function runWorkflow<T extends object>(
 
   try {
     emit({ type: "workflow.started", runId: context.id, workflowName: workflow.name });
+    throwIfCancelled(runOptions.signal);
     await persist();
     while (current) {
+      throwIfCancelled(runOptions.signal);
       if (executions++ >= maxExecutions) throw new Error(`Workflow "${workflow.name}" exceeded ${maxExecutions} step executions`);
       const step: Step<T> = steps.get(current)!;
       const attempt = context.steps.filter((entry) => entry.name === step.name).length + 1;
@@ -176,10 +192,13 @@ export async function runWorkflow<T extends object>(
         }
         if (!skipped && step.preExecutionGate) await runCheck(step.preExecutionGate, checkOptions(), "gate");
         if (!skipped && step.action) {
+          throwIfCancelled(runOptions.signal);
           assertMetadataRequirements("Action", step.action.name, step.action.requiresMetadata, context.metadata);
           await step.action.execute(options);
+          throwIfCancelled(runOptions.signal);
         }
         if (!skipped && step.postExecutionGate) await runCheck(step.postExecutionGate, checkOptions(), "gate");
+        throwIfCancelled(runOptions.signal);
 
         if (step.next && typeof step.next !== "string") {
           const result: true | string = await runCheck(step.next.check, checkOptions(), "transition");
@@ -191,7 +210,7 @@ export async function runWorkflow<T extends object>(
         stepRecord.status = skipped ? "skipped" : "succeeded";
         stepRecord.finishedAt = new Date().toISOString();
       } catch (error) {
-        const cancelled = error instanceof Error && error.name === "ExitPromptError";
+        const cancelled = runOptions.signal?.aborted === true || error instanceof Error && error.name === "ExitPromptError";
         const message = error instanceof Error ? error.message : String(error);
         stepRecord.status = cancelled ? "cancelled" : "failed";
         stepRecord.error = message;
@@ -216,12 +235,14 @@ export async function runWorkflow<T extends object>(
     emit({ type: "workflow.succeeded", runId: context.id, workflowName: workflow.name });
     return context;
   } catch (error) {
-    context.status = error instanceof Error && error.name === "ExitPromptError" ? "cancelled" : "failed";
+    const cancelled = runOptions.signal?.aborted === true || (error instanceof Error && error.name === "ExitPromptError");
+    context.status = cancelled ? "cancelled" : "failed";
     context.error = error instanceof Error ? error.message : String(error);
     context.finishedAt = new Date().toISOString();
     await persist();
     emit({ type: "workflow.progress", runId: context.id, workflowName: workflow.name, previousStepName, currentStepName: currentStepName ?? current ?? lastStepName ?? "unknown", next: context.status === "cancelled" ? "Workflow cancelled" : "Workflow failed" });
-    emit({ type: "workflow.failed", runId: context.id, workflowName: workflow.name, status: context.status, error: context.error });
+    if (cancelled) emit({ type: "workflow.cancelled", runId: context.id, workflowName: workflow.name, error: context.error });
+    else emit({ type: "workflow.failed", runId: context.id, workflowName: workflow.name, error: context.error });
     throw error;
   }
 }

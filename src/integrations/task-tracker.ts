@@ -17,6 +17,7 @@ export type TaskTrackerOptions = {
   externalRef?: string;
   provider?: TaskTrackerProvider;
   timeoutMs?: number;
+  signal?: AbortSignal;
 };
 export type TaskTracker = {
   findByExternalRef(options: TaskTrackerOptions): Promise<TaskRecord | undefined>;
@@ -28,15 +29,16 @@ export type TaskTracker = {
 type TrackerConfig = { taskTracker?: { provider?: TaskTrackerProvider; projectOwner?: string; projectNumber?: number; jiraUrl?: string; jiraProject?: string } };
 
 export type TaskTrackerRuntime = {
-  run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<string>;
+  run?: (file: string, args: string[], cwd: string, timeoutMs: number, signal?: AbortSignal) => Promise<string>;
   request?: typeof fetch;
 };
 
-async function run(file: string, args: string[], cwd: string, timeoutMs: number): Promise<string> {
+async function run(file: string, args: string[], cwd: string, timeoutMs: number, signal?: AbortSignal): Promise<string> {
   try {
-    const { stdout } = await execFileAsync(file, args, { cwd, timeout: timeoutMs, maxBuffer: MAX_OUTPUT, windowsHide: true });
+    const { stdout } = await execFileAsync(file, args, { cwd, timeout: timeoutMs, maxBuffer: MAX_OUTPUT, windowsHide: true, signal });
     return stdout.trim();
   } catch (error) {
+    if (signal?.aborted) throw error;
     const failure = error as NodeJS.ErrnoException & { killed?: boolean };
     const reason = failure.killed ? "timed out" : failure.code === "ENOENT" ? `${file} is not installed` : "failed";
     throw new Error(`${file} ${reason}`);
@@ -96,6 +98,10 @@ function timeout(options: TaskTrackerOptions): number {
   if (!Number.isInteger(value) || value < 1000 || value > 300_000) throw new Error("Task tracker timeout must be between 1000 and 300000 milliseconds");
   return value;
 }
+function requestSignal(options: TaskTrackerOptions): AbortSignal {
+  const timeoutSignal = AbortSignal.timeout(timeout(options));
+  return options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
+}
 
 function beadsTask(json: string): TaskRecord {
   const value: unknown = JSON.parse(json);
@@ -119,7 +125,7 @@ async function githubProjectItem(options: TaskTrackerOptions, config: TrackerCon
     const after = cursor === null ? "" : `, after: ${JSON.stringify(cursor)}`;
     const query = `query { organization(login: ${JSON.stringify(owner)}) { projectV2(number: ${number}) { id title fields(first: 100) { nodes { ... on ProjectV2SingleSelectField { id name options { id name } } } } items(first: 100${after}) { nodes { id content { ... on DraftIssue { title body } ... on Issue { number title state url } } } pageInfo { hasNextPage endCursor } } } } }`;
     const response = await (runtime.request ?? fetch)("https://api.github.com/graphql", {
-      method: "POST", signal: AbortSignal.timeout(timeout(options)),
+      method: "POST", signal: requestSignal(options),
       headers: { Authorization: `Bearer ${process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? ""}`, "Content-Type": "application/json" },
       body: JSON.stringify({ query }),
     });
@@ -163,7 +169,7 @@ function jiraAuth(): string {
 async function jiraRequest(options: TaskTrackerOptions, config: TrackerConfig, runtime: TaskTrackerRuntime, method: string, path: string, body?: unknown): Promise<any> {
   const base = jiraBase(config);
   const response = await (runtime.request ?? fetch)(`${base}/rest/api/3${path}`, {
-    method, redirect: "error", signal: AbortSignal.timeout(timeout(options)),
+    method, redirect: "error", signal: requestSignal(options),
     headers: { Authorization: jiraAuth(), Accept: "application/json", "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
@@ -178,7 +184,7 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
       const externalRef = externalReference(options.externalRef);
       const config = await configFor(options.repositoryPath);
       if (provider === "beads") {
-        const result = await exec("bd", ["-C", options.repositoryPath, "list", "--all", "--external-ref", externalRef, "--json"], options.repositoryPath, timeout(options));
+        const result = await exec("bd", ["-C", options.repositoryPath, "list", "--all", "--external-ref", externalRef, "--json"], options.repositoryPath, timeout(options), options.signal);
         const issues: unknown = JSON.parse(result);
         if (!Array.isArray(issues)) throw new Error("Beads returned invalid task search data");
         const matches = issues.map((issue) => beadsTask(JSON.stringify(issue)));
@@ -209,14 +215,14 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
         const args = ["-C", options.repositoryPath, "create", "--title", title, "--description", description, "--type", "task"];
         if (options.externalRef) args.push("--external-ref", externalReference(options.externalRef));
         args.push("--silent");
-        const id = await exec("bd", args, options.repositoryPath, timeout(options));
+        const id = await exec("bd", args, options.repositoryPath, timeout(options), options.signal);
         return { id: required(id, "Beads returned no task ID"), title, status: "open" };
       }
       if (provider === "github-projects") {
         const project = await githubProjectItem(options, config, runtime);
         const body = options.externalRef ? `${description}\n\n<!-- software-factory-ref:${externalReference(options.externalRef)} -->` : description;
         const mutation = `mutation { addProjectV2DraftIssue(input: { projectId: ${JSON.stringify(project.id)}, title: ${JSON.stringify(title)}, body: ${JSON.stringify(body)} }) { projectItem { id } } }`;
-        const response = await (runtime.request ?? fetch)("https://api.github.com/graphql", { method: "POST", signal: AbortSignal.timeout(timeout(options)), headers: { Authorization: `Bearer ${process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? ""}`, "Content-Type": "application/json" }, body: JSON.stringify({ query: mutation }) });
+        const response = await (runtime.request ?? fetch)("https://api.github.com/graphql", { method: "POST", signal: requestSignal(options), headers: { Authorization: `Bearer ${process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? ""}`, "Content-Type": "application/json" }, body: JSON.stringify({ query: mutation }) });
         if (!response.ok) throw new Error(`GitHub Projects request failed (HTTP ${response.status})`);
         const result = await response.json() as any;
         if (result.errors?.length) throw new Error("GitHub Projects create failed; verify project access and token permissions");
@@ -231,7 +237,7 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
     async read(options) {
       const id = required(options.taskId, "Task ID is required");
       const config = await configFor(options.repositoryPath);
-      if (provider === "beads") return beadsTask(await exec("bd", ["-C", options.repositoryPath, "show", id, "--json"], options.repositoryPath, timeout(options)));
+      if (provider === "beads") return beadsTask(await exec("bd", ["-C", options.repositoryPath, "show", id, "--json"], options.repositoryPath, timeout(options), options.signal));
       if (provider === "github-projects") {
         const project = await githubProjectItem(options, config, runtime);
         const item = project.items.nodes.find((candidate: any) => candidate.id === id || candidate.content?.number?.toString() === id);
@@ -243,7 +249,7 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
     },
     async close(options) {
       const current = await this.read(options);
-      if (provider === "beads" && current.status.toLowerCase() !== "closed") await exec("bd", ["-C", options.repositoryPath, "close", current.id], options.repositoryPath, timeout(options));
+      if (provider === "beads" && current.status.toLowerCase() !== "closed") await exec("bd", ["-C", options.repositoryPath, "close", current.id], options.repositoryPath, timeout(options), options.signal);
       else if (provider === "github-projects") {
         const config = await configFor(options.repositoryPath);
         const project = await githubProjectItem(options, config, runtime);
@@ -253,7 +259,7 @@ export function createTaskTracker(provider: TaskTrackerProvider, runtime: TaskTr
         const done = status?.options?.find((option) => /done|complete|closed/i.test(option.name));
         if (!status || !done) throw new Error("GitHub Project has no Done/Complete/Closed status option");
         const mutation = `mutation { updateProjectV2ItemFieldValue(input: { projectId: ${JSON.stringify(project.id)}, itemId: ${JSON.stringify(current.id)}, fieldId: ${JSON.stringify(status.id)}, value: { singleSelectOptionId: ${JSON.stringify(done.id)} } }) { projectV2Item { id } } }`;
-        const response = await (runtime.request ?? fetch)("https://api.github.com/graphql", { method: "POST", signal: AbortSignal.timeout(timeout(options)), headers: { Authorization: `Bearer ${process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? ""}`, "Content-Type": "application/json" }, body: JSON.stringify({ query: mutation }) });
+        const response = await (runtime.request ?? fetch)("https://api.github.com/graphql", { method: "POST", signal: requestSignal(options), headers: { Authorization: `Bearer ${process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? ""}`, "Content-Type": "application/json" }, body: JSON.stringify({ query: mutation }) });
         if (!response.ok) throw new Error(`GitHub Projects request failed (HTTP ${response.status})`);
         const result = await response.json() as any;
         if (result.errors?.length) throw new Error("GitHub Projects close failed; verify project access and token permissions");

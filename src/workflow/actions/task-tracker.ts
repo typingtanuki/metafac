@@ -13,6 +13,7 @@ function actionOptions(options: ActionOptions<TaskTrackerOptions>): TaskTrackerO
     externalRef: options.externalRef,
     provider: options.provider,
     timeoutMs: options.timeoutMs,
+    signal: options.signal,
   };
 }
 

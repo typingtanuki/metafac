@@ -12,12 +12,14 @@ export type WorkflowRunEvent =
   | { type: "step.failed"; runId: string; workflowName: string; stepName: string; attempt: number; error: string }
   | { type: "step.cancelled"; runId: string; workflowName: string; stepName: string; attempt: number; error: string }
   | { type: "workflow.succeeded"; runId: string; workflowName: string }
-  | { type: "workflow.failed"; runId: string; workflowName: string; status: "failed" | "cancelled"; error: string }
+  | { type: "workflow.failed"; runId: string; workflowName: string; error: string }
+  | { type: "workflow.cancelled"; runId: string; workflowName: string; error: string }
   | { type: "persistence.warning"; runId: string; workflowName: string; error: string };
 
 export type WorkflowRunOptions = {
   output?: "console" | "silent";
   onEvent?: (event: WorkflowRunEvent) => void;
+  signal?: AbortSignal;
 };
 
 export type StepRunRecord = {
@@ -45,8 +47,8 @@ export type WorkflowContextView = Omit<Readonly<WorkflowContext>, "metadata" | "
   steps: readonly Readonly<StepRunRecord>[];
 };
 
-export type CheckOptions<T extends object> = Readonly<Partial<T>> & { context: WorkflowContextView };
-export type ActionOptions<T extends object> = Partial<T> & { context: WorkflowContext };
+export type CheckOptions<T extends object> = Readonly<Partial<T>> & { context: WorkflowContextView; signal?: AbortSignal };
+export type ActionOptions<T extends object> = Partial<T> & { context: WorkflowContext; signal?: AbortSignal };
 
 export type MetadataRequirement = string;
 

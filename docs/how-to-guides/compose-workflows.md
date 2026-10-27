@@ -40,7 +40,7 @@ Checks are pure and return `true` or an explanation string. Actions perform effe
 
 ## Consume structured run events
 
-`runWorkflow(workflow, input, options)` accepts an optional synchronous `onEvent` callback. It receives typed workflow start/progress/success/failure and step start/skip/route/completion/failure events in execution order. Use `output: "silent"` to suppress runner-owned console output while handling events yourself:
+`runWorkflow(workflow, input, options)` accepts an optional synchronous `onEvent` callback. It receives typed workflow start/progress/success/failure/cancellation and step start/skip/route/completion/failure/cancellation events in execution order. Use `output: "silent"` to suppress runner-owned console output while handling events yourself:
 
 ```ts
 await runWorkflow(workflow, { diskPath: process.cwd(), minimumAvailableBytes: 1 }, {
@@ -52,6 +52,12 @@ await runWorkflow(workflow, { diskPath: process.cwd(), minimumAvailableBytes: 1 
 ```
 
 The default `output: "console"` preserves the existing human-readable progress display. Action code may still write to the console independently. Event callback exceptions propagate through the runner, and failure text may contain subprocess diagnostics; redact it before sending events to external systems.
+
+## Cancel a workflow
+
+Pass an `AbortSignal` in the runner options: `runWorkflow(workflow, input, { signal })`. The same signal is available to actions and checks; task-tracker fetch and Beads child-process operations forward it alongside their per-operation timeouts. Aborting rejects with an `AbortError`, persists a `cancelled` run status, and emits `step.cancelled` when a step is active plus `workflow.cancelled`.
+
+Cancellation before a step prevents that step from starting. The runner cannot forcibly interrupt an action or check that ignores the signal; it waits for that operation to settle, then stops before running another stage or scheduling another step.
 
 ## Adapt a documented sample
 

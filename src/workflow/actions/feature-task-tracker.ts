@@ -28,7 +28,7 @@ export function createFeatureTaskActions(runtime: TaskTrackerRuntime = {}) {
       const title = prompt.split(/\r?\n/, 1)[0].trim().slice(0, 100) || "Implement requested feature";
       const externalRef = `software_factory_feature_${createHash("sha256").update(prompt).digest("hex")}`;
       const tracker = createTaskTracker(selected, runtime);
-      const trackerOptions = { repositoryPath, title, description: prompt, externalRef };
+      const trackerOptions = { repositoryPath, title, description: prompt, externalRef, signal: options.signal };
       const task = await tracker.findByExternalRef(trackerOptions) ?? await tracker.create(trackerOptions);
       options.context.metadata.set(TASK_TRACKER_ID, task.id);
       await checkpointWorkflowRun(options.context);
@@ -47,7 +47,7 @@ export function createFeatureTaskActions(runtime: TaskTrackerRuntime = {}) {
       const repositoryPath = requireRepositoryPath(options);
       const id = options.context.metadata.get(TASK_TRACKER_ID);
       if (typeof id !== "string") throw new Error("Cannot close feature task: no tracker item ID was recorded");
-      await createTaskTracker(selected, runtime).close({ repositoryPath, taskId: id });
+      await createTaskTracker(selected, runtime).close({ repositoryPath, taskId: id, signal: options.signal });
       options.context.metadata.set(TASK_TRACKER_CLOSED, true);
       await checkpointWorkflowRun(options.context);
     },

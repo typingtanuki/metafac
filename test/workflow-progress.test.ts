@@ -141,3 +141,54 @@ test("structured runner failure events include step and workflow error details",
   const workflowFailure = events.find((event) => event.type === "workflow.failed");
   assert.ok(workflowFailure?.type === "workflow.failed" && workflowFailure.error.includes('failed at step "Fail"'));
 });
+
+test("a pre-aborted signal cancels before any step starts", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const events: WorkflowRunEvent[] = [];
+  let actionRuns = 0;
+  const workflow: Workflow<object> = {
+    name: "Pre-cancelled",
+    description: "Must not start a step.",
+    startStep: "Start",
+    steps: [{ name: "Start", description: "Must not run.", action: { name: "Action", description: "Counts execution.", execute: () => { actionRuns++; } } }],
+  };
+  await assert.rejects(
+    runWorkflow(workflow, {}, { output: "silent", signal: controller.signal, onEvent: (event) => events.push(event) }),
+    (error) => error instanceof Error && error.name === "AbortError",
+  );
+  assert.equal(actionRuns, 0);
+  assert.ok(!events.some((event) => event.type === "step.started"));
+  assert.ok(events.some((event) => event.type === "workflow.cancelled"));
+});
+
+test("cancellation during a non-interruptible action waits for it and prevents later steps", async () => {
+  const controller = new AbortController();
+  const events: WorkflowRunEvent[] = [];
+  let resolveAction!: () => void;
+  let startAction!: () => void;
+  const actionPromise = new Promise<void>((resolve) => { resolveAction = resolve; });
+  const started = new Promise<void>((resolve) => { startAction = resolve; });
+  let nextStepRuns = 0;
+  const workflow: Workflow<object> = {
+    name: "In-flight cancellation",
+    description: "Waits for the active action before stopping the graph.",
+    startStep: "Slow action",
+    steps: [
+      { name: "Slow action", description: "Cannot be interrupted.", action: { name: "Wait", description: "Waits for external work.", execute: ({ signal }) => {
+        assert.equal(signal, controller.signal);
+        startAction();
+        return actionPromise;
+      } }, next: "Must not run" },
+      { name: "Must not run", description: "Cancellation prevents this action.", action: { name: "Next", description: "Counts execution.", execute: () => { nextStepRuns++; } } },
+    ],
+  };
+  const execution = runWorkflow(workflow, {}, { output: "silent", signal: controller.signal, onEvent: (event) => events.push(event) });
+  await started;
+  controller.abort();
+  resolveAction();
+  await assert.rejects(execution, (error) => error instanceof Error && error.name === "AbortError");
+  assert.equal(nextStepRuns, 0);
+  assert.ok(events.some((event) => event.type === "step.cancelled" && event.stepName === "Slow action"));
+  assert.ok(events.some((event) => event.type === "workflow.cancelled"));
+});

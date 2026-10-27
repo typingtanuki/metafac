@@ -6,7 +6,7 @@ import { checkDnsResolution, checkTcpReachability, probeDns, probeTcp } from "..
 import { DNS_PROBE, TCP_PROBE, probeDnsAction, probeTcpAction } from "../src/workflow/actions/network-diagnostics.js";
 import { dnsResolvedCheck, tcpReachableCheck } from "../src/workflow/checks/network-diagnostics.js";
 import type { WorkflowContext } from "../src/workflow/types.js";
-import { networkDiagnosticsWorkflow } from "../examples/network-diagnostics-workflow.js";
+import { invokeAction, invokeCheck } from "./workflow-contract-helpers.js";
 
 function workflowContext(): WorkflowContext {
   return { id: "test", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map() };
@@ -31,11 +31,9 @@ test("DNS probe validates and stores structured success, failure, and timeout re
   await assert.rejects(probeDns("bad host", 1_000), /valid hostname/);
 
   const context = workflowContext();
-  await probeDnsAction.execute({ context, hostname: "localhost", timeoutMs: 1_000 });
+  await invokeAction(probeDnsAction, { hostname: "localhost", timeoutMs: 1_000 }, context);
   assert.equal((context.metadata.get(DNS_PROBE) as { resolved: boolean }).resolved, true);
-  const checkContext = { ...context, metadata: context.metadata };
-  assert.equal(dnsResolvedCheck.check({ context: checkContext }), true);
-  assert.equal(networkDiagnosticsWorkflow.steps.length, 4);
+  assert.equal(invokeCheck(dnsResolvedCheck, {}, context), true);
 });
 
 test("TCP probe establishes local reachability, reports failures, and bounds pending connections", async () => {
@@ -47,9 +45,9 @@ test("TCP probe establishes local reachability, reports failures, and bounds pen
     assert.equal(success.reachable, true);
     assert.equal(checkTcpReachability(success), true);
     const context = workflowContext();
-    await probeTcpAction.execute({ context, host: "127.0.0.1", port, timeoutMs: 1_000 });
+    await invokeAction(probeTcpAction, { host: "127.0.0.1", port, timeoutMs: 1_000 }, context);
     assert.equal((context.metadata.get(TCP_PROBE) as { reachable: boolean }).reachable, true);
-    assert.equal(tcpReachableCheck.check({ context: { ...context, metadata: context.metadata } }), true);
+    assert.equal(invokeCheck(tcpReachableCheck, {}, context), true);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

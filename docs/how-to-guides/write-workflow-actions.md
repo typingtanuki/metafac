@@ -4,26 +4,41 @@
 
 ## Validate and perform the work
 
-An action receives one options object containing workflow inputs and mutable `context`. Validate trust-boundary values before using them. Use `execFile` with an argument array rather than building shell strings.
+An action declares its input and metadata-context schemas. The runner projects the declared properties from workflow input and metadata, validates them, then calls `run(input, context, runtime?)` with those projected values. Write state through `runtime.workflowContext.metadata`; actions return `null`.
 
 ```ts
+import { z } from "zod";
 import type { Action } from "../../workflow/types.js";
 import { getDiskUsage } from "../../integrations/system-resources.js";
-import { DISK_USAGE, type DiskUsageOptions } from "../../workflow/actions/system-resources.js";
+import { DISK_USAGE } from "../../workflow/actions/system-resources.js";
 
-export const collectDiskUsageAction: Action<DiskUsageOptions> = {
-  name: "Collect disk usage",
-  description: "Stores filesystem usage for the selected path.",
-  async execute({ context, diskPath }) {
-    if (!diskPath?.trim()) throw new Error("Disk path is required");
-    context.metadata.set(DISK_USAGE, await getDiskUsage(diskPath));
+const inputSchema = z.object({ diskPath: z.string().min(1) });
+const contextSchema = z.object({});
+
+export const collectDiskUsageAction: Action<object, typeof inputSchema, typeof contextSchema> = {
+  id: "collect-disk-usage",
+  inputSchema,
+  contextSchema,
+  describe: () => ({
+    title: "Collect disk usage",
+    summary: "Stores filesystem usage for the selected path.",
+    description: "Reads filesystem usage for diskPath and stores the result in workflow metadata.",
+    resultSchema: { type: "null" },
+    effects: ["read-only"],
+    credentials: [],
+    requiredTools: [],
+  }),
+  async run({ diskPath }, _context, runtime) {
+    if (!runtime) throw new Error("Collect disk usage requires workflow runtime context");
+    runtime.workflowContext.metadata.set(DISK_USAGE, await getDiskUsage(diskPath));
+    return null;
   },
 };
 ```
 
 ## Keep actions independently callable
 
-Implement the work in an exported operation that accepts explicit serializable arguments and returns a structured result. The `Action` should only adapt workflow options/context to that operation and record the result. Do not make the operation depend on `WorkflowContext`, metadata keys, prompts, or a previously executed workflow step.
+Implement the work in an exported operation that accepts explicit serializable arguments and returns a structured result. The workflow `Action` adapts the validated schema properties to that operation and records workflow state through `runtime.workflowContext.metadata`. A graph `Step` composes Actions and Checks; it is not the adapter. Do not make the operation depend on `WorkflowContext`, metadata keys, prompts, or a previously executed workflow step.
 
 A standalone command-line wrapper must be able to call the operation without constructing a graph. The operation validates its inputs, returns machine-readable data, and reports failures through sanitized errors; the wrapper owns presentation and exit codes. Keep credentials and effect authorization at the outer caller boundary. Document direct invocation, required tools/configuration, side effects, and timeout.
 

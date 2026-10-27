@@ -96,7 +96,7 @@ export function formatWorkflowGraph<T extends object>(workflow: Workflow<T>): st
       ? "\n   End of workflow"
       : typeof step.next === "string"
         ? `\n   Next: ${step.next}`
-        : `\n   If ${step.next.check.name} passes: ${step.next.onPass}; otherwise: ${step.next.onFailure}`;
+        : `\n   If ${step.next.check.describe().title} passes: ${step.next.onPass}; otherwise: ${step.next.onFailure}`;
     return `${index + 1}. ${bold(step.name)}\n   ${step.description}${route}`;
   });
   return `${bold(workflow.name)}\n${workflow.description}\n\nSteps\n${steps.join("\n")}`;

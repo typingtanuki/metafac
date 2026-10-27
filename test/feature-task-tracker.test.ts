@@ -6,8 +6,14 @@ import { tmpdir } from "node:os";
 import { createFeatureTaskActions } from "../src/workflow/actions/feature-task-tracker.js";
 import { TASK_TRACKER_CLOSED, TASK_TRACKER_ID, TASK_TRACKER_PROVIDER } from "../src/workflow/metadata.js";
 import type { WorkflowContext } from "../src/workflow/types.js";
+import { invokeAction } from "./workflow-contract-helpers.js";
 
-function context(): WorkflowContext { return { id: "run", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map([[TASK_TRACKER_PROVIDER, "jira"]]) }; }
+function context(repositoryPath: string): WorkflowContext {
+  return {
+    id: "run", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [],
+    metadata: new Map([[TASK_TRACKER_PROVIDER, "jira"], ["repositoryPath", repositoryPath], ["featurePrompt", "Add feature"]]),
+  };
+}
 
 test("feature task lifecycle uses the configured provider and checkpoints the created ID", async () => {
   const path = await mkdtemp(join(tmpdir(), "factory-feature-task-"));
@@ -26,12 +32,12 @@ test("feature task lifecycle uses the configured provider and checkpoints the cr
       return Response.json({ key: "OPS-5", fields: { summary: "Add feature", status: { name: "Open" } } });
     } };
     const actions = createFeatureTaskActions(runtime);
-    const ctx = context();
-    await actions.createFeatureTaskAction.execute({ repositoryPath: path, prompt: "Add feature", context: ctx });
-    await actions.createFeatureTaskAction.execute({ repositoryPath: path, prompt: "Add feature", context: ctx });
+    const ctx = context(path);
+    await invokeAction(actions.createFeatureTaskAction, {}, ctx);
+    await invokeAction(actions.createFeatureTaskAction, {}, ctx);
     assert.equal(ctx.metadata.get(TASK_TRACKER_ID), "OPS-5");
     assert.equal(requests.filter(({ url, method }) => url.endsWith("/issue") && method === "POST").length, 1);
-    await actions.closeFeatureTaskAction.execute({ repositoryPath: path, prompt: "Add feature", context: ctx });
+    await invokeAction(actions.closeFeatureTaskAction, {}, ctx);
     assert.equal(ctx.metadata.get(TASK_TRACKER_CLOSED), true);
     assert.ok(requests.some(({ url, method }) => url.endsWith("/issue") && method === "POST"));
     assert.ok(requests.some(({ url, method }) => url.includes("/transitions") && method === "POST"));

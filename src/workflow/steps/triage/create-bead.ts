@@ -1,12 +1,22 @@
+import { z } from "zod";
 import type { Check, Step } from "../../types.js";
 import { createBeadAction } from "../../actions/create-bead.js";
 import { BEADS_ENABLED } from "../../metadata.js";
+import { checkMetadata } from "../../checks/contract.js";
 import type { FactoryOptions } from "../types.js";
 
-const beadsEnabledSwitch: Check<FactoryOptions> = {
-  name: "Beads enabled",
-  description: "Runs issue creation only when the detection step recorded an enabled Beads workspace.",
-  check: ({ context }) => context.metadata.get(BEADS_ENABLED) === true ? true : "Beads are not enabled.",
+const inputSchema = z.object({});
+const contextSchema = z.object({ [BEADS_ENABLED]: z.boolean().optional() });
+const beadsEnabledSwitch: Check<FactoryOptions, typeof inputSchema, typeof contextSchema> = {
+  id: "beads-enabled-switch",
+  inputSchema,
+  contextSchema,
+  describe: () => checkMetadata(
+    "Beads enabled",
+    "Runs issue creation only when the detection step recorded an enabled Beads workspace.",
+    "Checks whether Beads was detected as enabled for this workflow run.",
+  ),
+  evaluate: (_input, context) => context[BEADS_ENABLED] === true ? true : "Beads are not enabled.",
 };
 
 export const createBeadStep: Step<FactoryOptions> = {

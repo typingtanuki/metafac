@@ -9,7 +9,7 @@ import { minimumAvailableDiskCheck } from "../src/workflow/checks/system-resourc
 import type { WorkflowContext } from "../src/workflow/types.js";
 import { runWorkflow } from "../src/workflow/runner.js";
 import { systemResourcesWorkflow } from "../examples/system-resources-workflow.js";
-
+import { invokeAction, invokeCheck } from "./workflow-contract-helpers.js";
 function workflowContext(): WorkflowContext {
   return { id: "test", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map() };
 }
@@ -24,7 +24,7 @@ test("system resource snapshot contains validated host values and is stored by i
   else assert.ok(snapshot.loadAverage?.every(Number.isFinite));
 
   const context = workflowContext();
-  await collectSystemResourcesAction.execute({ context });
+  await invokeAction(collectSystemResourcesAction, {}, context);
   const collected = context.metadata.get(SYSTEM_RESOURCES) as typeof snapshot | undefined;
   assert.ok(collected);
   assert.equal(collected.cpuCount, snapshot.cpuCount);
@@ -50,12 +50,11 @@ test("disk usage returns structured filesystem data and the check reads metadata
     await assert.rejects(getDiskUsage(join(path, "missing")));
 
     const context = workflowContext();
-    await collectDiskUsageAction.execute({ context, diskPath: path });
+    await invokeAction(collectDiskUsageAction, { diskPath: path }, context);
     assert.equal((context.metadata.get(DISK_USAGE) as typeof usage).path, usage.path);
-    const checkContext = { ...context, metadata: context.metadata };
     const storedUsage = context.metadata.get(DISK_USAGE);
-    assert.equal(minimumAvailableDiskCheck.check({ context: checkContext, minimumAvailableBytes: 0 }), true);
-    assert.match(String(minimumAvailableDiskCheck.check({ context: checkContext, minimumAvailableBytes: Number.MAX_SAFE_INTEGER })), /Only .* bytes are available/);
+    assert.equal(invokeCheck(minimumAvailableDiskCheck, { minimumAvailableBytes: 0 }, context), true);
+    assert.match(String(invokeCheck(minimumAvailableDiskCheck, { minimumAvailableBytes: Number.MAX_SAFE_INTEGER }, context)), /Only .* bytes are available/);
     assert.equal(context.metadata.get(DISK_USAGE), storedUsage);
 
     const previousRunsDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;

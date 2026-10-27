@@ -1,5 +1,7 @@
 import { select } from "@inquirer/prompts";
-import { createAgentSession, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
+import { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { z } from "zod";
+import type { PluginEntryMetadata } from "../../plugins/types.js";
 import type { Action } from "../types.js";
 import { piModelKey, type ModelRole } from "../metadata.js";
 
@@ -15,8 +17,11 @@ export async function selectPiModel(): Promise<{ model: AvailablePiModel; modelR
   });
   return { model, modelRuntime };
 }
-
 export type PiSelection = Awaited<ReturnType<typeof selectPiModel>>;
+
+
+export const piModelContextSchema = z.object({ model: z.object({ id: z.string() }).passthrough() }).passthrough();
+const emptySchema = z.object({});
 
 export function getPiModel(metadata: ReadonlyMap<string, unknown>, identifier: ModelRole): PiSelection {
   const selection = metadata.get(piModelKey(identifier));
@@ -29,12 +34,18 @@ export function getPiModel(metadata: ReadonlyMap<string, unknown>, identifier: M
 export function selectModelAction<T extends object>(
   identifier: ModelRole,
   chooseModel: () => Promise<PiSelection> = selectPiModel,
-): Action<T> {
+): Action<T, typeof emptySchema, typeof emptySchema> {
   return {
-    name: `Select ${identifier} model`,
-    description: `Selects the pi model for ${identifier} work.`,
-    async execute({ context }) {
-      context.metadata.set(piModelKey(identifier), await chooseModel());
+    id: `select-${identifier}-model`,
+    inputSchema: emptySchema,
+    contextSchema: emptySchema,
+    describe(): PluginEntryMetadata {
+      return { title: `Select ${identifier} model`, summary: `Selects a model for ${identifier} work.`, description: `Selects the pi model for ${identifier} work.`, resultSchema: { type: "null" }, effects: ["local-execution"], credentials: [], requiredTools: [] };
+    },
+    async run(_input, _context, runtime) {
+      if (!runtime) throw new Error(`Select ${identifier} model requires workflow runtime context`);
+      runtime.workflowContext.metadata.set(piModelKey(identifier), await chooseModel());
+      return null;
     },
   };
 }

@@ -11,7 +11,7 @@ export const PI_MODEL = "piModel";
 export const DEVELOPER_MODEL = "developer";
 export const REVIEWER_MODEL = "reviewer";
 export type ModelRole = typeof DEVELOPER_MODEL | typeof REVIEWER_MODEL;
-export const piModelKey = (role: ModelRole) => `${PI_MODEL}:${role}`;
+export const piModelKey = <Role extends ModelRole>(role: Role): `${typeof PI_MODEL}:${Role}` => `${PI_MODEL}:${role}`;
 export const REVIEW_APPROVED = "reviewApproved";
 export const QUALITY_REVIEW_FEEDBACK = "qualityReviewFeedback";
 export const REQUEST_REVIEW_FEEDBACK = "requestReviewFeedback";

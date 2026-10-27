@@ -1,19 +1,30 @@
+import { z } from "zod";
+import type { PluginEntryMetadata } from "../../plugins/types.js";
 import type { Action } from "../types.js";
 import { closeFeatureBead } from "../../integrations/beads-cli.js";
-import { BEAD_CLOSED, BEAD_ID } from "../metadata.js";
+import { BEAD_CLOSED } from "../metadata.js";
 import { checkpointWorkflowRun } from "../run-store.js";
-import { requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
+import type { FactoryOptions } from "../steps/types.js";
 
-export const closeBeadAction: Action<FactoryOptions> = {
-  name: "Close feature bead",
-  description: "Closes the feature issue after its implementation commit succeeds, and safely recognizes an already-closed issue on recovery.",
-  async execute(options) {
-    const repositoryPath = requireRepositoryPath(options);
-    const metadata = options.context.metadata;
-    const id = metadata.get(BEAD_ID);
-    if (typeof id !== "string") throw new Error("Cannot close feature bead: no issue ID is recorded");
-    await closeFeatureBead(repositoryPath, id);
-    metadata.set(BEAD_CLOSED, true);
-    await checkpointWorkflowRun(options.context);
+const inputSchema = z.object({ prompt: z.string().optional(), repositoryPath: z.string().optional(), commitPaths: z.array(z.string()).optional() });
+const contextSchema = z.object({ repositoryPath: z.string().optional(), beadId: z.string() });
+
+export const closeBeadAction: Action<FactoryOptions, typeof inputSchema, typeof contextSchema> = {
+  id: "close-feature-bead",
+  inputSchema,
+  contextSchema,
+  describe(): PluginEntryMetadata {
+    return { title: "Close feature bead", summary: "Closes the feature issue.", description: "Closes the feature issue after its implementation commit succeeds, and safely recognizes an already-closed issue on recovery.", resultSchema: { type: "null" }, effects: ["remote-write"], credentials: [], requiredTools: ["bd"] };
+  },
+  async run(input, context, runtime) {
+    if (!runtime) throw new Error("Close feature bead requires workflow runtime context");
+    const repositoryPath = input.repositoryPath ?? context.repositoryPath;
+    const { beadId } = context;
+    if (!repositoryPath?.trim()) throw new Error("Repository path is missing");
+    if (!beadId) throw new Error("Cannot close feature bead: no issue ID is recorded");
+    await closeFeatureBead(repositoryPath, beadId);
+    runtime.workflowContext.metadata.set(BEAD_CLOSED, true);
+    await checkpointWorkflowRun(runtime.workflowContext);
+    return null;
   },
 };

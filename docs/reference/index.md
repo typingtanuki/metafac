@@ -21,7 +21,7 @@ These compositions are documentation samples, not package defaults. Adapt them i
 
 ## Reusable workflow steps
 
-Step declarations under `metafac/workflow/steps/` can be composed with the generic `Workflow<T>` and `runWorkflow` APIs. Check their documented requirements before using them.
+Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `description`, executable references, and transitions. Workflow Actions and Checks are the schema-driven executable contracts attached to those graph nodes; a graph `Step<T>` is not a composite plugin step. Compose them with `Workflow<T>` and `runWorkflow`; check their documented requirements before use.
 
 ## Reusable workflow step references
 
@@ -50,7 +50,7 @@ Step declarations under `metafac/workflow/steps/` can be composed with the gener
 
 ## Workflow adapter families
 
-Workflow adapters are optional Actions, Checks, and lifecycle Steps over direct operations; they do not replace the standalone plugin API.
+Workflow adapters are optional schema-driven Actions and Checks plus lifecycle graph Steps over direct operations; they do not replace the standalone plugin API. Workflow Actions and Checks declare stable IDs, Zod input/context schemas, `describe()` metadata, and `run`/`evaluate` methods. `Step<T>` remains an orchestration node, not a schema-bearing executable declaration.
 
 | Category | Adapters | Purpose | Reference |
 | --- | --- | --- | --- |

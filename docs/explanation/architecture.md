@@ -15,9 +15,8 @@ flowchart LR
 
 ## Responsibilities and data flow
 
-- **Integrations (`src/integrations/`)** own directly callable operations, serializable inputs, typed results, provider/process execution, input validation, timeouts, and normalized errors. They do not import workflow contracts, metadata, or run storage.
-- **Workflow adapters (`src/workflow/actions/`, `src/workflow/checks/`, `src/workflow/steps/`)** translate caller inputs and results into workflow context. Actions and checks remain thin adapters over callable integration operations; steps are organized by lifecycle and can be used without a built-in workflow.
-- **Workflow contracts (`src/workflow/types.ts`, `src/workflow/runner.ts`)** provide generic graph validation, step execution, per-run context, and bounded transitions. They do not select tasks or workflows.
+- **Workflow adapters (`src/workflow/actions/`, `src/workflow/checks/`, `src/workflow/steps/`)** translate caller inputs and results into workflow context. Actions and Checks declare Zod input/context schemas, stable IDs, self-describing metadata, and `run`/`evaluate` operations. The workflow runner projects and validates declared workflow-input and metadata properties before invocation; Actions write metadata only through runtime context.
+- **Workflow graph contracts (`src/workflow/types.ts`, `src/workflow/runner.ts`)** provide graph validation, per-run context, and bounded transitions. `Step<T>` remains an orchestration node with `name`, `description`, Action/Check references, and transitions; it is not a schema-bearing executable declaration or plugin composite.
 - **Documentation samples (`docs/reference/workflows/`)** show feature implementation and closed-bead review compositions. They are not imported by production code and are not automatically selected or executed.
 - **Package exports** expose modules through `metafac/integrations/*` and `metafac/workflow/*`. There is no package root CLI or implicit workflow registration.
 

@@ -1,11 +1,22 @@
 import { createHash } from "node:crypto";
-import type { Check, Transition, Workflow } from "./types.js";
+import { pluginSchemaToJsonSchema } from "../plugins/schema.js";
+import type { Action, Check, Transition, Workflow } from "./types.js";
 
-function checkIdentity<T extends object>(check?: Check<T>) {
+function checkIdentity(check?: Check<object, any, any>) {
   return check ? {
-    name: check.name,
-    description: check.description,
-    requiresMetadata: check.requiresMetadata,
+    id: check.id,
+    description: check.describe(),
+    inputSchema: pluginSchemaToJsonSchema(check.inputSchema, `check '${check.id}' inputSchema`),
+    contextSchema: pluginSchemaToJsonSchema(check.contextSchema, `check '${check.id}' contextSchema`),
+  } : undefined;
+}
+
+function actionIdentity(action?: Action<object, any, any>) {
+  return action ? {
+    id: action.id,
+    description: action.describe(),
+    inputSchema: pluginSchemaToJsonSchema(action.inputSchema, `action '${action.id}' inputSchema`),
+    contextSchema: pluginSchemaToJsonSchema(action.contextSchema, `action '${action.id}' contextSchema`),
   } : undefined;
 }
 
@@ -30,11 +41,7 @@ export function workflowDefinitionFingerprint<T extends object>(workflow: Workfl
       description: step.description,
       preExecutionGate: checkIdentity(step.preExecutionGate),
       preExecutionSwitch: checkIdentity(step.preExecutionSwitch),
-      action: step.action ? {
-        name: step.action.name,
-        description: step.action.description,
-        requiresMetadata: step.action.requiresMetadata,
-      } : undefined,
+      action: actionIdentity(step.action),
       postExecutionGate: checkIdentity(step.postExecutionGate),
       next: transitionIdentity(step.next),
     })),

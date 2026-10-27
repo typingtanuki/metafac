@@ -1,8 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { z } from "zod";
 import { runWorkflow } from "../src/workflow/runner.js";
-import type { Workflow, WorkflowRunEvent } from "../src/workflow/types.js";
+import type { Action, Check, Workflow, WorkflowActionRuntime, WorkflowRunEvent } from "../src/workflow/types.js";
 
+const emptySchema = z.object({});
+function action(id: string, run: (runtime?: WorkflowActionRuntime) => void | Promise<void>): Action<object, typeof emptySchema, typeof emptySchema> {
+  return {
+    id, inputSchema: emptySchema, contextSchema: emptySchema,
+    describe: () => ({ title: id, summary: id, description: id, resultSchema: { type: "null" }, effects: [], credentials: [], requiredTools: [] }),
+    async run(_input, _context, runtime) { await run(runtime); return null; },
+  };
+}
+function check(id: string, evaluate: () => true | string, title = id): Check<object, typeof emptySchema, typeof emptySchema> {
+  return {
+    id, inputSchema: emptySchema, contextSchema: emptySchema,
+    describe: () => ({ title, summary: title, description: title, resultSchema: { anyOf: [{ const: true }, { type: "string", minLength: 1 }] }, effects: [], credentials: [], requiredTools: [] }),
+    evaluate,
+  };
+}
 async function capture(workflow: Workflow<object>): Promise<string[]> {
   const output: string[] = [];
   const log = console.log;
@@ -19,8 +35,8 @@ test("linear execution shows boundary names and advances the header", async () =
   const output = progress(await capture({
     name: "Linear progress", description: "Two steps.", startStep: "First",
     steps: [
-      { name: "First", description: "First step.", action: { name: "First", description: "No-op.", execute: () => {} }, next: "Last" },
-      { name: "Last", description: "Last step.", action: { name: "Last", description: "No-op.", execute: () => {} } },
+      { name: "First", description: "First step.", action: action("first", () => {}), next: "Last" },
+      { name: "Last", description: "Last step.", action: action("last", () => {}) },
     ],
   }));
   assert.deepEqual(output, [
@@ -35,9 +51,9 @@ test("conditional transition previews both branches and the next header follows 
   const workflow = (pass: boolean): Workflow<object> => ({
     name: "Branch progress", description: "Selects one branch.", startStep: "Check",
     steps: [
-      { name: "Check", description: "Branches.", action: { name: "Check", description: "No-op.", execute: () => {} }, next: { check: { name: "Decision", description: "Chooses a branch.", check: () => pass ? true : "not approved" }, onPass: "Passed", onFailure: "Rejected" } },
-      { name: "Passed", description: "Pass path.", action: { name: "Passed", description: "No-op.", execute: () => {} } },
-      { name: "Rejected", description: "Failure path.", action: { name: "Rejected", description: "No-op.", execute: () => {} } },
+      { name: "Check", description: "Branches.", action: action("check", () => {}), next: { check: check("decision", () => pass ? true : "not approved", "Decision"), onPass: "Passed", onFailure: "Rejected" } },
+      { name: "Passed", description: "Pass path.", action: action("passed", () => {}) },
+      { name: "Rejected", description: "Failure path.", action: action("rejected", () => {}) },
     ],
   });
   const passed = progress(await capture(workflow(true)));
@@ -52,9 +68,9 @@ test("retry and skipped-step headers reflect actual execution order and attempts
   const retryWorkflow: Workflow<object> = {
     name: "Retry progress", description: "Routes one failed review back to development.", startStep: "Develop",
     steps: [
-      { name: "Develop", description: "Implementation.", action: { name: "Develop", description: "No-op.", execute: () => {} }, next: "Review" },
-      { name: "Review", description: "First attempt fails.", action: { name: "Review", description: "Counts attempts.", execute: () => { reviews++; } }, next: { check: { name: "Review decision", description: "Retries once.", check: () => reviews > 1 ? true : "retry" }, onPass: "Done", onFailure: "Develop" } },
-      { name: "Done", description: "Completes.", action: { name: "Done", description: "No-op.", execute: () => {} } },
+      { name: "Develop", description: "Implementation.", action: action("develop", () => {}), next: "Review" },
+      { name: "Review", description: "First attempt fails.", action: action("review", () => { reviews++; }), next: { check: check("review-decision", () => reviews > 1 ? true : "retry", "Review decision"), onPass: "Done", onFailure: "Develop" } },
+      { name: "Done", description: "Completes.", action: action("done", () => {}) },
     ],
   };
   const retryHeaders = progress(await capture(retryWorkflow));
@@ -64,8 +80,8 @@ test("retry and skipped-step headers reflect actual execution order and attempts
   const skipWorkflow: Workflow<object> = {
     name: "Skip progress", description: "Skips an optional step.", startStep: "Optional",
     steps: [
-      { name: "Optional", description: "Skipped.", preExecutionSwitch: { name: "Skip", description: "Not needed.", check: () => "Not needed." }, action: { name: "Optional", description: "Must not run.", execute: () => assert.fail("skipped action ran") }, next: "Next" },
-      { name: "Next", description: "Continues.", action: { name: "Next", description: "No-op.", execute: () => {} } },
+      { name: "Optional", description: "Skipped.", preExecutionSwitch: check("skip", () => "Not needed."), action: action("must-skip", () => assert.fail("skipped action ran")), next: "Next" },
+      { name: "Next", description: "Continues.", action: action("next", () => {}) },
     ],
   };
   const skipHeaders = progress(await capture(skipWorkflow));
@@ -82,7 +98,7 @@ test("failed terminal steps update the header with no next step", async () => {
   try {
     await assert.rejects(runWorkflow({
       name: "Failure progress", description: "Fails in its only step.", startStep: "Stop",
-      steps: [{ name: "Stop", description: "Throws.", action: { name: "Stop", description: "Throws.", execute: () => { throw new Error("stop"); } } }],
+      steps: [{ name: "Stop", description: "Throws.", action: action("stop", () => { throw new Error("stop"); }) }],
     }), /stop/);
   } finally { console.log = log; console.error = error; }
   assert.ok(progress(output).some((line) => line.includes("Previous: Start of workflow | Current: Stop | Next: End of workflow")));
@@ -98,11 +114,11 @@ test("structured runner events preserve execution order for skips, routing, and 
       {
         name: "Optional",
         description: "Skips but still routes.",
-        preExecutionSwitch: { name: "Skip", description: "Not needed.", check: () => "Not needed." },
-        action: { name: "Must not run", description: "Skipped.", execute: () => assert.fail("skipped action ran") },
-        next: { check: { name: "Route", description: "Chooses destination.", check: () => true }, onPass: "Finish", onFailure: "Finish" },
+        preExecutionSwitch: check("skip", () => "Not needed."),
+        action: action("must-not-run", () => assert.fail("skipped action ran")),
+        next: { check: check("route", () => true), onPass: "Finish", onFailure: "Finish" },
       },
-      { name: "Finish", description: "Completes.", action: { name: "Finish", description: "No-op.", execute: () => {} } },
+      { name: "Finish", description: "Completes.", action: action("finish", () => {}) },
     ],
   };
 
@@ -131,7 +147,7 @@ test("structured runner failure events include step and workflow error details",
     name: "Structured failure",
     description: "Reports the failing action.",
     startStep: "Fail",
-    steps: [{ name: "Fail", description: "Throws.", action: { name: "Fail", description: "Throws.", execute: () => { throw new Error("provider unavailable"); } } }],
+    steps: [{ name: "Fail", description: "Throws.", action: action("fail", () => { throw new Error("provider unavailable"); }) }],
   }, {}, { output: "silent", onEvent: (event) => events.push(event) }), /provider unavailable/);
 
   const stepFailure = events.find((event) => event.type === "step.failed");
@@ -151,7 +167,7 @@ test("a pre-aborted signal cancels before any step starts", async () => {
     name: "Pre-cancelled",
     description: "Must not start a step.",
     startStep: "Start",
-    steps: [{ name: "Start", description: "Must not run.", action: { name: "Action", description: "Counts execution.", execute: () => { actionRuns++; } } }],
+    steps: [{ name: "Start", description: "Must not run.", action: action("action", () => { actionRuns++; }) }],
   };
   await assert.rejects(
     runWorkflow(workflow, {}, { output: "silent", signal: controller.signal, onEvent: (event) => events.push(event) }),
@@ -175,12 +191,12 @@ test("cancellation during a non-interruptible action waits for it and prevents l
     description: "Waits for the active action before stopping the graph.",
     startStep: "Slow action",
     steps: [
-      { name: "Slow action", description: "Cannot be interrupted.", action: { name: "Wait", description: "Waits for external work.", execute: ({ signal }) => {
-        assert.equal(signal, controller.signal);
+      { name: "Slow action", description: "Cannot be interrupted.", action: action("wait", (runtime) => {
+        assert.equal(runtime?.signal, controller.signal);
         startAction();
         return actionPromise;
-      } }, next: "Must not run" },
-      { name: "Must not run", description: "Cancellation prevents this action.", action: { name: "Next", description: "Counts execution.", execute: () => { nextStepRuns++; } } },
+      }), next: "Must not run" },
+      { name: "Must not run", description: "Cancellation prevents this action.", action: action("next", () => { nextStepRuns++; }) },
     ],
   };
   const execution = runWorkflow(workflow, {}, { output: "silent", signal: controller.signal, onEvent: (event) => events.push(event) });

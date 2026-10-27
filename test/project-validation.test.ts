@@ -7,11 +7,12 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { checkProjectValidations, runProjectValidations } from "../src/integrations/project-validation.js";
 import { createProjectValidationAction } from "../src/workflow/actions/project-validation.js";
-import { checkProjectValidationRetryLimit, projectValidationsPassed, projectValidationRetryLimit } from "../src/workflow/checks/project-validation.js";
+import { checkProjectValidationRetryLimit, projectValidationsPassedCheck, projectValidationRetryLimitCheck } from "../src/workflow/checks/project-validation.js";
 import { createProjectValidationStep } from "../src/workflow/steps/code/project-validation.js";
 import { PROJECT_VALIDATION_EVIDENCE, PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RETRIES, PROJECT_VALIDATION_RESULTS } from "../src/workflow/metadata.js";
 import { runWorkflow } from "../src/workflow/runner.js";
 import type { Workflow, WorkflowContext } from "../src/workflow/types.js";
+import { createTestAction, invokeAction, invokeCheck } from "./workflow-contract-helpers.js";
 
 const execFileAsync = promisify(execFile);
 const previousRunsDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;
@@ -62,10 +63,12 @@ test("no configured checks are an explicit failure and verification policies req
     assert.deepEqual(emptyResults.checksRun, []);
     assert.equal(emptyResults.sourceStable, true);
     assert.match(String(checkProjectValidations(emptyResults)), /No project validation checks were executed/);
-    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, emptyResults]]) } })), /No project validation checks were executed/);
+    const emptyValidationContext = context();
+    emptyValidationContext.metadata.set(PROJECT_VALIDATION_RESULTS, emptyResults);
+    assert.match(String(invokeCheck(projectValidationsPassedCheck, { repositoryPath: root }, emptyValidationContext)), /No project validation checks were executed/);
     const noCheckContext = context();
     noCheckContext.id = "no-checks-validation-test";
-    await createProjectValidationAction().execute({ repositoryPath: root, context: noCheckContext });
+    await invokeAction(createProjectValidationAction(), { repositoryPath: root }, noCheckContext);
     assert.match(String(noCheckContext.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /No project validation checks were executed/);
     const noCheckEvidence = noCheckContext.metadata.get(PROJECT_VALIDATION_EVIDENCE) as { outcome: string; checksRun: string[]; policy: { requiredChecks: string[] } }[];
     assert.equal(noCheckEvidence[0]?.outcome, "no-checks");
@@ -82,9 +85,15 @@ test("no configured checks are an explicit failure and verification policies req
     assert.deepEqual(checkedResults.checksRun, ["compile"]);
     assert.equal(checkProjectValidations(checkedResults), true);
 
-    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { ...checkedResults, checksRun: ["compile", "lint"], lint: [{ tool: "eslint", exitCode: 1, passed: false, summary: "eslint failed" }, { tool: "prettier", exitCode: 0, passed: true, summary: "prettier passed" }] }]]) } })), /eslint failed/);
-    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, { ...checkedResults, sourceStable: false }]]) } })), /changed while project checks ran/);
-    assert.match(String(projectValidationRetryLimit({ context: { metadata: new Map([[PROJECT_VALIDATION_RETRIES, 5]]) } })), /five times/);
+    const lintFailureContext = context();
+    lintFailureContext.metadata.set(PROJECT_VALIDATION_RESULTS, { ...checkedResults, checksRun: ["compile", "lint"], lint: [{ tool: "eslint", exitCode: 1, passed: false, summary: "eslint failed" }, { tool: "prettier", exitCode: 0, passed: true, summary: "prettier passed" }] });
+    assert.match(String(invokeCheck(projectValidationsPassedCheck, { repositoryPath: root }, lintFailureContext)), /eslint failed/);
+    const unstableContext = context();
+    unstableContext.metadata.set(PROJECT_VALIDATION_RESULTS, { ...checkedResults, sourceStable: false });
+    assert.match(String(invokeCheck(projectValidationsPassedCheck, { repositoryPath: root }, unstableContext)), /changed while project checks ran/);
+    const retryContext = context();
+    retryContext.metadata.set(PROJECT_VALIDATION_RETRIES, 5);
+    assert.match(String(invokeCheck(projectValidationRetryLimitCheck, { repositoryPath: root }, retryContext)), /five times/);
     assert.equal(checkProjectValidations(undefined), "Project validation did not produce results.");
     assert.equal(checkProjectValidationRetryLimit(0), true);
     assert.match(String(checkProjectValidationRetryLimit(5)), /five times/);
@@ -101,9 +110,12 @@ test("failed project validation routes back to development, includes failure fee
       initialMetadata: new Map([[PROJECT_VALIDATION_RETRIES, 0]]),
       steps: [
         createProjectValidationStep({ compiler: { run: async () => ({ exitCode: ++builds === 1 ? 2 : 0, stderr: builds === 1 ? "src/app.ts(1): missing type" : "" }) } }),
-        { name: "Develop feature", description: "Receives validation feedback.", action: { name: "develop", description: "records feedback", execute: ({ context }) => { assert.match(String(context.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /tsc build failed/);
-        assert.match(String(context.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /src\/app\.ts\(1\): missing type/); } }, next: "Validate project" },
-        { name: "Commit feature", description: "Reached only after validation passes.", action: { name: "commit", description: "records commit", execute: () => { assert.equal(builds, 2); } } },
+        { name: "Develop feature", description: "Receives validation feedback.", action: createTestAction("develop", (runtime) => {
+          const feedback = runtime!.workflowContext.metadata.get(PROJECT_VALIDATION_FEEDBACK);
+          assert.match(String(feedback), /tsc build failed/);
+          assert.match(String(feedback), /src\/app\.ts\(1\): missing type/);
+        }), next: "Validate project" },
+        { name: "Commit feature", description: "Reached only after validation passes.", action: createTestAction("commit", () => { assert.equal(builds, 2); }) },
       ],
     };
     const result = await runWorkflow(workflow, { repositoryPath: root });
@@ -120,7 +132,9 @@ test("source changes while checks run are reported as failed validation", async 
       compiler: { run: async () => { await writeFile(join(root, "changed.ts"), "export {};\n"); return { exitCode: 0 }; } },
     });
     assert.equal(results.sourceStable, false);
-    assert.match(String(projectValidationsPassed({ context: { metadata: new Map([[PROJECT_VALIDATION_RESULTS, results]]) } })), /changed while project checks ran/);
+    const unstableContext = context();
+    unstableContext.metadata.set(PROJECT_VALIDATION_RESULTS, results);
+    assert.match(String(invokeCheck(projectValidationsPassedCheck, { repositoryPath: root }, unstableContext)), /changed while project checks ran/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -137,8 +151,8 @@ test("validation attempts persist bounded, redacted evidence without arbitrary m
         ? { exitCode: 1, stderr: `${"diagnostic ".repeat(200)}\nAPI_TOKEN=super-secret-token\nBearer super-secret-bearer` }
         : { exitCode: 0 } },
     }, { requiredChecks: ["compile"], minimumChecks: 1 });
-    await action.execute({ repositoryPath: root, context: ctx });
-    await action.execute({ repositoryPath: root, context: ctx });
+    await invokeAction(action, { repositoryPath: root }, ctx);
+    await invokeAction(action, { repositoryPath: root }, ctx);
     const evidence = ctx.metadata.get(PROJECT_VALIDATION_EVIDENCE) as { attempt: number; sourceFingerprint: string; sourceStable: boolean; outcome: string; checksRun: string[]; policy: { requiredChecks: string[]; minimumChecks?: number }; checks: { tool: string; passed: boolean; summary: string }[] }[];
     assert.deepEqual(evidence.map(({ attempt }) => attempt), [1, 2]);
     assert.equal(evidence[0]?.outcome, "checks-run");
@@ -167,11 +181,11 @@ test("configured security findings gate validation and persist source-bound evid
     await writeFile(join(root, ".software-factory.json"), JSON.stringify({ securityScan: { provider: "osv-scanner", policy: "blocking" } }));
     const ctx = context();
     ctx.id = "security-validation-test";
-    const result = await createProjectValidationAction({ security: { run: async () => ({
+    const result = await invokeAction(createProjectValidationAction({ security: { run: async () => ({
       exitCode: 1,
       stdout: JSON.stringify({ results: [{ packages: [{ vulnerabilities: [{ id: "GHSA-test" }], groups: [{ ids: ["GHSA-test"] }] }] }] }),
-    }) } }).execute({ repositoryPath: root, context: ctx });
-    assert.equal(result, undefined);
+    }) } }), { repositoryPath: root }, ctx);
+    assert.equal(result, null);
     assert.match(String(ctx.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /osv-scanner found 1 vulnerability group/);
     const stored = JSON.parse(await readFile(join(testRunsDirectory, `${ctx.id}.json`), "utf8"));
     const check = stored.metadata.projectValidationEvidence[0].checks[0];
@@ -189,7 +203,7 @@ test("configured container checks gate validation and persist bounded evidence",
     await writeFile(join(root, ".software-factory.json"), JSON.stringify({ containerCheck: { provider: "docker", image: "node:22", command: ["npm", "test"] } }));
     const ctx = context();
     ctx.id = "container-validation-test";
-    await createProjectValidationAction({ container: { run: async () => ({ exitCode: 1, stderr: "test failed" }) } }).execute({ repositoryPath: root, context: ctx });
+    await invokeAction(createProjectValidationAction({ container: { run: async () => ({ exitCode: 1, stderr: "test failed" }) } }), { repositoryPath: root }, ctx);
     assert.match(String(ctx.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /docker container check failed/);
     const stored = JSON.parse(await readFile(join(testRunsDirectory, `${ctx.id}.json`), "utf8"));
     const check = stored.metadata.projectValidationEvidence[0].checks[0];
@@ -205,7 +219,7 @@ test("validation action checkpoints aggregate failure feedback and increments bo
   try {
     await writeFile(join(root, "tsconfig.json"), "{}");
     const ctx = context();
-    await createProjectValidationAction({ compiler: { run: async () => ({ exitCode: 1 }) } }).execute({ repositoryPath: root, context: ctx });
+    await invokeAction(createProjectValidationAction({ compiler: { run: async () => ({ exitCode: 1 }) } }), { repositoryPath: root }, ctx);
     assert.equal(ctx.metadata.get(PROJECT_VALIDATION_RETRIES), 1);
     assert.match(String(ctx.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /tsc build failed/);
   } finally { await rm(root, { recursive: true, force: true }); }

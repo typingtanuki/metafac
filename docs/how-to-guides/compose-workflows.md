@@ -36,7 +36,7 @@ const workflow: Workflow<Options> = {
 await runWorkflow(workflow, { diskPath: process.cwd(), minimumAvailableBytes: 1 });
 ```
 
-Checks are pure and return `true` or an explanation string. Actions perform effects and update run context. A conditional transition uses `{ check, onPass, onFailure }`; both targets must exist. Bound retry cycles with a gate or `maxStepExecutions`.
+Workflow `Action` and `Check` declarations use the self-describing executable contract: stable `id`, Zod `inputSchema` and `contextSchema`, `describe()` metadata (`title`, `summary`, `description`, `resultSchema`, `effects`, `credentials`, and `requiredTools`), plus `run(input, context, runtime?)` or `evaluate(input, context)`. The runner projects schema-declared properties from workflow input and metadata, validates them, then passes those values to the executable. Actions write workflow state through `runtime.workflowContext.metadata` and return `null`; checks return `true` or a non-empty failure string. The graph's `Step<T>` remains an orchestration node with `name`, `description`, references to Actions/Checks, and transitions—not an executable declaration and not a schema-bearing composite.
 
 ## Consume structured run events
 

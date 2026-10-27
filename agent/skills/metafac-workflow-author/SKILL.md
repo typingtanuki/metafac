@@ -23,13 +23,13 @@ import type { Workflow } from "metafac/workflow/types";
 import { runWorkflow } from "metafac/workflow/runner";
 ```
 
-Each step should have one purpose, explicit transitions, and a minimal options type. Checks are pure; actions perform effects and update context. A conditional edge uses `{ check, onPass, onFailure }`. Every target must exist, metadata consumers must follow producers, and retry cycles must be bounded.
+Each workflow `Step` is a graph node; executable `Action`s and `Check`s use the same contract as plugin entries: stable `id`, Zod `inputSchema` and `contextSchema`, synchronous `describe()` metadata, and `run(input, context, runtime?)` or `evaluate(input, context)`. Input schemas describe workflow inputs; context schemas describe metadata values. Actions update workflow metadata through `runtime.workflowContext`; checks are pure. A conditional edge uses `{ check, onPass, onFailure }`. Every target must exist, metadata consumers must follow producers, and retry cycles must be bounded.
 
 Do not copy Metafac integration code into the workflow. Import its exported utility instead. Keep top-level workflow module initialization free of side effects; execute only when the caller explicitly chooses to run the graph.
 
 ## Keep steps, checks, and tool APIs independently usable
 
-When adding a step or check, put its behavior in an exported operation with explicit serializable inputs and a stable structured result. Keep workflow context and metadata in a thin adapter. A small CLI wrapper must be able to call the same operation directly; the wrapper owns formatting and process exit codes. Checks must expose a pure evaluator that can run without workflow metadata, prompts, or I/O.
+When adding a step or check, put its behavior in an exported operation with explicit serializable inputs and a stable structured result. Keep the workflow graph node as composition and context/runtime access in the thin executable adapter. A small CLI wrapper must be able to call the same operation directly; the wrapper owns formatting and process exit codes. Checks must expose a pure evaluator that can run without workflow orchestration, prompts, or I/O; declare required metadata values in its context schema.
 
 For LLM tool boundaries, publish input and result JSON Schemas with the TypeScript API, side-effect class, and credential requirements. Update `agentToolContracts` in `metafac/integrations/tool-contracts` for new agent-facing operations. Validate tool arguments before dispatch, but keep authorization in the host and repeat security-sensitive validation in the operation.
 

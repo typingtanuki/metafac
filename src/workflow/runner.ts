@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { ActionOptions, Check, CheckOptions, Step, StepRunRecord, Transition, Workflow, WorkflowContext, WorkflowRunEvent, WorkflowRunOptions } from "./types.js";
+import { pluginSchemaToJsonSchema, validateZodPluginValue } from "../plugins/schema.js";
+import type { ZodType } from "zod";
+import type { Check, Step, StepRunRecord, Transition, Workflow, WorkflowContext, WorkflowRunEvent, WorkflowRunOptions } from "./types.js";
 import { persistWorkflowRun } from "./run-store.js";
 import { workflowDefinitionFingerprint } from "./definition-fingerprint.js";
 import { WORKFLOW_DEFINITION_FINGERPRINT } from "./metadata.js";
@@ -52,28 +54,41 @@ function throwIfCancelled(signal?: AbortSignal): void {
   throw error;
 }
 
-function assertMetadataRequirements(
-  component: "Action" | "Check",
-  name: string,
-  requirements: readonly string[] | undefined,
-  metadata: ReadonlyMap<string, unknown>,
-): void {
-  const missing = requirements?.filter((key) => !metadata.has(key) || metadata.get(key) === undefined) ?? [];
-  if (missing.length) {
-    throw new Error(`${component} "${name}" requires workflow metadata: ${missing.map((key) => `"${key}"`).join(", ")}. Supply these values before it runs.`);
-  }
+function metadataValues(context: WorkflowContext): Record<string, unknown> {
+  return Object.fromEntries(context.metadata);
 }
 
-async function runCheck<T extends object>(check: Check<T>, options: CheckOptions<T>, mode: CheckMode): Promise<true | string> {
-  throwIfCancelled(options.signal);
-  assertMetadataRequirements("Check", check.name, check.requiresMetadata, options.context.metadata);
-  const result = await check.check(options);
-  throwIfCancelled(options.signal);
+function validateOperationSchema(schema: ZodType, value: unknown, kind: "input" | "context", title: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`${kind === "input" ? "Input" : "Context"} for "${title}" must be an object`);
+  }
+  const jsonSchema = pluginSchemaToJsonSchema(schema, `${kind} schema for "${title}"`);
+  const properties = jsonSchema && typeof jsonSchema === "object"
+    ? (jsonSchema as { properties?: unknown }).properties
+    : undefined;
+  if (!properties || typeof properties !== "object" || Array.isArray(properties)) {
+    throw new Error(`${kind === "input" ? "Input" : "Context"} schema for "${title}" must describe an object`);
+  }
+  const source = value as Record<string, unknown>;
+  const declared = Object.keys(properties as Record<string, unknown>);
+  const projected = Object.fromEntries(declared.filter((key) => Object.hasOwn(source, key)).map((key) => [key, source[key]]));
+  const issues = validateZodPluginValue(schema, projected, kind);
+  if (!issues.length) return projected;
+  throw new Error(`${kind === "input" ? "Input" : "Context"} for "${title}" does not match its Zod schema: ${issues.join("; ")}`);
+}
+
+async function runCheck(check: Check<any, any, any>, input: unknown, context: WorkflowContext, mode: CheckMode, signal?: AbortSignal): Promise<true | string> {
+  throwIfCancelled(signal);
+  const title = check.describe().title;
+  const values = validateOperationSchema(check.contextSchema, metadataValues(context), "context", title);
+  const operationInput = validateOperationSchema(check.inputSchema, input, "input", title);
+  const result = await check.evaluate(operationInput, values);
+  throwIfCancelled(signal);
   if (result !== true && (typeof result !== "string" || !result.trim())) {
-    throw new Error(`Check "${check.name}" must return true or a non-empty explanation`);
+    throw new Error(`Check "${title}" must return true or a non-empty explanation`);
   }
   if (typeof result === "string" && mode === "gate") {
-    throw new Error(`Gate "${check.name}" failed: ${result}`);
+    throw new Error(`Gate "${title}" failed: ${result}`);
   }
   return result;
 }
@@ -143,7 +158,6 @@ export async function runWorkflow<T extends object>(
     persistenceFailurePolicy,
   };
   context.metadata.set(WORKFLOW_DEFINITION_FINGERPRINT, workflowDefinitionFingerprint(workflow));
-  const options = { ...input, context, signal: runOptions.signal } as ActionOptions<T>;
   const steps = new Map(workflow.steps.map((step) => [step.name, step]));
   const maxExecutions = workflow.maxStepExecutions ?? 100;
   let current: string | undefined = workflow.startStep;
@@ -184,34 +198,36 @@ export async function runWorkflow<T extends object>(
       currentStepName = attempt > 1 ? `${step.name} (attempt ${attempt})` : step.name;
       const nextPreview = !step.next ? "End of workflow" : typeof step.next === "string"
         ? step.next
-        : `If ${step.next.check.name} passes: ${step.next.onPass}; otherwise: ${step.next.onFailure}`;
+        : `If ${step.next.check.describe().title} passes: ${step.next.onPass}; otherwise: ${step.next.onFailure}`;
       emit({ type: "workflow.progress", runId: context.id, workflowName: workflow.name, previousStepName, currentStepName, next: nextPreview });
       const stepRecord: StepRunRecord = { name: step.name, attempt, status: "running", startedAt: new Date().toISOString() };
       context.steps.push(stepRecord);
       await persist();
       emit({ type: "step.started", runId: context.id, workflowName: workflow.name, stepName: step.name, attempt });
       try {
-        const checkOptions = () => ({ ...options, context: { ...context, metadata: context.metadata } }) as CheckOptions<T>;
         let skipped = false;
         if (step.preExecutionSwitch) {
-          const result = await runCheck(step.preExecutionSwitch, checkOptions(), "switch");
+          const result = await runCheck(step.preExecutionSwitch, input, context, "switch", runOptions.signal);
           if (typeof result === "string") {
             emit({ type: "step.skipped", runId: context.id, workflowName: workflow.name, stepName: step.name, attempt, reason: result });
             skipped = true;
           }
         }
-        if (!skipped && step.preExecutionGate) await runCheck(step.preExecutionGate, checkOptions(), "gate");
+        if (!skipped && step.preExecutionGate) await runCheck(step.preExecutionGate, input, context, "gate", runOptions.signal);
         if (!skipped && step.action) {
-          throwIfCancelled(runOptions.signal);
-          assertMetadataRequirements("Action", step.action.name, step.action.requiresMetadata, context.metadata);
-          await step.action.execute(options);
+          const action = step.action;
+          const title = action.describe().title;
+          const operationInput = validateOperationSchema(action.inputSchema, input, "input", title);
+          const operationContext = validateOperationSchema(action.contextSchema, metadataValues(context), "context", title);
+          const result = await action.run(operationInput, operationContext, { signal: runOptions.signal, workflowContext: context });
+          if (result !== null) throw new Error(`Action "${title}" must return null`);
           throwIfCancelled(runOptions.signal);
         }
-        if (!skipped && step.postExecutionGate) await runCheck(step.postExecutionGate, checkOptions(), "gate");
+        if (!skipped && step.postExecutionGate) await runCheck(step.postExecutionGate, input, context, "gate", runOptions.signal);
         throwIfCancelled(runOptions.signal);
 
         if (step.next && typeof step.next !== "string") {
-          const result: true | string = await runCheck(step.next.check, checkOptions(), "transition");
+          const result: true | string = await runCheck(step.next.check, input, context, "transition", runOptions.signal);
           current = result === true ? step.next.onPass : step.next.onFailure;
           emit({ type: "step.routed", runId: context.id, workflowName: workflow.name, stepName: step.name, attempt, destination: current });
         } else {

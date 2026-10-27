@@ -5,6 +5,7 @@ import { mergePullRequestStep } from "../src/workflow/steps/release/pull-request
 import { PULL_REQUEST_CHECK_STATUS } from "../src/workflow/actions/pull-requests.js";
 import { pullRequestChecksPassed } from "../src/workflow/checks/pull-requests.js";
 import type { WorkflowContext } from "../src/workflow/types.js";
+import { invokeCheck } from "./workflow-contract-helpers.js";
 
 const SHA = "a".repeat(40);
 const NEXT_SHA = "b".repeat(40);
@@ -140,11 +141,11 @@ test("merge recovers an ambiguous CLI failure when GitHub confirms the PR is mer
 test("merge workflow gate requires recorded successful checks for the same SHA", () => {
   const context: WorkflowContext = { id: "run", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map() };
   assert.ok(mergePullRequestStep.preExecutionGate);
-  assert.match(String(pullRequestChecksPassed.check({ context })), /not been verified/);
+  assert.throws(() => invokeCheck(pullRequestChecksPassed, { repositoryPath: "/repo" }, context), /expected object/);
   context.metadata.set(PULL_REQUEST_CHECK_STATUS, { state: "success", checkedSha: SHA, currentHeadSha: SHA, checks: [{ name: "CI", state: "success" }] });
-  assert.equal(pullRequestChecksPassed.check({ context }), true);
+  assert.equal(invokeCheck(pullRequestChecksPassed, { repositoryPath: "/repo" }, context), true);
   context.metadata.set(PULL_REQUEST_CHECK_STATUS, { state: "success", checkedSha: SHA, currentHeadSha: NEXT_SHA, checks: [{ name: "CI", state: "success" }] });
-  assert.match(String(pullRequestChecksPassed.check({ context })), /merge is blocked/);
+  assert.match(String(invokeCheck(pullRequestChecksPassed, { repositoryPath: "/repo" }, context)), /merge is blocked/);
   assert.equal(checkPullRequestChecksPassed({ state: "success", checkedSha: SHA, currentHeadSha: SHA, checks: [{ name: "CI", state: "success" }] }), true);
   assert.match(String(checkPullRequestChecksPassed({ state: "success", checkedSha: SHA, currentHeadSha: NEXT_SHA, checks: [{ name: "CI", state: "success" }] })), /merge is blocked/);
 });

@@ -1,25 +1,57 @@
-import type { Action, ActionOptions } from "../types.js";
-import { runPullRequestOperation, type PullRequest, type PullRequestOptions } from "../../integrations/pull-requests.js";
+import { z } from "zod";
+import type { PluginEntryMetadata } from "../../plugins/types.js";
+import type { Action } from "../types.js";
+import { runPullRequestOperation, type PullRequestOptions } from "../../integrations/pull-requests.js";
 
 export const PULL_REQUEST_RESULT = "pullRequestResult";
 export const PULL_REQUEST_CHECK_STATUS = "pullRequestCheckStatus";
+const inputSchema = z.object({
+  repositoryPath: z.string(),
+  provider: z.literal("github").optional(),
+  title: z.string().optional(),
+  body: z.string().optional(),
+  base: z.string().optional(),
+  head: z.string().optional(),
+  pullRequestId: z.string().optional(),
+  mergeMethod: z.enum(["merge", "squash", "rebase"]).optional(),
+  timeoutMs: z.number().optional(),
+});
+const contextSchema = z.object({});
+type Operation = "create" | "read" | "checks" | "merge";
 
-function optionsFrom(action: ActionOptions<PullRequestOptions>): PullRequestOptions {
-  if (typeof action.repositoryPath !== "string" || !action.repositoryPath.trim() || action.repositoryPath.includes("\0")) throw new Error("Repository path is required");
+function action(operation: Operation, id: string, title: string, description: string): Action<PullRequestOptions, typeof inputSchema, typeof contextSchema> {
   return {
-    repositoryPath: action.repositoryPath.trim(),
-    provider: action.provider,
-    title: action.title,
-    body: action.body,
-    base: action.base,
-    head: action.head,
-    pullRequestId: action.pullRequestId,
-    mergeMethod: action.mergeMethod,
-    timeoutMs: action.timeoutMs,
+    id,
+    inputSchema,
+    contextSchema,
+    describe(): PluginEntryMetadata {
+      return { title, summary: description, description, resultSchema: { type: "null" }, effects: [operation === "read" || operation === "checks" ? "network-read" : "remote-write"], credentials: ["github"], requiredTools: [] };
+    },
+    async run(input, _context, runtime) {
+      if (!runtime) throw new Error(`${title} requires workflow runtime context`);
+      const result = await runPullRequestOperation(operation, optionsFrom(input));
+      runtime.workflowContext.metadata.set(operation === "checks" ? PULL_REQUEST_CHECK_STATUS : PULL_REQUEST_RESULT, result);
+      return null;
+    },
   };
 }
 
-export const createPullRequestAction: Action<PullRequestOptions> = { name: "Create pull request", description: "Creates a pull request through the configured provider.", async execute(options) { options.context.metadata.set(PULL_REQUEST_RESULT, await runPullRequestOperation("create", optionsFrom(options))); } };
-export const readPullRequestAction: Action<PullRequestOptions> = { name: "Read pull request", description: "Reads a pull request through the configured provider.", async execute(options) { options.context.metadata.set(PULL_REQUEST_RESULT, await runPullRequestOperation("read", optionsFrom(options))); } };
-export const checkPullRequestStatusAction: Action<PullRequestOptions> = { name: "Check pull request status", description: "Queries GitHub checks for the pull request's exact current head SHA.", async execute(options) { options.context.metadata.set(PULL_REQUEST_CHECK_STATUS, await runPullRequestOperation("checks", optionsFrom(options))); } };
-export const mergePullRequestAction: Action<PullRequestOptions> = { name: "Merge pull request", description: "Merges only after successful GitHub checks for the unchanged head SHA.", async execute(options) { options.context.metadata.set(PULL_REQUEST_RESULT, await runPullRequestOperation("merge", optionsFrom(options)) as PullRequest); } };
+function optionsFrom(options: PullRequestOptions): PullRequestOptions {
+  if (typeof options.repositoryPath !== "string" || !options.repositoryPath.trim() || options.repositoryPath.includes("\0")) throw new Error("Repository path is required");
+  return {
+    repositoryPath: options.repositoryPath.trim(),
+    provider: options.provider,
+    title: options.title,
+    body: options.body,
+    base: options.base,
+    head: options.head,
+    pullRequestId: options.pullRequestId,
+    mergeMethod: options.mergeMethod,
+    timeoutMs: options.timeoutMs,
+  };
+}
+
+export const createPullRequestAction = action("create", "create-pull-request", "Create pull request", "Creates a pull request through the configured provider.");
+export const readPullRequestAction = action("read", "read-pull-request", "Read pull request", "Reads a pull request through the configured provider.");
+export const checkPullRequestStatusAction = action("checks", "check-pull-request-status", "Check pull request status", "Queries GitHub checks for the pull request's exact current head SHA.");
+export const mergePullRequestAction = action("merge", "merge-pull-request", "Merge pull request", "Merges only after successful GitHub checks for the unchanged head SHA.");

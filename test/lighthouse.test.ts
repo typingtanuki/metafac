@@ -5,15 +5,14 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { lighthouseAuditStep } from "../src/workflow/steps/code/lighthouse-audit.js";
 import { runConfiguredLighthouse } from "../src/integrations/lighthouse.js";
-
+import { invokeAction } from "./workflow-contract-helpers.js";
 const root = await mkdtemp(join(tmpdir(), "factory-lighthouse-"));
 after(() => rm(root, { recursive: true, force: true }));
 test("Lighthouse workflow step skips cleanly for projects without Lighthouse configuration", async () => {
   const action = lighthouseAuditStep.action;
   assert.ok(action);
-  await action.execute({
-    repositoryPath: root,
-    context: { id: "test", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map() },
+  await invokeAction(action, { repositoryPath: root }, {
+    id: "test", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map(),
   });
 });
 test("Lighthouse is opt-in and reports four audit categories", async () => {

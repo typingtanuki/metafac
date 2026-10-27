@@ -5,7 +5,7 @@ import { collectHostDiagnosticsAction, HOST_DIAGNOSTICS } from "../src/workflow/
 import { processCountCheck } from "../src/workflow/checks/host-diagnostics.js";
 import type { WorkflowContext } from "../src/workflow/types.js";
 import { hostDiagnosticsWorkflow } from "../examples/host-diagnostics-workflow.js";
-
+import { invokeAction, invokeCheck } from "./workflow-contract-helpers.js";
 function workflowContext(): WorkflowContext {
   return { id: "test", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map() };
 }
@@ -41,12 +41,11 @@ test("host diagnostic success works on the current OS and failures do not leak s
   assert.match(String(checkProcessCount({ ...diagnostics, processes: [{ pid: 1, name: "node" }, { pid: 2, name: "shell" }] }, 1)), /exceed the limit of 1/);
 
   const context = workflowContext();
-  await collectHostDiagnosticsAction.execute({ context });
+  await invokeAction(collectHostDiagnosticsAction, {}, context);
   const stored = context.metadata.get(HOST_DIAGNOSTICS);
-  const checkContext = { ...context, metadata: context.metadata };
-  assert.equal(processCountCheck.check({ context: checkContext, maximumProcesses: Number.MAX_SAFE_INTEGER }), true);
+  assert.equal(invokeCheck(processCountCheck, { maximumProcesses: Number.MAX_SAFE_INTEGER }, context), true);
   assert.equal(context.metadata.get(HOST_DIAGNOSTICS), stored);
-  assert.match(String(processCountCheck.check({ context: checkContext, maximumProcesses: 0 })), /positive safe integer/);
+  assert.match(String(invokeCheck(processCountCheck, { maximumProcesses: 0 }, context)), /positive safe integer/);
   assert.equal(hostDiagnosticsWorkflow.steps.length, 2);
 
   await assert.rejects(getHostDiagnostics(async () => {

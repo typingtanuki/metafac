@@ -1,45 +1,71 @@
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
+import { z } from "zod";
+import type { PluginEntryMetadata } from "../../plugins/types.js";
 import type { Action } from "../types.js";
-import { LAST_REVIEW_FEEDBACK, QUALITY_REVIEW_FEEDBACK, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_FEEDBACK, REQUEST_REVIEW_SOURCE, REVIEW_APPROVED, REVIEW_OUTCOMES, REVIEW_RETRIES, REVIEWER_MODEL } from "../metadata.js";
-import { requireFeaturePrompt, requireRepositoryPath, type FactoryOptions } from "../steps/types.js";
-import { getPiModel, type PiSelection } from "./select-model.js";
+import { LAST_REVIEW_FEEDBACK, QUALITY_REVIEW_FEEDBACK, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_FEEDBACK, REQUEST_REVIEW_SOURCE, REVIEW_APPROVED, REVIEW_OUTCOMES, REVIEW_RETRIES, REVIEWER_MODEL, piModelKey } from "../metadata.js";
+import { getPiModel, piModelContextSchema, type PiSelection } from "./select-model.js";
 import { readOnlyReviewSessionOptions } from "./review-session-options.js";
 import { workingTreeFingerprint } from "../../integrations/source-snapshot.js";
 import { sanitizeDiagnosticText } from "../../integrations/process-diagnostics.js";
 import { subscribeToPiProgress } from "./pi-progress.js";
+import type { FactoryOptions } from "../steps/types.js";
+
+const inputSchema = z.object({ prompt: z.string().optional(), repositoryPath: z.string().optional(), commitPaths: z.array(z.string()).optional() });
+const contextSchema = z.object({
+  repositoryPath: z.string().optional(),
+  featurePrompt: z.string().optional(),
+  [piModelKey(REVIEWER_MODEL)]: piModelContextSchema,
+  [QUALITY_REVIEW_FEEDBACK]: z.array(z.string()).optional(),
+  [REQUEST_REVIEW_FEEDBACK]: z.array(z.string()).optional(),
+  [QUALITY_REVIEW_SOURCE]: z.string().optional(),
+  [REQUEST_REVIEW_SOURCE]: z.string().optional(),
+  [REVIEW_OUTCOMES]: z.array(z.object({
+    scope: z.enum(["quality", "request"]),
+    attempt: z.number(),
+    decision: z.enum(["approved", "changes-required"]),
+    sourceFingerprint: z.string(),
+    sourceStable: z.boolean(),
+    summary: z.string(),
+  })).optional(),
+  [REVIEW_RETRIES]: z.number().optional(),
+});
 
 export const reviewFeatureAction = (
   scope: "quality" | "request" = "request",
   reviewer: typeof reviewFeature = reviewFeature,
   fingerprint: typeof workingTreeFingerprint = workingTreeFingerprint,
-): Action<FactoryOptions> => ({
-  name: scope === "quality" ? "Review code quality" : "Review request compliance",
-  description: scope === "quality" ? "Checks code quality and adherence to repository standards." : "Checks that the implementation matches the user's request.",
-  async execute(options) {
-    const model = getPiModel(options.context.metadata, REVIEWER_MODEL);
+): Action<FactoryOptions, typeof inputSchema, typeof contextSchema> => ({
+  id: `review-${scope}`,
+  inputSchema,
+  contextSchema,
+  describe(): PluginEntryMetadata {
+    const title = scope === "quality" ? "Review code quality" : "Review request compliance";
+    const description = scope === "quality" ? "Checks code quality and adherence to repository standards." : "Checks that the implementation matches the user's request.";
+    return { title, summary: description, description, resultSchema: { type: "null" }, effects: ["read-only"], credentials: [], requiredTools: [] };
+  },
+  async run(input, context, runtime) {
+    if (!runtime) throw new Error("Feature review requires workflow runtime context");
+    const repositoryPath = input.repositoryPath ?? context.repositoryPath;
+    const featurePrompt = input.prompt ?? context.featurePrompt;
+    if (!repositoryPath?.trim()) throw new Error("Repository path is missing");
+    if (!featurePrompt?.trim()) throw new Error("Feature prompt is missing");
+    const model = getPiModel(runtime.workflowContext.metadata, REVIEWER_MODEL);
+    const metadata = runtime.workflowContext.metadata;
     const feedbackKey = scope === "quality" ? QUALITY_REVIEW_FEEDBACK : REQUEST_REVIEW_FEEDBACK;
     const sourceKey = scope === "quality" ? QUALITY_REVIEW_SOURCE : REQUEST_REVIEW_SOURCE;
-    const repositoryPath = requireRepositoryPath(options);
     const reviewedSource = await fingerprint(repositoryPath);
-    const previousFeedback = options.context.metadata.get(feedbackKey);
-    const priorFeedback = Array.isArray(previousFeedback) ? previousFeedback.filter((item): item is string => typeof item === "string") : [];
-    const result = await reviewer(
-      requireFeaturePrompt(options),
-      repositoryPath,
-      model,
-      priorFeedback,
-      scope,
-    );
+    const previousFeedback = scope === "quality" ? context[QUALITY_REVIEW_FEEDBACK] : context[REQUEST_REVIEW_FEEDBACK];
+    const priorFeedback = Array.isArray(previousFeedback) ? previousFeedback : [];
+    const result = await reviewer(featurePrompt, repositoryPath, model, priorFeedback, scope);
     const sourceUnchanged = reviewedSource === await fingerprint(repositoryPath);
-    options.context.metadata.set(sourceKey, reviewedSource);
+    metadata.set(sourceKey, reviewedSource);
     const feedback = sourceUnchanged ? result.trim() : "CHANGES_REQUIRED: The source tree changed during review; rerun the review against a stable snapshot.";
     if (!feedback) throw new Error("Reviewer returned an empty response");
     const approved = feedback === "OK";
-    options.context.metadata.set(REVIEW_APPROVED, approved);
-    const priorOutcomes = options.context.metadata.get(REVIEW_OUTCOMES);
-    const outcomes = Array.isArray(priorOutcomes) ? priorOutcomes.filter((item) => item && typeof item === "object" &&
-      (item as { scope?: unknown }).scope === scope) : [];
-    const allOutcomes = Array.isArray(priorOutcomes) ? priorOutcomes : [];
+    metadata.set(REVIEW_APPROVED, approved);
+    const priorOutcomes = context[REVIEW_OUTCOMES];
+    const outcomes = priorOutcomes?.filter((item) => item.scope === scope) ?? [];
+    const allOutcomes = [...(Array.isArray(priorOutcomes) ? priorOutcomes : [])];
     allOutcomes.push({
       scope,
       attempt: outcomes.length + 1,
@@ -48,12 +74,14 @@ export const reviewFeatureAction = (
       sourceStable: sourceUnchanged,
       summary: !sourceUnchanged ? "Source tree changed during review; rerun against a stable snapshot." : approved ? "Review approved." : sanitizeDiagnosticText(feedback, 500),
     });
-    options.context.metadata.set(REVIEW_OUTCOMES, allOutcomes.slice(-20));
+    metadata.set(REVIEW_OUTCOMES, allOutcomes.slice(-20));
     if (!approved) {
-      options.context.metadata.set(feedbackKey, [...priorFeedback, feedback]);
-      options.context.metadata.set(LAST_REVIEW_FEEDBACK, feedback);
-      options.context.metadata.set(REVIEW_RETRIES, Number(options.context.metadata.get(REVIEW_RETRIES) ?? 0) + 1);
+      const existingFeedback = scope === "quality" ? context[QUALITY_REVIEW_FEEDBACK] : context[REQUEST_REVIEW_FEEDBACK];
+      metadata.set(feedbackKey, [...(existingFeedback ?? []), feedback]);
+      metadata.set(LAST_REVIEW_FEEDBACK, feedback);
+      metadata.set(REVIEW_RETRIES, Number(context[REVIEW_RETRIES] ?? 0) + 1);
     }
+    return null;
   },
 });
 

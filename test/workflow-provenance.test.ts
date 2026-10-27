@@ -10,6 +10,7 @@ import { formatWorkflowRunDetail } from "../src/workflow/presentation.js";
 import { lookupWorkflowRun, persistWorkflowRun } from "../src/workflow/run-store.js";
 import { runWorkflow } from "../src/workflow/runner.js";
 import type { Workflow, WorkflowContext } from "../src/workflow/types.js";
+import { createTestAction, invokeAction } from "./workflow-contract-helpers.js";
 
 const previousRunsDirectory = process.env.SOFTWARE_FACTORY_RUNS_DIR;
 const runsDirectory = await mkdtemp(join(tmpdir(), "factory-provenance-runs-"));
@@ -21,19 +22,23 @@ after(async () => {
 });
 
 function context(id: string): WorkflowContext {
-  return { id, workflowName: "Provenance test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map([[piModelKey(REVIEWER_MODEL), { model: { id: "reviewer-model" }, modelRuntime: {} }]]) };
+  return { id, workflowName: "Provenance test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map<string, unknown>([
+    [piModelKey(REVIEWER_MODEL), { model: { id: "reviewer-model" }, modelRuntime: {} }],
+    ["repositoryPath", "/tmp/private-repository"],
+    ["featurePrompt", "private original prompt"],
+  ]) };
 }
 
 const fingerprint = `${"a".repeat(40)}:${"b".repeat(40)}`;
 
 test("review decisions persist as bounded sanitized outcomes tied to the reviewed source", async () => {
   const ctx = context("00000000-0000-4000-8000-000000000001");
-  await reviewFeatureAction("quality", async () => "CHANGES_REQUIRED: Fix the issue. Bearer secret-value", async () => fingerprint).execute({
-    prompt: "private original prompt", repositoryPath: "/tmp/private-repository", context: ctx,
-  });
-  await reviewFeatureAction("request", async () => "OK", async () => fingerprint).execute({
-    prompt: "private original prompt", repositoryPath: "/tmp/private-repository", context: ctx,
-  });
+  await invokeAction(reviewFeatureAction("quality", async () => "CHANGES_REQUIRED: Fix the issue. Bearer secret-value", async () => fingerprint), {
+    prompt: "private original prompt", repositoryPath: "/tmp/private-repository",
+  }, ctx);
+  await invokeAction(reviewFeatureAction("request", async () => "OK", async () => fingerprint), {
+    prompt: "private original prompt", repositoryPath: "/tmp/private-repository",
+  }, ctx);
   await persistWorkflowRun(ctx);
   const stored = JSON.parse(await readFile(join(runsDirectory, `${ctx.id}.json`), "utf8"));
   assert.deepEqual(stored.metadata.reviewOutcomes, [
@@ -47,7 +52,7 @@ test("review decisions persist as bounded sanitized outcomes tied to the reviewe
 
 test("workflow shape fingerprint is stable, recorded, and legacy runs remain readable", async () => {
   const workflow: Workflow<object> = { name: "Versioned", description: "A graph", startStep: "Start", steps: [
-    { name: "Start", description: "Does work", action: { name: "Action", description: "Runs", execute: () => {} } },
+    { name: "Start", description: "Does work", action: createTestAction("action") },
   ] };
   const stable = workflowDefinitionFingerprint(workflow);
   assert.equal(stable, workflowDefinitionFingerprint({ ...workflow, steps: [...workflow.steps] }));
@@ -56,7 +61,7 @@ test("workflow shape fingerprint is stable, recorded, and legacy runs remain rea
     ...workflow,
     steps: [{
       ...workflow.steps[0]!,
-      action: { ...workflow.steps[0]!.action!, requiresMetadata: ["result"] },
+      action: createTestAction("action-with-different-contract"),
     }],
   }));
   const result = await runWorkflow(workflow);

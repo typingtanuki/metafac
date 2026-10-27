@@ -1,11 +1,12 @@
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
+import { z } from "zod";
+import type { PluginEntryMetadata } from "../../plugins/types.js";
 import type { Action } from "../types.js";
-import { REVIEWER_MODEL } from "../metadata.js";
-import { requireClosedBead, requireReviewRepository, type ReviewBeadOptions, type ReviewFinding } from "../review-bead-types.js";
-import { getPiModel, type PiSelection } from "./select-model.js";
+import { REVIEWER_MODEL, piModelKey } from "../metadata.js";
+import type { ClosedBead, ReviewBeadOptions, ReviewFinding } from "../review-bead-types.js";
+import { getPiModel, piModelContextSchema, type PiSelection } from "./select-model.js";
 import { readOnlyReviewSessionOptions } from "./review-session-options.js";
 import { subscribeToPiProgress } from "./pi-progress.js";
-
 export function parseReviewFindings(output: string): ReviewFinding[] {
   const json = output.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
   const findings: unknown = JSON.parse(json);
@@ -17,21 +18,44 @@ export function parseReviewFindings(output: string): ReviewFinding[] {
   return findings.map(({ title, description }) => ({ title: title.trim(), description: description.trim() }));
 }
 
+const inputSchema = z.object({
+  repositoryPath: z.string().optional(),
+  bead: z.object({ id: z.string(), title: z.string(), description: z.string(), acceptance_criteria: z.string().optional(), design: z.string().optional() }).optional(),
+  findings: z.array(z.object({ title: z.string(), description: z.string() })).optional(),
+});
+const contextSchema = z.object({
+  reviewRepositoryPath: z.string().optional(),
+  closedBead: z.object({ id: z.string(), title: z.string(), description: z.string(), acceptance_criteria: z.string().optional(), design: z.string().optional() }).optional(),
+  [piModelKey(REVIEWER_MODEL)]: piModelContextSchema,
+});
+export const REVIEW_FINDINGS = "reviewFindings";
+
 export const reviewClosedBeadAction = (
   reviewer: typeof reviewImplementation = reviewImplementation,
-): Action<ReviewBeadOptions> => ({
-  name: "Review implementation against bead",
-  description: "Checks whether the current checkout implements the selected closed bead.",
-  async execute(options) {
-    const model = getPiModel(options.context.metadata, REVIEWER_MODEL);
-    options.findings = await reviewer(requireReviewRepository(options), requireClosedBead(options), model);
-    if (!options.findings.length) console.log("Review complete: no implementation issues found.");
+): Action<ReviewBeadOptions, typeof inputSchema, typeof contextSchema> => ({
+  id: "review-closed-bead",
+  inputSchema,
+  contextSchema,
+  describe(): PluginEntryMetadata {
+    return { title: "Review implementation against bead", summary: "Finds gaps against a closed bead.", description: "Checks whether the current checkout implements the selected closed bead.", resultSchema: { type: "null" }, effects: ["read-only"], credentials: [], requiredTools: [] };
+  },
+  async run(input, context, runtime) {
+    if (!runtime) throw new Error("Review implementation against bead requires workflow runtime context");
+    const repositoryPath = input.repositoryPath ?? context.reviewRepositoryPath;
+    const bead = input.bead ?? context.closedBead;
+    if (!repositoryPath?.trim()) throw new Error("Repository path is missing");
+    if (!bead?.id || !bead.title || typeof bead.description !== "string") throw new Error("Closed bead is missing");
+    const model = getPiModel(runtime.workflowContext.metadata, REVIEWER_MODEL);
+    const findings = await reviewer(repositoryPath, bead, model);
+    runtime.workflowContext.metadata.set(REVIEW_FINDINGS, findings);
+    if (!findings.length) console.log("Review complete: no implementation issues found.");
+    return null;
   },
 });
 
 export async function reviewImplementation(
   repositoryPath: string,
-  bead: ReturnType<typeof requireClosedBead>,
+  bead: ClosedBead,
   { model, modelRuntime }: PiSelection,
 ): Promise<ReviewFinding[]> {
   const { session } = await createAgentSession({

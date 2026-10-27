@@ -1,25 +1,26 @@
-import type { Action, ActionOptions } from "../types.js";
+import { z } from "zod";
+import type { PluginEntryMetadata } from "../../plugins/types.js";
+import type { Action } from "../types.js";
 import { createGitWorkflowOperations, type GitWorkflowOperations, type GitWorkflowOptions } from "../../integrations/git-workflow.js";
 
 const GIT_OPERATION_RESULT = "gitOperationResult";
+const inputSchema = z.object({ repositoryPath: z.string().optional(), branch: z.string().optional(), baseBranch: z.string().optional(), remote: z.string().optional(), timeoutMs: z.number().optional() });
+const contextSchema = z.object({});
 
-function optionsFrom(action: ActionOptions<GitWorkflowOptions>): GitWorkflowOptions {
+function makeAction<K extends keyof GitWorkflowOperations>(key: K, label: string): Action<GitWorkflowOptions, typeof inputSchema, typeof contextSchema> {
   return {
-    repositoryPath: action.repositoryPath ?? "",
-    branch: action.branch,
-    baseBranch: action.baseBranch,
-    remote: action.remote,
-    timeoutMs: action.timeoutMs,
-  };
-}
-
-function makeAction<K extends keyof GitWorkflowOperations>(key: K, label: string): Action<GitWorkflowOptions> {
-  return {
-    name: label,
-    description: `${label} using validated Git arguments and a bounded subprocess timeout.`,
-    async execute(options) {
-      const result = await createGitWorkflowOperations()[key](optionsFrom(options));
-      options.context.metadata.set(GIT_OPERATION_RESULT, result);
+    id: `git-${String(key).replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+    inputSchema,
+    contextSchema,
+    describe(): PluginEntryMetadata {
+      return { title: label, summary: `${label} for the selected repository.`, description: `${label} using validated Git arguments and a bounded subprocess timeout.`, resultSchema: { type: "null" }, effects: ["local-write"], credentials: [], requiredTools: ["git"] };
+    },
+    async run(input, _context, runtime) {
+      if (!runtime) throw new Error(`${label} requires workflow runtime context`);
+      const options: GitWorkflowOptions = { ...input, repositoryPath: input.repositoryPath ?? "" };
+      const result = await createGitWorkflowOperations()[key](options);
+      runtime.workflowContext.metadata.set(GIT_OPERATION_RESULT, result);
+      return null;
     },
   };
 }

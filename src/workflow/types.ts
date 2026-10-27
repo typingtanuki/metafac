@@ -1,3 +1,5 @@
+import type * as z from "zod";
+import type { MetafacCheck, MetafacStep, PluginRuntimeContext } from "../plugins/types.js";
 export type CheckResult = true | string;
 export type WorkflowMetadata = Map<string, unknown>;
 export type StepRunStatus = "running" | "succeeded" | "skipped" | "failed" | "cancelled";
@@ -51,48 +53,47 @@ export type WorkflowContextView = Omit<Readonly<WorkflowContext>, "metadata" | "
   steps: readonly Readonly<StepRunRecord>[];
 };
 
-export type CheckOptions<T extends object> = Readonly<Partial<T>> & { context: WorkflowContextView; signal?: AbortSignal };
-export type ActionOptions<T extends object> = Partial<T> & { context: WorkflowContext; signal?: AbortSignal };
+/** Runtime-only access to mutable workflow state; context schemas stay JSON-compatible. */
+export type WorkflowActionRuntime = PluginRuntimeContext & { workflowContext: WorkflowContext };
+/** Workflow adapter over an effectful operation; outputs are recorded in workflow runtime state. */
 
-export type MetadataRequirement = string;
-
-export type Check<T extends object> = {
-  name: string;
-  description: string;
-  requiresMetadata?: readonly MetadataRequirement[];
-  check: (options: CheckOptions<T>) => CheckResult | Promise<CheckResult>;
+export type Action<
+  T extends object,
+  InputSchema extends z.ZodType = z.ZodType,
+  ContextSchema extends z.ZodType = z.ZodType,
+> = Omit<MetafacStep<InputSchema, ContextSchema, null>, "run"> & {
+  run(input: z.input<InputSchema>, context: z.input<ContextSchema>, runtime?: WorkflowActionRuntime): null | Promise<null>;
 };
 
-export type Action<T extends object> = {
-  name: string;
-  description: string;
-  requiresMetadata?: readonly MetadataRequirement[];
-  execute: (options: ActionOptions<T>) => void | Promise<void>;
-};
+export type Check<
+  T extends object,
+  InputSchema extends z.ZodType = z.ZodType,
+  ContextSchema extends z.ZodType = z.ZodType,
+> = MetafacCheck<InputSchema, ContextSchema, CheckResult>;
 
 export type Transition<T extends object> =
   | string
-  | { check: Check<T>; onPass: string; onFailure: string };
+  | { check: Check<T, any, any>; onPass: string; onFailure: string };
 
 type StepStages<T extends object> = {
-  preExecutionGate?: Check<T>;
-  preExecutionSwitch?: Check<T>;
-  action?: Action<T>;
-  postExecutionGate?: Check<T>;
+  preExecutionGate?: Check<T, any, any>;
+  preExecutionSwitch?: Check<T, any, any>;
+  action?: Action<T, any, any>;
+  postExecutionGate?: Check<T, any, any>;
 };
 
 type AtLeastOneStage<T extends object> =
-  | { preExecutionGate: Check<T> }
-  | { preExecutionSwitch: Check<T> }
-  | { action: Action<T> }
-  | { postExecutionGate: Check<T> };
+  | { preExecutionGate: Check<T, any, any> }
+  | { preExecutionSwitch: Check<T, any, any> }
+  | { action: Action<T, any, any> }
+  | { postExecutionGate: Check<T, any, any> };
 
+/** Graph node only; executable contracts are declared by its Actions and Checks. */
 export type Step<T extends object> = {
   name: string;
   description: string;
   next?: Transition<T>;
 } & StepStages<T> & AtLeastOneStage<T>;
-
 export type Workflow<T extends object> = {
   name: string;
   description: string;

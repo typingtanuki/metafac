@@ -4,12 +4,12 @@
 
 ## Steps
 
-1. Decide what the step does and place its declaration in the matching lifecycle folder under `src/workflow/steps/`: `signal/` for prompting/detection, `triage/` for preconditions and task/model selection, `code/` for implementation/review, or `release/` for commit/closure. Put read-only decisions in `src/workflow/checks/` and state-changing work in `src/workflow/actions/`.
-2. Define the step with its workflow options type, a unique name, a user-facing description, and at least one gate, switch, action, or post-execution gate:
+1. Decide what the graph node does and place reusable executable contracts in the matching lifecycle folder under `src/workflow/actions/` or `src/workflow/checks/`. Put graph control-flow and presentation labels in `src/workflow/steps/`.
+2. Define the graph node with a unique name, user-facing description, and at least one gate, switch, action, or post-execution gate:
 
    ```ts
-   import type { Step } from "../../workflow/types.js";
-   import { collectDiskUsageAction, type DiskUsageOptions } from "../../workflow/actions/system-resources.js";
+   import type { DiskUsageOptions } from "../../workflow/actions/system-resources.js";
+   import { collectDiskUsageAction } from "../../workflow/actions/system-resources.js";
 
    export const collectDiskUsageStep: Step<DiskUsageOptions> = {
      name: "Collect disk usage",
@@ -18,19 +18,22 @@
    };
    ```
 
+   `Step<T>` is an orchestration graph node, not an executable plugin declaration: it retains `name`, `description`, action/gate/switch references, and transitions. The referenced Action or Check owns the schema-driven executable contract.
+
 3. Add the step to the workflow's `steps` array. Connect `next` to an existing step name; if this is the entry step, update `startStep` too.
 4. For branches or retries, use a conditional `next: { check, onPass, onFailure }`. Keep graph control flow out of actions.
-5. Test the step behavior and run `pnpm typecheck && pnpm test && git diff --check`.
+5. Test the step behavior.
+
 
 ## Rules
 
 - A gate failure stops the workflow. A switch result string skips only that step and continues along the graph.
-- Validate required inputs before using them; checks and actions must not assume a prior step ran unless the graph guarantees it. Declare required metadata on the relevant action or check with `requiresMetadata` when absence is a contract violation; the runner checks it immediately before execution. It does not statically infer producers, so connect every producer before its consumers.
+- Declare required context keys in an Action or Check `contextSchema`; the runner validates metadata against that schema immediately before execution. It does not statically infer producers, so connect every producer before its consumers.
 - Do not duplicate an action just to create a branch. Reuse the action and route with graph edges.
 
 ## Keep steps usable outside the workflow runner
 
-Put the operation in an exported function with an explicit, serializable options object and a stable result. The workflow `Action`/`Step` should be a thin adapter that reads those options, calls the operation, and stores its result; the operation must not require `WorkflowContext`, a prior step's hidden metadata, prompting, or runner-only globals.
+Keep the underlying operation independently callable with explicit serializable arguments. The executable `Action` schema validates workflow input and metadata context, and its `run(input, context, runtime?)` adapts those values to the operation. `runtime.workflowContext.metadata` is the workflow state write boundary. A `Step<T>` only composes Actions and Checks into an orchestration graph.
 
 Design that operation so a small command-line wrapper can call it directly: validate arguments, return structured data, and throw a useful sanitized error for execution failures. Keep human-readable formatting and process exit-code mapping in the CLI wrapper, not in the operation. Inject external command/network runtimes where needed so the same operation can be tested without live services. Document inputs, output, side effects, credentials, timeout, and an example direct call.
 

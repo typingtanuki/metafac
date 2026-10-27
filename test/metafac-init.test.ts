@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -115,8 +115,8 @@ test("init supports an existing lowercase agents.md without replacing its conten
   await writeFile(lowerInstructions, "Keep this file.\n");
   try {
     const result = await initializeRepository({ cwd: root, installDependency: async () => {} });
-    assert.equal(result.instructionsPath, lowerInstructions);
-    assert.match(await readFile(lowerInstructions, "utf8"), /^Keep this file\./);
+    assert.equal(await realpath(result.instructionsPath), await realpath(lowerInstructions));
+    assert.match(await readFile(result.instructionsPath, "utf8"), /^Keep this file\./);
     await assert.rejects(readFile(join(root, "AGENTS.md")), { code: "ENOENT" });
   } finally { await rm(root, { recursive: true, force: true }); }
 });

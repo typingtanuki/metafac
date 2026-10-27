@@ -129,10 +129,16 @@ async function installSkill(repositoryPath: string, skillName: string): Promise<
 
 async function updateAgentInstructions(repositoryPath: string): Promise<string> {
   const candidates = [join(repositoryPath, "AGENTS.md"), join(repositoryPath, "agents.md")];
-  const existing = [] as string[];
-  for (const path of candidates) if (await pathExists(path)) existing.push(path);
+  const existing: { path: string; dev: number; ino: number }[] = [];
+  for (const path of candidates) {
+    if (!(await pathExists(path))) continue;
+    const stats = await lstat(path);
+    if (!existing.some((entry) => stats.ino !== 0 && entry.ino !== 0 && stats.dev === entry.dev && stats.ino === entry.ino)) {
+      existing.push({ path, dev: stats.dev, ino: stats.ino });
+    }
+  }
   if (existing.length > 1) throw new Error("Both AGENTS.md and agents.md exist; choose one before running metafac init");
-  const instructionsPath = existing[0] ?? candidates[0]!;
+  const instructionsPath = existing[0]?.path ?? candidates[0]!;
   let contents = "";
   if (existing.length) {
     const stats = await lstat(instructionsPath);

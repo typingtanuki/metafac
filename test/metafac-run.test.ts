@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { execFile } from "node:child_process";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -33,7 +33,7 @@ test("run loads the selected workflow and supplies the repository root", async (
     await writeFile(join(root, METAFAC_CONFIG_FILE), JSON.stringify({ version: 1, workflow: workflow.name }));
     const result = await runConfiguredWorkflow({ cwd: nested, workflows: [workflow] });
     assert.equal(result.status, "succeeded");
-    assert.equal(result.metadata.get("observedPath"), root);
+    assert.equal(await realpath(result.metadata.get("observedPath") as string), await realpath(root));
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

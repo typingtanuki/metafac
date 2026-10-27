@@ -36,5 +36,13 @@
   "devDependencies": {
     "@types/node": "^26.6.5",
     "typescript": "^7.0.2"
+  },
+  "allowScripts": {
+    "file:../../esbuild@0.28.2/node_modules/esbuild": true,
+    "file:../../minimatch@10.2.6/node_modules/minimatch": true,
+    "file:../../undici@8.10.2/node_modules/undici": true,
+    "file:../../balanced-match@4.0.4/node_modules/balanced-match": true,
+    "file:../../lru-cache@11.5.3/node_modules/lru-cache": true,
+    "file:../../../@google+genai@2.21.0/node_modules/@google/genai": true
   }
 }

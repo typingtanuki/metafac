@@ -2,6 +2,23 @@ export type CheckResult = true | string;
 export type WorkflowMetadata = Map<string, unknown>;
 export type StepRunStatus = "running" | "succeeded" | "skipped" | "failed" | "cancelled";
 export type WorkflowRunStatus = "running" | "succeeded" | "failed" | "cancelled";
+export type WorkflowRunEvent =
+  | { type: "workflow.started"; runId: string; workflowName: string }
+  | { type: "workflow.progress"; runId: string; workflowName: string; previousStepName?: string; currentStepName: string; next: string }
+  | { type: "step.started"; runId: string; workflowName: string; stepName: string; attempt: number }
+  | { type: "step.skipped"; runId: string; workflowName: string; stepName: string; attempt: number; reason: string }
+  | { type: "step.routed"; runId: string; workflowName: string; stepName: string; attempt: number; destination: string }
+  | { type: "step.completed"; runId: string; workflowName: string; stepName: string; attempt: number; status: "succeeded" | "skipped" }
+  | { type: "step.failed"; runId: string; workflowName: string; stepName: string; attempt: number; error: string }
+  | { type: "step.cancelled"; runId: string; workflowName: string; stepName: string; attempt: number; error: string }
+  | { type: "workflow.succeeded"; runId: string; workflowName: string }
+  | { type: "workflow.failed"; runId: string; workflowName: string; status: "failed" | "cancelled"; error: string }
+  | { type: "persistence.warning"; runId: string; workflowName: string; error: string };
+
+export type WorkflowRunOptions = {
+  output?: "console" | "silent";
+  onEvent?: (event: WorkflowRunEvent) => void;
+};
 
 export type StepRunRecord = {
   name: string;

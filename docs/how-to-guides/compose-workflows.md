@@ -38,6 +38,21 @@ await runWorkflow(workflow, { diskPath: process.cwd(), minimumAvailableBytes: 1 
 
 Checks are pure and return `true` or an explanation string. Actions perform effects and update run context. A conditional transition uses `{ check, onPass, onFailure }`; both targets must exist. Bound retry cycles with a gate or `maxStepExecutions`.
 
+## Consume structured run events
+
+`runWorkflow(workflow, input, options)` accepts an optional synchronous `onEvent` callback. It receives typed workflow start/progress/success/failure and step start/skip/route/completion/failure events in execution order. Use `output: "silent"` to suppress runner-owned console output while handling events yourself:
+
+```ts
+await runWorkflow(workflow, { diskPath: process.cwd(), minimumAvailableBytes: 1 }, {
+  output: "silent",
+  onEvent(event) {
+    process.stdout.write(`${JSON.stringify(event)}\n`);
+  },
+});
+```
+
+The default `output: "console"` preserves the existing human-readable progress display. Action code may still write to the console independently. Event callback exceptions propagate through the runner, and failure text may contain subprocess diagnostics; redact it before sending events to external systems.
+
 ## Adapt a documented sample
 
 The [feature workflow sample](../reference/workflows/feature-workflows.md) composes model-backed implementation, review, validation, and release steps. The [closed-bead review sample](../reference/workflows/review-closed-bead.md) composes repository review and approval steps. They are documentation examples, not registered production workflows. Adapt them in the agent's task context and use only the stages and side effects the task requires.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runWorkflow } from "../src/workflow/runner.js";
-import type { Workflow } from "../src/workflow/types.js";
+import type { Workflow, WorkflowRunEvent } from "../src/workflow/types.js";
 
 async function capture(workflow: Workflow<object>): Promise<string[]> {
   const output: string[] = [];
@@ -87,4 +87,57 @@ test("failed terminal steps update the header with no next step", async () => {
   } finally { console.log = log; console.error = error; }
   assert.ok(progress(output).some((line) => line.includes("Previous: Start of workflow | Current: Stop | Next: End of workflow")));
   assert.ok(progress(output).some((line) => line.includes("Previous: Start of workflow | Current: Stop | Next: Workflow failed")));
+});
+test("structured runner events preserve execution order for skips, routing, and completion", async () => {
+  const events: WorkflowRunEvent[] = [];
+  const workflow: Workflow<object> = {
+    name: "Structured events",
+    description: "Reports its runtime state without console parsing.",
+    startStep: "Optional",
+    steps: [
+      {
+        name: "Optional",
+        description: "Skips but still routes.",
+        preExecutionSwitch: { name: "Skip", description: "Not needed.", check: () => "Not needed." },
+        action: { name: "Must not run", description: "Skipped.", execute: () => assert.fail("skipped action ran") },
+        next: { check: { name: "Route", description: "Chooses destination.", check: () => true }, onPass: "Finish", onFailure: "Finish" },
+      },
+      { name: "Finish", description: "Completes.", action: { name: "Finish", description: "No-op.", execute: () => {} } },
+    ],
+  };
+
+  await runWorkflow(workflow, {}, { output: "silent", onEvent: (event) => events.push(event) });
+  assert.deepEqual(events.map(({ type }) => type), [
+    "workflow.started",
+    "workflow.progress",
+    "step.started",
+    "step.skipped",
+    "step.routed",
+    "step.completed",
+    "workflow.progress",
+    "step.started",
+    "step.completed",
+    "workflow.progress",
+    "workflow.succeeded",
+  ]);
+  const skipped = events.find((event) => event.type === "step.skipped");
+  assert.ok(skipped?.type === "step.skipped");
+  if (skipped?.type === "step.skipped") assert.equal(skipped.reason, "Not needed.");
+});
+
+test("structured runner failure events include step and workflow error details", async () => {
+  const events: WorkflowRunEvent[] = [];
+  await assert.rejects(runWorkflow({
+    name: "Structured failure",
+    description: "Reports the failing action.",
+    startStep: "Fail",
+    steps: [{ name: "Fail", description: "Throws.", action: { name: "Fail", description: "Throws.", execute: () => { throw new Error("provider unavailable"); } } }],
+  }, {}, { output: "silent", onEvent: (event) => events.push(event) }), /provider unavailable/);
+
+  const stepFailure = events.find((event) => event.type === "step.failed");
+  assert.deepEqual(stepFailure && stepFailure.type === "step.failed"
+    ? { stepName: stepFailure.stepName, error: stepFailure.error }
+    : undefined, { stepName: "Fail", error: "provider unavailable" });
+  const workflowFailure = events.find((event) => event.type === "workflow.failed");
+  assert.ok(workflowFailure?.type === "workflow.failed" && workflowFailure.error.includes('failed at step "Fail"'));
 });

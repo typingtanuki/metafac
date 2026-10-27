@@ -1,6 +1,6 @@
 # Metafac
 
-Metafac is a TypeScript utility library for coding agents. It provides reusable repository, Git, task-tracker, diagnostics, validation, security, and workflow-composition APIs. It does not ship a CLI or built-in workflows; LLMs compose only the utilities needed for a task.
+Metafac is a TypeScript utility library for coding agents. It provides reusable repository, Git, task-tracker, diagnostics, validation, security, workflow-composition, and plugin API utilities. A narrow plugin CLI is in progress; see the [plugin-system roadmap](docs/PLUGIN_SYSTEM_ROADMAP.md).
 
 ## Use the utilities
 
@@ -13,7 +13,7 @@ const repositoryPath = process.cwd();
 const result = await runConfiguredLighthouse(repositoryPath);
 ```
 
-Package subpaths are grouped under `metafac/integrations/*` and `metafac/workflow/*`. Integrations perform bounded operations and return typed results. Workflow types, steps, actions, checks, and `runWorkflow` are available when a task needs an explicit sequence; there is no default workflow selector or catalog.
+Package subpaths are grouped under `metafac/integrations/*`, `metafac/workflow/*`, and `metafac/plugins`. Integrations perform bounded operations and return typed results. Workflow types, steps, actions, checks, and `runWorkflow` are available when a task needs an explicit sequence; there is no default workflow selector or catalog.
 
 ## Documentation
 
@@ -32,6 +32,7 @@ Package subpaths are grouped under `metafac/integrations/*` and `metafac/workflo
 - [Use security scanning](docs/how-to-guides/use-security-scan-steps.md).
 - [Use container checks](docs/how-to-guides/use-container-checks.md).
 - [Use Lighthouse audits](docs/how-to-guides/use-lighthouse.md).
+- [Author and validate a plugin](docs/how-to-guides/publish-plugins.md).
 
 ### Reference
 - [Utility and workflow sample reference](docs/reference/index.md).
@@ -42,6 +43,7 @@ Package subpaths are grouped under `metafac/integrations/*` and `metafac/workflo
 - [Platform support](docs/reference/platform-support.md).
 - [Feature workflow sample](docs/reference/workflows/feature-workflows.md).
 - [Closed-bead review sample](docs/reference/workflows/review-closed-bead.md).
+- [Plugin API](docs/reference/plugin-api.md).
 
 ### Explanation
 - [Architecture and design](docs/explanation/architecture.md).

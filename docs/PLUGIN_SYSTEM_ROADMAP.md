@@ -1,6 +1,6 @@
 # Metafac plugin-system roadmap
 
-**Status:** phases 0–1 complete; plugin API v1 is implemented. Package validation, installer, and generated `prime` context remain.
+**Status:** phases 0–2 complete; plugin API, local package validation, publishable example, and author guidance are implemented. Installer and generated `prime` context remain.
 
 ## Goal
 

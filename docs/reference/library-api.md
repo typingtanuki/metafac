@@ -1,6 +1,6 @@
 # Library API
 
-Metafac is consumed as a TypeScript library. Its package export map exposes `metafac/integrations/*`, `metafac/workflow/*`, and `metafac/plugins`. The plugin module defines standalone step/check contracts and descriptor validation; package validation and CLI install/context generation are still in progress (see the [plugin-system roadmap](../PLUGIN_SYSTEM_ROADMAP.md)).
+Metafac is consumed as a TypeScript library. Its package export map exposes `metafac/integrations/*`, `metafac/workflow/*`, and `metafac/plugins`. The plugin module defines standalone step/check contracts and descriptor validation; local package validation is available, while CLI install and generated context are still in progress (see the [plugin-system roadmap](../PLUGIN_SYSTEM_ROADMAP.md)).
 
 See the [agent capability index](capabilities.md) for task-oriented entry points, input/result summaries, side effects, and credential requirements, and the [plugin API](plugin-api.md) for third-party plugin authoring.
 `agentToolContracts` is a selected set of tool-boundary schemas, not a complete registry or dispatcher for every integration. Hosts must wire operations, enforce authorization, and validate results; its effect and credential metadata are hints, not grants.

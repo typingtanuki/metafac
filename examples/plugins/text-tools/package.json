@@ -1,0 +1,12 @@
+{
+  "name": "@metafac/metafac-plugin-text-tools-example",
+  "version": "1.0.0",
+  "description": "Example standalone steps and checks for Metafac plugin authors.",
+  "keywords": ["metafac-plugin"],
+  "type": "module",
+  "files": ["index.js", "README.md"],
+  "metafac": {
+    "apiVersion": 1,
+    "entrypoint": "./index.js"
+  }
+}

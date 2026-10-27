@@ -14,7 +14,7 @@ export function conventionalCommitMessage(prompt: string, beadId?: string): stri
 
 export const commitAction: Action<FactoryOptions> = {
   name: "Commit implementation",
-  description: "Stages the generated changes and creates a Conventional Commit, including a Beads ID when available.",
+  description: "Stages the generated changes and creates a Conventional Commit, including a Beads ID when available. Set commitPaths to limit staged files.",
   async execute(options) {
     const repositoryPath = requireRepositoryPath(options);
     const prompt = requireFeaturePrompt(options);
@@ -23,7 +23,7 @@ export const commitAction: Action<FactoryOptions> = {
     const message = conventionalCommitMessage(prompt, typeof beadId === "string" ? beadId : typeof taskId === "string" ? taskId : undefined);
     const previousCommitId = options.context.metadata.get(COMMIT_ID);
     if (typeof previousCommitId === "string") {
-      await commitReviewedChanges({ repositoryPath, message, previousCommitId });
+      await commitReviewedChanges({ repositoryPath, message, previousCommitId, paths: options.commitPaths });
       console.log(`Already committed: ${previousCommitId}`);
       return;
     }
@@ -33,7 +33,7 @@ export const commitAction: Action<FactoryOptions> = {
         options.context.metadata.get(REQUEST_REVIEW_SOURCE) !== expectedSource) {
       throw new Error("Source changed since review or validation; repeat both reviews and project checks before committing");
     }
-    const result = await commitReviewedChanges({ repositoryPath, message, expectedSource });
+    const result = await commitReviewedChanges({ repositoryPath, message, expectedSource, paths: options.commitPaths });
     options.context.metadata.set(COMMIT_ID, result.commitId);
     await checkpointWorkflowRun(options.context);
     console.log(`Committed: ${message}`);

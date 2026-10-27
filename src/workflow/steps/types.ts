@@ -1,6 +1,7 @@
 export type FactoryOptions = {
   prompt: string;
   repositoryPath: string;
+  commitPaths?: readonly string[];
 };
 
 export function requireFeaturePrompt(options: Partial<FactoryOptions>): string {

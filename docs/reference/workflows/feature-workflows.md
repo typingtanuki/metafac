@@ -16,3 +16,5 @@ The CLI prompts for feature request, repository path, developer model, and revie
 - [KMP Gradle](kmp-gradle.md): Gradle `build` and `allTests`.
 
 Build/test failure blocks commit. The workflow does not infer toolchains or skip missing required commands.
+
+After technology validation, every workflow runs the optional [Lighthouse audit](../steps/lighthouse-audit.md). It skips when no Lighthouse configuration exists; configured audits require an already-running application URL and a locally installed Lighthouse CLI. Audit scores and failed audit titles are reported before commit.

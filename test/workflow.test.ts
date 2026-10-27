@@ -133,6 +133,15 @@ test("documentation review covers the project, not only working-tree changes", (
   assert.match(prompt, /Project rules/);
 });
 
+test("all feature workflows run the optional Lighthouse step after technology checks and before commit", () => {
+  for (const workflow of [javaGradleWorkflow, pnpmWorkflow, npmWorkflow, jestWorkflow, kotlinGradleWorkflow, kmpGradleWorkflow]) {
+    const auditIndex = workflow.steps.findIndex((step) => step.name === "Lighthouse audit");
+    assert.ok(auditIndex > 0, `${workflow.name} includes Lighthouse`);
+    assert.equal(workflow.steps[auditIndex - 1]?.next, "Lighthouse audit");
+    assert.equal(workflow.steps[auditIndex]?.next, "Commit feature");
+  }
+});
+
 test("implementation prompt identifies a stale verified source snapshot", () => {
   assert.match(implementationPrompt("Add feature", [], "", "The working tree changed."), /Source snapshot feedback:\nThe working tree changed\./);
 });
@@ -327,12 +336,12 @@ test("feature workflow routes rejected reviews back to development before commit
     ...featureWorkflow,
     startStep: "Develop feature",
     initialMetadata: reviewMetadata(),
-    steps: featureWorkflow.steps.filter(({ name }) => ["Develop feature", "Update documentation", "Review code quality", "Review request compliance", "pnpm build", "pnpm tests", "Commit feature", "Close feature task"].includes(name)).map((step) => {
+    steps: featureWorkflow.steps.filter(({ name }) => ["Develop feature", "Update documentation", "Review code quality", "Review request compliance", "pnpm build", "pnpm tests", "Lighthouse audit", "Commit feature", "Close feature task"].includes(name)).map((step) => {
       if (step.name === "Develop feature") return { ...step, action: { name: "Develop", description: "Stub development.", async execute(options: any) { options.context.metadata.set(QUALITY_REVIEW_SOURCE, "source"); } } };
       if (step.name === "Update documentation") return { ...step, action: { name: "Update docs", description: "Stub documentation update.", execute() {} } };
       if (step.name === "Review code quality") return { ...step, preExecutionGate: undefined, action: { name: "Reject review", description: "Rejects the feature.", async execute(options: any) { options.context.metadata.set(REVIEW_APPROVED, false); options.context.metadata.set(QUALITY_REVIEW_FEEDBACK, ["fix required"]); } } };
       if (step.name === "Review request compliance") return { ...step, preExecutionGate: undefined, action: { name: "Unexpected request review", description: "Must not run.", execute() { assert.fail("request review should not run after quality rejection"); } } };
-      if (step.name === "pnpm build" || step.name === "pnpm tests") return { ...step, action: { name: "Unexpected validation", description: "Must not run.", execute() { assert.fail("validation should not run after quality rejection"); } } };
+      if (step.name === "pnpm build" || step.name === "pnpm tests" || step.name === "Lighthouse audit") return { ...step, action: { name: "Unexpected validation", description: "Must not run.", execute() { assert.fail("validation should not run after quality rejection"); } } };
       if (step.name === "Close feature task") return { ...step, action: { name: "Unexpected close", description: "Must not run.", execute() { assert.fail("task close should not run after quality rejection"); } } };
       return { ...step, action: { name: "Unexpected commit", description: "Must not run.", execute() { assert.fail("commit should not run after quality rejection"); } } };
     }),
@@ -386,7 +395,7 @@ test("feature workflow keeps developer and reviewer as distinct graph steps", ()
   assert.deepEqual(featureWorkflow.initialMetadata?.get(REQUEST_REVIEW_FEEDBACK), []);
   assert.deepEqual(featureWorkflow.steps.map(({ name }) => name), [
     "Enter feature request", "Enter repository path", "Detect Beads", "Detect task tracker", "Check clean repository",
-    "Select developer model", "Select reviewer model", "Create feature task", "Develop feature", "Update documentation", "Review code quality", "Review request compliance", "pnpm build", "pnpm tests", "Commit feature", "Close feature task",
+    "Select developer model", "Select reviewer model", "Create feature task", "Develop feature", "Update documentation", "Review code quality", "Review request compliance", "pnpm build", "pnpm tests", "Lighthouse audit", "Commit feature", "Close feature task",
   ]);
   assert.ok(featureWorkflow.steps.every((step) => step.name && step.description));
   const stepNames = new Set(featureWorkflow.steps.map(({ name }) => name));

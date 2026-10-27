@@ -35,6 +35,7 @@ Declarations are grouped under `src/workflow/steps/` by lifecycle category.
 | release | Commit feature | Stages and commits the target repository changes. | [Reference](steps/commit-feature.md) |
 | triage | Close feature task | Closes the created tracker task after commit. | [Reference](steps/close-feature-task.md) |
 | validate | Technology build/test | Runs each workflow's explicit commands; see workflow-specific references. | [Reference](steps/technology-build-test.md) |
+| code | Lighthouse audit | Optionally audits a configured, already-running web application after build/test. | [Reference](steps/lighthouse-audit.md) |
 
 ## Review closed feature bead steps
 

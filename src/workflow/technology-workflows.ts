@@ -15,6 +15,7 @@ import { DEVELOPER_MODEL, REVIEWER_MODEL } from "./metadata.js";
 import { bothReviewsCoverSameSourceCheck } from "./checks/review-approved.js";
 import type { FactoryOptions } from "./steps/types.js";
 import { createTechnologySteps } from "../integrations/technology-commands.js";
+import { lighthouseAuditStep } from "./steps/code/lighthouse-audit.js";
 
 type Technology = "java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle" | "kmp-gradle";
 function technologyWorkflow(name: string, description: string, technology: Technology): Workflow<FactoryOptions> {
@@ -25,8 +26,8 @@ function technologyWorkflow(name: string, description: string, technology: Techn
     selectModelStep<FactoryOptions>(REVIEWER_MODEL, "Create feature task"),
     createFeatureTaskStep, developFeatureStep, updateDocumentationStep, reviewCodeQualityStep,
     { ...reviewRequestComplianceStep, next: { check: bothReviewsCoverSameSourceCheck, onPass: validationSteps[0]!.name, onFailure: "Develop feature" } },
-    ...validationSteps.map((step, index) => ({ ...step, next: validationSteps[index + 1]?.name ?? "Commit feature" })),
-    commitStep, closeFeatureTaskStep,
+    ...validationSteps.map((step, index) => ({ ...step, next: validationSteps[index + 1]?.name ?? lighthouseAuditStep.name })),
+    lighthouseAuditStep, commitStep, closeFeatureTaskStep,
   ];
   return {
     name, description, startStep: "Enter feature request", maxStepExecutions: 100,

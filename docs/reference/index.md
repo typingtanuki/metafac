@@ -42,7 +42,14 @@ Step declarations under `metafac/workflow/steps/` can be composed with the gener
 | code | Review implementation | Assesses a checkout against an issue. | [Reference](steps/review-implementation.md) |
 | code | Approve findings | Requests explicit approval before issue creation. | [Reference](steps/approve-findings.md) |
 | code | Create finding beads | Creates linked issues for approved findings. | [Reference](steps/create-finding-beads.md) |
-| validate | Technology build/test | Runs explicit technology commands. | [Reference](steps/technology-build-test.md) |
+
+## Integration factories
+
+These integration helpers produce caller-owned workflow steps; they are not entries in a workflow lifecycle category.
+
+| Integration | Export | Purpose | Reference |
+| --- | --- | --- | --- |
+| Technology build/test commands | `createTechnologySteps` | Returns selected, explicit technology build/test command steps. | [Behavior and requirements](technology-commands.md); [implementation](../../src/integrations/technology-commands.ts). |
 
 ## Integration guides
 

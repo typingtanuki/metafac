@@ -15,7 +15,7 @@ metafac prime
 
 The generated context should expose the installed plugin’s compatible steps and checks, their inputs, results, effects, and requirements. It should not require editing Metafac’s bundled skills every time a plugin is published.
 
-This proposal intentionally adds a narrow installer and context command to the current library-only package direction. It does not restore the former built-in workflow catalog, task-specific graph runner, or broad factory CLI. The current package has no `bin` entry or CLI scripts in [`package.json`](../package.json).
+This proposal adds plugin-management commands to the same `metafac` CLI as `prime`: `install`, `list`, `update --plugins`, and `remove`. It does not restore the former built-in workflow catalog, task-specific graph runner, or broad factory CLI. The current package is library-only and has no `bin` entry or CLI scripts in [`package.json`](../package.json); this proposal adds a narrow CLI while preserving direct library use.
 
 ## Design constraints
 
@@ -23,8 +23,8 @@ This proposal intentionally adds a narrow installer and context command to the c
 2. **Operations remain standalone.** Each step/check has a directly callable implementation with explicit serializable inputs and structured outputs. Workflow adapters, if supplied, are thin optional adapters over that operation. Plugin code must not require `WorkflowContext` merely to run as a command or tool.
 3. **Do not imply authorization.** A plugin’s declared effects and credential needs help agents and hosts make decisions; they do not grant permission. Hosts authorize effects and validate inputs/results.
 4. **No automatic workflow execution.** Installing or describing a plugin registers reusable capabilities, not a task graph to run.
-5. **Keep discovery separate from execution.** `metafac prime` describes capabilities. It never runs a step or evaluates a check as part of producing context.
-6. **Treat plugin code as executable third-party code.** Installation, loading, metadata discovery, and invoking a step are separate security-relevant operations. A Node child process is not a sandbox.
+5. **Keep discovery separate from operation execution.** `metafac prime` loads each trusted plugin and calls each step/check’s `describe()` method. It never invokes step behavior or evaluates a check.
+6. **Treat plugin code as trusted executable code.** A user must trust a package before installation. Loading it, including importing modules and calling `describe()`, executes code with the current user’s permissions; there is no sandbox.
 
 ## Lessons from Pi
 
@@ -57,9 +57,9 @@ Keep four responsibilities distinct:
 - **Plugin API:** stable TypeScript interfaces and descriptor schemas.
 - **Package manager:** resolve, pin, install, list, update, and remove sources.
 - **Plugin catalog:** optional discovery and publisher metadata; not the authority for installed code or permissions.
-- **Context generator:** enumerate enabled compatible descriptors, render bounded Markdown/JSON, and never execute operations.
+- **Context generator:** enumerate installed, trusted, compatible entries; render bounded Markdown/JSON and never invoke step/check behavior.
 
-The plugin API and CLI may share implementation, but the CLI should remain a thin adapter. Decide whether it belongs in this package or a small `@metafac/cli` package before implementation; either way, keep direct library consumers independent of the CLI.
+The plugin API and commands share the same `metafac` tool. Keep the CLI as a thin adapter over the reusable library APIs so direct library consumers do not depend on CLI behavior.
 
 ## Plugin contract to design
 
@@ -72,37 +72,37 @@ A plugin package should have a canonical package identity and an explicit Metafa
 
 The likely public shape is a plugin descriptor containing typed entries. Each entry supplies a metadata operation such as `describe()` and a behavior operation such as `run(input, runtime)` or `evaluate(input)`. Keep checks pure and deterministic where possible; checks that need I/O should be split into an explicit probe operation plus a pure evaluator. Keep state, filesystem/network access, and credentials explicit in the operation’s runtime contract rather than hidden in ambient global context.
 
-**Metadata execution decision:** each step/check should implement `describe()` as the single source of its context metadata. Calling it at runtime requires importing third-party code; module top-level code can run even if `run()` is never called. The safer default is for `metafac pack` or publish validation to call each entry’s `describe()` once, validate it, and emit a local static descriptor manifest. `metafac prime` then asks the installed local descriptor registry for every enabled entry and renders those results without importing executable plugin modules. This keeps prime dynamic across installed plugins without hard-coded step/check descriptions or runtime plugin execution. If runtime `describe()` callbacks are preferred, require explicit trust, document that they execute with user permissions, and do not describe process isolation as a security boundary.
+**Metadata execution:** every step/check implements `describe()` as the source of its context metadata. `metafac prime` imports each installed, explicitly trusted plugin and calls `describe()` for every entry on each run, so new or changed descriptions are reflected without a hard-coded catalog or skill edit. It never calls `run()` or evaluates the check. Because importing a module can execute top-level code, trust at installation covers metadata discovery too. Require `describe()` to be deterministic, bounded, credential-free, and side-effect-free by contract, but do not claim that this contract or process isolation can stop malicious code. Validate and size-limit returned descriptors.
 
 ## Registry and installation plan
 
 ### Distribution and identity
 
 - Use npm as the first package distribution source; do not build a custom package hosting service for v1.
-- Require canonical package names or explicit source specs, e.g. `@acme/metafac-plugin-security@1.4.0`. Bare aliases such as `security` require a separate catalog mapping and must never resolve ambiguously.
-- Use a `metafac-plugin` npm keyword for discovery. Add a curated catalog only when search quality, official endorsements, reporting, or moderation are real requirements. A catalog entry may point to a package; it does not replace npm’s package identity, tarball integrity, or version.
-- Accept local path installs for development and tests. Consider Git sources only after pinning, integrity, and update behavior are specified. Do not make floating branches the default.
+- Require the canonical npm package name (scoped or unscoped) as the install identity, e.g. `@acme/metafac-plugin-security`. Do not accept short aliases; they can collide or resolve differently across catalogs.
+- Use a `metafac-plugin` npm keyword for discovery. A future catalog may list canonical package names, but does not define aliases or replace npm’s package identity, tarball integrity, or version.
+- Local package directories may be used by a developer-only validation/link workflow, not as names accepted by `metafac install`; packages still declare their canonical identity.
 
 ### State and commands
 
-Use one authoritative per-project plugin manifest and lock record. `metafac install` should resolve a requested source to an exact package version and integrity, write the declaration, and install to a managed cache; repeat install should be idempotent. Project-local should be the default so the capability is reviewable with the project. A later `--global` option can store user-level plugins separately.
+Use one authoritative per-project plugin manifest and lock record. `metafac install <canonical-package-name>` resolves to an exact package version and integrity. It shows the publisher, source, version, and integrity, then requires explicit user trust before installing or enabling the package. Record the project declaration and trust decision separately so a checked-in declaration cannot silently establish trust on another machine. Repeat installation should be idempotent. Project-local should be the default; a later `--global` option can store user-level plugins separately.
 
 Minimum command lifecycle:
 
-- `metafac install <package-or-catalog-name>` — resolve, show publisher/version/source/scope, require explicit confirmation before enabling executable capabilities, pin, install, and report what enters context.
-- `metafac list` — show installed, enabled, disabled, incompatible, and untrusted plugins with resolved versions.
-- `metafac remove <plugin>` — disable and remove only Metafac-managed state; preserve unrelated dependencies/files.
-- `metafac update <plugin>` — show and apply an explicit version change, update the lock, and require review again if the publisher or package identity changes.
-- `metafac prime [--json]` — generate current context from enabled, trusted, API-compatible descriptors. Emit to stdout; do not rewrite project instructions or bundled skills by default.
+- `metafac install <canonical-package-name>` — resolve and show package identity/version/integrity; install only after the user explicitly trusts that package. Never install or load a package on a declined or missing trust decision.
+- `metafac list` — show all installed plugins, canonical package names, pinned versions, compatibility, and trust state.
+- `metafac update --plugins` — update installed plugin packages as one explicit operation, show proposed version/integrity changes, and require trust for every changed package version before applying it.
+- `metafac remove <canonical-package-name>` — remove the named installed plugin and its Metafac-managed state without touching unrelated files.
+- `metafac prime [--json]` — call each trusted installed entry’s `describe()` method and render current capability context to stdout; do not rewrite project instructions or bundled skills by default.
 
-Do not silently load every package found in `node_modules`. The manifest is an explicit allowlist. Pin exact versions and integrity; make updates visible and reviewable. Installation must not invoke plugin operations. Installing dependencies may itself execute package-manager lifecycle scripts, so either disable scripts by default or make the trust and execution implications explicit and test the chosen package-manager behavior.
+Do not silently load every package found in `node_modules`; the project manifest is an explicit allowlist and the current user’s trust record gates loading. Pin exact versions and integrity; make updates visible and reviewable. Installation must not invoke step/check behavior, though package-manager lifecycle scripts may execute code; trust covers that risk. Document and test the selected dependency-install behavior.
 
 ### Trust and permission model
 
-- Treat a plugin’s source as code with the current user’s permissions. No metadata declaration, signature, review status, or package scan makes it safe.
-- Separate **download**, **enable/trust**, **descriptor discovery**, and **operation invocation**. Do not conflate “installed” with “authorized to run.”
-- Project-local plugins must be visible in the project diff and require an explicit trust decision before code loading. User-level plugins are a separate explicit user choice. Provide a disable path that does not require deleting project files.
-- Display package identity, publisher, pinned version, integrity, declared effects, credentials, and runtime requirements before trust/updates. Clearly mark missing or unknown effect declarations as potentially side-effecting.
+- Treat a trusted plugin as code that can use the current user’s permissions. No metadata declaration, signature, review status, or package scan makes it safe.
+- Trust must precede installation. A package declaration in a repository is not itself a trust grant; keep trust records in user-controlled local state and require trust again when an update changes the package version or identity.
+- `metafac prime` loads only installed plugins trusted by the current user. Importing the plugin to call `describe()` may run arbitrary top-level code; `describe()` is expected to be side-effect-free but is not sandboxed or permission-restricted.
+- Display canonical package identity, publisher, pinned version, integrity, declared effects, credentials, and runtime requirements before trust or update. Clearly mark missing or unknown effect declarations as potentially side-effecting.
 - Validate inputs before dispatch and outputs before exposing them to an agent. Repeat security-sensitive validation inside operations. Permission checks remain in the host; plugin metadata is descriptive, not an enforcement mechanism.
 - Never expose secrets in plugin context, logs, command output, or descriptors. Do not promise sandboxing unless Metafac later uses a real OS/container isolation boundary.
 
@@ -110,22 +110,22 @@ Do not silently load every package found in `node_modules`. The manifest is an e
 
 `metafac prime` becomes the current, deterministic source of installed capability descriptions. It should:
 
-1. Read the project plugin manifest/lock and determine enabled, trusted, installed, and compatible packages.
-2. Ask the local descriptor registry for each enabled entry’s validated `describe()` result from the installed static descriptor manifest; never call the step/check behavior.
-3. Sort by canonical plugin and entry ID; detect duplicates rather than silently overriding one.
+1. Read the project plugin manifest/lock and user-local trust records; include only installed, trusted, API-compatible packages.
+2. Import each trusted plugin and ask every declared step/check for its validated `describe()` result; do not invoke step behavior or evaluate checks.
+3. Sort by canonical package and entry ID; detect duplicate IDs rather than silently overriding one.
 4. Render a compact summary with plugin version, entry ID/kind, purpose, when to use it, input/result shape, effects/credentials, invocation path, and detailed-doc link. Keep the complete schema available in JSON or on demand rather than flooding the default prompt.
-5. Exclude disabled/untrusted/incompatible entries and explain why they were omitted. Bound output size and support machine-readable `--json` for other hosts.
+5. Exclude packages with missing/revoked trust or incompatible APIs and explain why they were omitted. Bound output size and support machine-readable `--json` for other hosts.
 
 Refactor Metafac skills to describe **how to select, inspect, authorize, and invoke a plugin**, not enumerate bundled step/check names or behavior. Keep generic API and safety rules in the skill. Bundled steps/checks can remain as clearly labeled examples. `metafac prime` supplies installed inventory at runtime; installation must not copy plugin-specific paragraphs into skills or `AGENTS.md`, avoiding stale duplicated guidance.
 
 ## Delivery phases
 
-### Phase 0 — Decisions and threat model
+### Phase 0 — Trust model and install contract
 
-- Decide whether the CLI lives in `metafac` or `@metafac/cli`.
-- Decide descriptor retrieval: generated static descriptor manifest (recommended) or trusted runtime `describe()` calls.
-- Define project-local versus global scope and trust prompts.
-- Specify npm package identity, manifest, API-version policy, and install/update/remove semantics.
+- Define project-local/global plugin storage and bind user-local trust to canonical package name, version, and integrity.
+- Require explicit trust before installation and renewed trust when an update changes the resolved package version or identity.
+- Specify the manifest, lock, API compatibility, dependency-install, and update semantics.
+- Define package metadata and integrity expectations for the selected registry.
 - Document attacker goals and the limits of package integrity, signatures, static scans, and process isolation.
 
 **Exit:** reviewed RFC with package examples, failure behavior, data paths, trust boundaries, compatibility policy, and an explicit “not sandboxed” statement.
@@ -141,7 +141,7 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 ### Phase 2 — Package validation and publishing guidance
 
-- Add package validation/packing that checks the manifest against exported entries and generates the descriptor artifact.
+- Validate each entry’s `describe()` result against its exported API and package manifest; do not maintain a separate hand-authored descriptor catalog.
 - Document package structure, semver, API compatibility, dependencies, credential requirements, testing, examples, and publication.
 - Provide a local-path development loop before public registry installation.
 - Add validation tests for valid/invalid packages, schema boundaries, ID collisions, compatibility failures, and descriptor generation.
@@ -150,22 +150,22 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 ### Phase 3 — Installer, pinning, and lifecycle
 
-- Implement install/list/remove/update against the selected package state model.
-- Support npm packages and local paths first; add any further source type only with stable pinning and integrity semantics.
-- Pin exact versions and package integrity; make install idempotent and updates explicit.
-- Add trust/enablement and clear status for missing, incompatible, disabled, and untrusted packages.
-- Do not execute plugin step/check behavior during install. Test install failures, partial writes, retries, and safe removal.
+- Implement `install`, `list`, `update --plugins`, and `remove` against the selected package state model.
+- Support canonical npm package names through `install` first; keep local paths in a separate developer-only validation/link workflow.
+- Pin exact versions and package integrity; make install idempotent. Show update plans and obtain trust for each changed package before applying updates.
+- Require explicit trust before installation; store that user-controlled trust decision separately from project package declarations.
+- Do not invoke step/check behavior during installation. Make package-manager lifecycle script execution explicit; test install failures, partial writes, retries, and safe removal.
 
-**Exit:** clean fixture repository can install, list, disable, re-enable, update, and remove a pinned plugin without changing unrelated files.
+**Exit:** a clean fixture repository can install, list, update, and remove pinned plugins without changing unrelated files.
 
 ### Phase 4 — Dynamic `prime` context and skill cutover
 
-- Generate prompt context from installed plugin descriptors, not a hard-coded Metafac catalog.
-- Include only enabled, trusted, API-compatible entries; validate and bound output, provide deterministic Markdown and JSON.
-- Refactor installed/bundled Metafac skills to generic plugin-use guidance. Retain a small number of built-in examples with clear source links.
-- Ensure installing a new fixture plugin changes `prime` output without changing skills or documentation code.
+- Generate prompt context by calling `describe()` on every declared step/check in each installed and trusted plugin, not from a hard-coded Metafac catalog.
+- Never invoke step/check behavior while priming. Document that loading trusted plugins and calling `describe()` executes code with user permissions; require metadata methods to be deterministic, bounded, and side-effect-free.
+- Refactor installed/bundled Metafac skills to generic plugin-use guidance. Retain a small number of bundled examples with clear source links.
+- Ensure installing a new fixture plugin changes `prime` output without changing skills or hard-coded catalog code.
 
-**Exit:** an agent can discover and correctly choose a third-party step/check from generated context; removal/disable immediately removes it from subsequent `prime` output.
+**Exit:** an agent can discover and correctly choose a third-party step/check from generated context; removal immediately removes it from subsequent `prime` output.
 
 ### Phase 5 — Compatibility, release, and catalog growth
 
@@ -180,17 +180,18 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 - Install a pinned third-party package; after `metafac prime`, its step and check appear with the package’s own current descriptions and contracts, without a Metafac code or skill edit.
 - A second package with the same short entry name does not shadow the first; fully qualified IDs remain unambiguous.
-- A disabled, untrusted, or API-incompatible plugin is not presented as callable; its reason is visible.
-- `prime` does not execute a step/check, mutate files, make network calls, or print secrets.
+- A checked-in plugin declaration does not establish trust for a new user or machine; `prime` omits the plugin until that user explicitly trusts and installs it.
+- `prime` calls `describe()` but never runs a step/check. A conforming descriptor is deterministic, bounded, and side-effect-free; trusted plugin code is not sandboxed, so a malicious plugin can violate that contract.
 - A host rejects schema-invalid input and malformed plugin output, then independently authorizes effects before dispatch.
 - The same step/check works directly and through an optional caller-owned workflow adapter.
 - Install/update/remove failures leave a recoverable manifest/lock state and never silently change an installed plugin’s resolved version.
 
-## Decisions to confirm before Phase 0
+## Confirmed decisions
 
-1. **Where should the command live?** A minimal CLI in this package matches `metafac install`; a separate CLI package preserves the current library-only package boundary. Recommendation: separate thin CLI package unless a single install is a hard requirement.
-2. **How should prime obtain metadata?** Runtime `describe()` calls match the “ask every entry” model but import third-party code; a descriptor artifact generated from each entry at publish/install time lets `prime` stay data-only. Recommendation: generated static descriptors, with `describe()` as the authoring API.
-3. **What does a bare plugin name mean?** Direct canonical npm package names work without a new hosted service; short aliases need a curated catalog. Recommendation: require a scoped/canonical package name in the first release, then add a catalog when discoverability warrants it.
+- `install`, `list`, `update --plugins`, `remove`, and `prime` are commands in the same `metafac` CLI.
+- A package must be explicitly trusted before it is installed. `prime` may call `describe()` only for installed, trusted plugins; it does not invoke their step/check behavior.
+- Plugins use `describe()` as their source of context metadata. Runtime metadata discovery executes trusted plugin code, so `describe()` has a strict side-effect-free contract but no sandbox guarantee.
+- Install accepts canonical npm package names only. No short aliases; a future catalog may help users discover canonical names.
 
 ## References
 

@@ -52,6 +52,13 @@ test("workflow shape fingerprint is stable, recorded, and legacy runs remain rea
   const stable = workflowDefinitionFingerprint(workflow);
   assert.equal(stable, workflowDefinitionFingerprint({ ...workflow, steps: [...workflow.steps] }));
   assert.notEqual(stable, workflowDefinitionFingerprint({ ...workflow, description: "Changed graph" }));
+  assert.notEqual(stable, workflowDefinitionFingerprint({
+    ...workflow,
+    steps: [{
+      ...workflow.steps[0]!,
+      action: { ...workflow.steps[0]!.action!, requiresMetadata: ["result"] },
+    }],
+  }));
   const result = await runWorkflow(workflow);
   assert.equal(result.metadata.get(WORKFLOW_DEFINITION_FINGERPRINT), stable);
   const stored = await lookupWorkflowRun(result.id);

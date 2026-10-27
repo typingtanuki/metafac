@@ -2,7 +2,11 @@ import { createHash } from "node:crypto";
 import type { Check, Transition, Workflow } from "./types.js";
 
 function checkIdentity<T extends object>(check?: Check<T>) {
-  return check ? { name: check.name, description: check.description } : undefined;
+  return check ? {
+    name: check.name,
+    description: check.description,
+    requiresMetadata: check.requiresMetadata,
+  } : undefined;
 }
 
 function transitionIdentity<T extends object>(transition?: Transition<T>) {
@@ -26,7 +30,11 @@ export function workflowDefinitionFingerprint<T extends object>(workflow: Workfl
       description: step.description,
       preExecutionGate: checkIdentity(step.preExecutionGate),
       preExecutionSwitch: checkIdentity(step.preExecutionSwitch),
-      action: step.action ? { name: step.action.name, description: step.action.description } : undefined,
+      action: step.action ? {
+        name: step.action.name,
+        description: step.action.description,
+        requiresMetadata: step.action.requiresMetadata,
+      } : undefined,
       postExecutionGate: checkIdentity(step.postExecutionGate),
       next: transitionIdentity(step.next),
     })),

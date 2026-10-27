@@ -5,6 +5,7 @@
 ## Keep effects out of checks
 
 Checks must not write files, run state-changing commands, mutate options, or update metadata. Put result-producing work in an action, then have the check inspect the stored result. Checks receive a read-only context view.
+If a workflow check requires metadata rather than treating it as an ordinary failed condition, declare its keys with `requiresMetadata`. The runner verifies those keys are present before calling the check and reports the check name plus missing keys. The check's standalone evaluator should still accept explicit inputs and handle missing values with its own result contract.
 
 ```ts
 import type { Check } from "../../workflow/types.js";

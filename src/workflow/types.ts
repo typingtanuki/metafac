@@ -31,15 +31,19 @@ export type WorkflowContextView = Omit<Readonly<WorkflowContext>, "metadata" | "
 export type CheckOptions<T extends object> = Readonly<Partial<T>> & { context: WorkflowContextView };
 export type ActionOptions<T extends object> = Partial<T> & { context: WorkflowContext };
 
+export type MetadataRequirement = string;
+
 export type Check<T extends object> = {
   name: string;
   description: string;
+  requiresMetadata?: readonly MetadataRequirement[];
   check: (options: CheckOptions<T>) => CheckResult | Promise<CheckResult>;
 };
 
 export type Action<T extends object> = {
   name: string;
   description: string;
+  requiresMetadata?: readonly MetadataRequirement[];
   execute: (options: ActionOptions<T>) => void | Promise<void>;
 };
 

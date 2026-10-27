@@ -25,7 +25,7 @@
 ## Rules
 
 - A gate failure stops the workflow. A switch result string skips only that step and continues along the graph.
-- Validate required inputs before using them; checks and actions must not assume a prior step ran unless the graph guarantees it.
+- Validate required inputs before using them; checks and actions must not assume a prior step ran unless the graph guarantees it. Declare required metadata on the relevant action or check with `requiresMetadata` when absence is a contract violation; the runner checks it immediately before execution. It does not statically infer producers, so connect every producer before its consumers.
 - Do not duplicate an action just to create a branch. Reuse the action and route with graph edges.
 
 ## Keep steps usable outside the workflow runner

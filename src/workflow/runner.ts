@@ -7,7 +7,20 @@ import { formatWorkflowProgress } from "./presentation.js";
 
 type CheckMode = "gate" | "switch" | "transition";
 
+function assertMetadataRequirements(
+  component: "Action" | "Check",
+  name: string,
+  requirements: readonly string[] | undefined,
+  metadata: ReadonlyMap<string, unknown>,
+): void {
+  const missing = requirements?.filter((key) => !metadata.has(key) || metadata.get(key) === undefined) ?? [];
+  if (missing.length) {
+    throw new Error(`${component} "${name}" requires workflow metadata: ${missing.map((key) => `"${key}"`).join(", ")}. Supply these values before it runs.`);
+  }
+}
+
 async function runCheck<T extends object>(check: Check<T>, options: CheckOptions<T>, mode: CheckMode): Promise<true | string> {
+  assertMetadataRequirements("Check", check.name, check.requiresMetadata, options.context.metadata);
   const result = await check.check(options);
   if (result !== true && (typeof result !== "string" || !result.trim())) {
     throw new Error(`Check "${check.name}" must return true or a non-empty explanation`);
@@ -121,7 +134,10 @@ export async function runWorkflow<T extends object>(workflow: Workflow<T>, input
           }
         }
         if (!skipped && step.preExecutionGate) await runCheck(step.preExecutionGate, checkOptions(), "gate");
-        if (!skipped && step.action) await step.action.execute(options);
+        if (!skipped && step.action) {
+          assertMetadataRequirements("Action", step.action.name, step.action.requiresMetadata, context.metadata);
+          await step.action.execute(options);
+        }
         if (!skipped && step.postExecutionGate) await runCheck(step.postExecutionGate, checkOptions(), "gate");
 
         if (step.next && typeof step.next !== "string") {

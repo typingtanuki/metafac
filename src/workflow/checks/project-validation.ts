@@ -28,6 +28,7 @@ export function projectValidationRetryLimit(options: { context: Context }): true
 export const projectValidationsPassedCheck: Check<ProjectPath> = {
   name: "Project checks passed",
   description: "Purely checks compiler, linter, test, security, container, and Lighthouse results stored by the validation action.",
+  requiresMetadata: [PROJECT_VALIDATION_RESULTS],
   check: projectValidationsPassed,
 };
 export const projectValidationRetryLimitCheck: Check<ProjectPath> = {

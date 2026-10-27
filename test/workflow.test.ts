@@ -261,6 +261,50 @@ test("switch failure skips action and follows the next graph edge", async () => 
   assert.deepEqual(executed, ["next"]);
 });
 
+test("metadata requirements fail before the declared action or check runs", async () => {
+  const key = "expectedResult";
+  let actionRuns = 0;
+  const actionWorkflow: Workflow<object> = {
+    name: "Action metadata contract",
+    description: "Rejects an action when its required metadata is absent.",
+    startStep: "Use result",
+    steps: [{
+      name: "Use result",
+      description: "Consumes a prior result.",
+      action: { name: "Consume result", description: "Records execution.", requiresMetadata: [key], execute: () => { actionRuns++; } },
+    }],
+  };
+  await assert.rejects(runWorkflow(actionWorkflow), /Action "Consume result" requires workflow metadata: "expectedResult"/);
+  assert.equal(actionRuns, 0);
+
+  let checkRuns = 0;
+  const checkWorkflow: Workflow<object> = {
+    name: "Check metadata contract",
+    description: "Rejects a check when its required metadata is absent.",
+    startStep: "Check result",
+    steps: [{
+      name: "Check result",
+      description: "Consumes a prior result.",
+      preExecutionGate: {
+        name: "Result exists",
+        description: "Requires a collected result.",
+        requiresMetadata: [key],
+        check: () => { checkRuns++; return true; },
+      },
+    }],
+  };
+  await assert.rejects(runWorkflow(checkWorkflow), /Check "Result exists" requires workflow metadata: "expectedResult"/);
+  assert.equal(checkRuns, 0);
+
+  const validWorkflow: Workflow<object> = {
+    ...actionWorkflow,
+    name: "Satisfied metadata contract",
+    initialMetadata: new Map([[key, "available"]]),
+  };
+  assert.equal((await runWorkflow(validWorkflow)).status, "succeeded");
+  assert.equal(actionRuns, 1);
+});
+
 test("pre-gate and post-gate failures stop execution with their explanation", async () => {
   const events: string[] = [];
   const preGate: Workflow<object> = {

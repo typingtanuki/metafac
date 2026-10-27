@@ -23,7 +23,14 @@ export const enoughDiskSpaceCheck: Check<DiskCapacityOptions> = {
     return usage.availableBytes >= minimumAvailableBytes! ? true : "Not enough disk space is available.";
   },
 };
+
 ```
+
+## Keep checks independently callable
+
+Put the decision in an exported pure function that accepts explicit serializable inputs (including any collected result it needs) and returns `true` or a non-empty explanation. The workflow `Check` is a thin adapter that reads context and calls that function. Do not make the decision depend on an implicit metadata key, hidden runner state, prompting, I/O, or mutation.
+
+A standalone command-line wrapper should be able to call the same pure function directly and map pass/fail to its own output and exit status. Document the input/result contract and keep the evaluator deterministic; any collection needed for the decision belongs in a separate directly callable operation or action.
 
 Return `true` to pass or a non-empty explanation string to fail. Use a `preExecutionGate` when failure must stop the workflow, a `preExecutionSwitch` when only this step should be skipped, or a conditional `next` edge to route based on the result.
 

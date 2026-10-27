@@ -27,6 +27,13 @@
 - A gate failure stops the workflow. A switch result string skips only that step and continues along the graph.
 - Validate required inputs before using them; checks and actions must not assume a prior step ran unless the graph guarantees it.
 - Do not duplicate an action just to create a branch. Reuse the action and route with graph edges.
+
+## Keep steps usable outside the workflow runner
+
+Put the operation in an exported function with an explicit, serializable options object and a stable result. The workflow `Action`/`Step` should be a thin adapter that reads those options, calls the operation, and stores its result; the operation must not require `WorkflowContext`, a prior step's hidden metadata, prompting, or runner-only globals.
+
+Design that operation so a small command-line wrapper can call it directly: validate arguments, return structured data, and throw a useful sanitized error for execution failures. Keep human-readable formatting and process exit-code mapping in the CLI wrapper, not in the operation. Inject external command/network runtimes where needed so the same operation can be tested without live services. Document inputs, output, side effects, credentials, timeout, and an example direct call.
+
 - The runner validates unique names, transition targets, reachability, and cycle limits.
 
 ## Example and common failures

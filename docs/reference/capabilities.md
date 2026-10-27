@@ -34,6 +34,7 @@ The exported TypeScript declarations are authoritative for required fields and e
 - Repository and delivery: [Git repository](../../src/integrations/git-repository.ts), [source snapshots](../../src/integrations/source-snapshot.ts), [Git workflow](../../src/integrations/git-workflow.ts), [pull requests](../../src/integrations/pull-requests.ts).
 - Task tracking and diagnostics: [task trackers](../../src/integrations/task-tracker.ts), [Beads CLI](../../src/integrations/beads-cli.ts), [system resources](../../src/integrations/system-resources.ts), [host diagnostics](../../src/integrations/host-diagnostics.ts), [network diagnostics](../../src/integrations/network-diagnostics.ts), [SSH](../../src/integrations/ssh.ts).
 - Caller-owned graph contracts: [workflow types](../../src/workflow/types.ts), [runner](../../src/workflow/runner.ts).
+- Machine-readable agent tool contracts: [tool input/result JSON Schemas, effect metadata, and runtime validator](../../src/integrations/tool-contracts.ts).
 
 
 ## Use and trust notes

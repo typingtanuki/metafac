@@ -27,6 +27,13 @@ Each step should have one purpose, explicit transitions, and a minimal options t
 
 Do not copy Metafac integration code into the workflow. Import its exported utility instead. Keep top-level workflow module initialization free of side effects; execute only when the caller explicitly chooses to run the graph.
 
+## Keep steps, checks, and tool APIs independently usable
+
+When adding a step or check, put its behavior in an exported operation with explicit serializable inputs and a stable structured result. Keep workflow context and metadata in a thin adapter. A small CLI wrapper must be able to call the same operation directly; the wrapper owns formatting and process exit codes. Checks must expose a pure evaluator that can run without workflow metadata, prompts, or I/O.
+
+For LLM tool boundaries, publish input and result JSON Schemas with the TypeScript API, side-effect class, and credential requirements. Update `agentToolContracts` in `metafac/integrations/tool-contracts` for new agent-facing operations. Validate tool arguments before dispatch, but keep authorization in the host and repeat security-sensitive validation in the operation.
+
+
 ## Validate
 
 Run the caller repository's typecheck, tests, and build. Exercise the graph with isolated temporary repositories and injected commands/requests for external services. Review actions for destructive operations and confirm authorization before running them.

@@ -20,6 +20,13 @@ export const collectDiskUsageAction: Action<DiskUsageOptions> = {
 };
 ```
 
+## Keep actions independently callable
+
+Implement the work in an exported operation that accepts explicit serializable arguments and returns a structured result. The `Action` should only adapt workflow options/context to that operation and record the result. Do not make the operation depend on `WorkflowContext`, metadata keys, prompts, or a previously executed workflow step.
+
+A standalone command-line wrapper must be able to call the operation without constructing a graph. The operation validates its inputs, returns machine-readable data, and reports failures through sanitized errors; the wrapper owns presentation and exit codes. Keep credentials and effect authorization at the outer caller boundary. Document direct invocation, required tools/configuration, side effects, and timeout.
+
+
 Do not log credentials or untrusted command output that could contain secrets. For irreversible operations, preserve the existing checkpoint/recovery pattern; a failed response does not prove the side effect did not happen. Throw a useful, sanitized error rather than catching a failure and returning normally.
 
 ## Test and validate

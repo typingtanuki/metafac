@@ -60,6 +60,7 @@ Workflow adapters provide optional Actions, Checks, and lifecycle Steps over the
 ## Direct integration guides
 
 
+- [Mutation retries and recovery](mutation-retries.md)
 - [Task trackers](../how-to-guides/use-task-tracker-steps.md)
 - [Pull requests](../how-to-guides/use-pull-request-steps.md)
 - [Git operations](../how-to-guides/use-git-workflow-steps.md)

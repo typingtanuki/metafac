@@ -152,11 +152,23 @@ export function createPullRequestClient(runtime: PullRequestRuntime = {}): PullR
       const id = required(options.pullRequestId, "Pull request ID");
       const method = options.mergeMethod ?? "squash";
       if (!["merge", "squash", "rebase"].includes(method)) throw new Error("Invalid pull request merge method");
+      const initial = await this.read(options);
+      if (initial.state.toUpperCase() === "MERGED") return initial;
       const checks = await this.checks(options);
       if (checks.state !== "success" || checks.checkedSha !== checks.currentHeadSha) {
         throw new Error(`Cannot merge pull request ${id}: checks are ${checks.state} for the current head`);
       }
-      await invoke("gh", ["pr", "merge", id, `--${method}`, "--match-head-commit", checks.checkedSha], options.repositoryPath, timeout(options));
+      try {
+        await invoke("gh", ["pr", "merge", id, `--${method}`, "--match-head-commit", checks.checkedSha], options.repositoryPath, timeout(options));
+      } catch (error) {
+        try {
+          const recovered = await this.read(options);
+          if (recovered.state.toUpperCase() === "MERGED") return recovered;
+        } catch {
+          // Preserve the merge error when the follow-up read cannot determine the remote state.
+        }
+        throw error;
+      }
       return this.read(options);
     },
   };

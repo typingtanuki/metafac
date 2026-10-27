@@ -29,6 +29,7 @@ Unless stated otherwise, direct operations validate arguments and throw on inval
 ## Caller authorization boundary
 
 These operations enforce input, state, and workflow gates; they do not generally establish user consent. In particular, a clean-tree gate, model-review approval, successful checks, an `expectedSource` match, or a persisted run checkpoint is not authorization to perform a local or remote mutation. The caller must authorize each operation and its destination/scope before invoking it; where a step prompts for explicit approval, that approval covers only the described mutation.
+Mutation and recovery behavior is operation-specific; checkpoints do not provide exactly-once effects. See [mutation retry and recovery contracts](mutation-retries.md) before retrying an operation after an error or timeout.
 
 ## Provider-specific coverage
 

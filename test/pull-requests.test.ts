@@ -9,8 +9,8 @@ import type { WorkflowContext } from "../src/workflow/types.js";
 const SHA = "a".repeat(40);
 const NEXT_SHA = "b".repeat(40);
 const URL = "https://github.com/acme/app/pull/12";
-function pr(sha = SHA) {
-  return JSON.stringify({ number: 12, title: "Add feature", state: "OPEN", url: URL, headRefOid: sha, baseRepository: { nameWithOwner: "acme/app" } });
+function pr(sha = SHA, state = "OPEN") {
+  return JSON.stringify({ number: 12, title: "Add feature", state, url: URL, headRefOid: sha, baseRepository: { nameWithOwner: "acme/app" } });
 }
 function successfulRuntime(onCall?: (args: string[], timeout: number) => void): PullRequestRuntime {
   return { run: async (_file, args, _cwd, timeout) => {
@@ -100,7 +100,41 @@ test("stale head-SHA check results are pending and cannot authorize merge", asyn
     return pr(++views % 2 === 1 ? SHA : NEXT_SHA);
   } });
   await assert.rejects(guarded.merge({ repositoryPath: "/repo", pullRequestId: "12" }), /checks are pending/);
-  assert.equal(views, 2);
+  assert.equal(views, 3);
+});
+
+test("merge retry returns an already-merged pull request without issuing another mutation", async () => {
+  const calls: string[][] = [];
+  const client = createPullRequestClient({ run: async (_file, args) => {
+    calls.push(args);
+    return pr(SHA, "MERGED");
+  } });
+
+  const merged = await client.merge({ repositoryPath: "/repo", pullRequestId: "12" });
+
+  assert.equal(merged.state, "MERGED");
+  assert.equal(calls.length, 1);
+  assert.equal(calls.some((args) => args[1] === "merge"), false);
+});
+
+test("merge recovers an ambiguous CLI failure when GitHub confirms the PR is merged", async () => {
+  let merged = false;
+  let mergeCalls = 0;
+  const client = createPullRequestClient({ run: async (_file, args) => {
+    if (args[0] === "api" && args[1]?.includes("/check-runs?")) return JSON.stringify({ total_count: 1, check_runs: [{ name: "CI", status: "completed", conclusion: "success" }] });
+    if (args[0] === "api") return JSON.stringify({ state: "success", total_count: 0, statuses: [] });
+    if (args[1] === "merge") {
+      mergeCalls++;
+      merged = true;
+      throw new Error("connection lost after merge request");
+    }
+    return pr(SHA, merged ? "MERGED" : "OPEN");
+  } });
+
+  const result = await client.merge({ repositoryPath: "/repo", pullRequestId: "12" });
+
+  assert.equal(result.state, "MERGED");
+  assert.equal(mergeCalls, 1);
 });
 
 test("merge workflow gate requires recorded successful checks for the same SHA", () => {

@@ -76,3 +76,36 @@ test("reviewed commit without paths retains all-change behavior", async () => {
     await rm(path, { recursive: true, force: true });
   }
 });
+
+test("reviewed commit retry recovers a checkpointed commit only while the tree stays clean", async () => {
+  const path = await repository();
+  try {
+    await writeFile(join(path, "change.txt"), "reviewed\n");
+    const expectedSource = await workingTreeFingerprint(path);
+    const committed = await commitReviewedChanges({
+      repositoryPath: path,
+      message: "feat: reviewed change",
+      expectedSource,
+    });
+
+    const recovered = await commitReviewedChanges({
+      repositoryPath: path,
+      message: "feat: reviewed change",
+      previousCommitId: committed.commitId,
+    });
+    assert.equal(recovered.alreadyCommitted, true);
+    assert.equal(recovered.commitId, committed.commitId);
+
+    await writeFile(join(path, "later.txt"), "not part of the recovered commit\n");
+    await assert.rejects(
+      commitReviewedChanges({
+        repositoryPath: path,
+        message: "feat: reviewed change",
+        previousCommitId: committed.commitId,
+      }),
+      /repository changes remain/,
+    );
+  } finally {
+    await rm(path, { recursive: true, force: true });
+  }
+});

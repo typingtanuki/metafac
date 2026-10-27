@@ -52,4 +52,7 @@ pnpm install
 pnpm typecheck
 pnpm test
 pnpm run build
+pnpm eval:agent -- --smoke
 ```
+
+See [agent evaluation guidance](eval/README.md) to run the model-backed behavior cases.

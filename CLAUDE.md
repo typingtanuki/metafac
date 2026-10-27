@@ -4,7 +4,7 @@ This file provides instructions and context for AI coding agents working on this
 
 ## Workflow reference documentation
 
-Keep `docs/reference/index.md` and its linked workflow/step reference pages up to date whenever adding, removing, renaming, or changing a registered workflow or step. Ensure the catalog matches `src/workflow/catalog.ts` and graph composition, and each detail page documents behavior, requirements, and parameters. Keep declarations in the matching lifecycle category under `src/workflow/steps/` (`signal`, `triage`, `code`, or `release`) and update category references when the organization changes. Update docs in the same change as code; verify links and run relevant tests.
+Keep `docs/reference/index.md` and its linked utility and workflow-sample pages current when public exports, reusable steps, or their contracts change. Metafac has no registered workflow catalog; document reusable operations and caller-owned workflow samples separately. Keep declarations in the matching lifecycle category under `src/workflow/steps/` (`signal`, `triage`, `code`, or `release`) and update category references when the organization changes. Update docs in the same change as code; verify links and run relevant tests.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:1105d646 -->
 ## Beads Issue Tracker

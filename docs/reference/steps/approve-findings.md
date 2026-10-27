@@ -8,4 +8,4 @@ Displays findings from the review and requires explicit operator approval. Empty
 
 Requires review findings from the previous step; the approval is interactive and has no additional configuration parameter.
 
-Implementation: `src/workflow/actions/approve-review-findings.ts`. Included in the [workflow catalog](../index.md).
+Implementation: `src/workflow/actions/approve-review-findings.ts`. This reusable component may be composed into a caller-owned workflow; see the [workflow samples](../index.md).

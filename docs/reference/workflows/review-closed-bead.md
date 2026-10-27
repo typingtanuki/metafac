@@ -1,3 +1,32 @@
-# Review closed feature bead
+# Closed-bead review workflow sample
 
-Lists closed Beads issues in the selected repository, lets the user select one, reviews the current checkout against its description/acceptance/design, previews findings, and requires explicit approval before creating linked finding beads. Requires `bd`, a workspace containing closed issues, and reviewer model credentials. The reviewer uses read-only repository tools. Invalid model output fails before issue creation; no findings or declined approval create nothing. Approved findings are priority-2 bug beads linked with `discovered-from`. It does not change the source checkout or reviewed issue.
+This package has no built-in workflows. Compose the review graph in the caller's repository from the exported reusable steps:
+
+```ts
+import type { Workflow } from "metafac/workflow/types";
+import type { ReviewBeadOptions } from "metafac/workflow/review-bead-types";
+import {
+  approveFindingsStep,
+  createFindingBeadsStep,
+  reviewImplementationStep,
+  reviewRepositoryStep,
+  selectClosedBeadStep,
+  selectReviewModelStep,
+} from "metafac/workflow/steps/code/review-closed-bead";
+
+export const workflow: Workflow<ReviewBeadOptions> = {
+  name: "Review closed feature bead",
+  description: "Compare a repository's implementation with a closed bead and propose concrete gaps.",
+  startStep: "Choose repository",
+  steps: [
+    reviewRepositoryStep,
+    selectClosedBeadStep,
+    selectReviewModelStep,
+    reviewImplementationStep,
+    approveFindingsStep,
+    createFindingBeadsStep,
+  ],
+};
+```
+
+The reviewer uses read-only repository tools. The approval step must precede finding creation; without explicit approval, no findings are written. Use only in a trusted repository with a Beads workspace and reviewer model credentials.

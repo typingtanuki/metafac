@@ -3,9 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "bin": {
-    "metafac": "dist/index.js"
-  },
   "files": ["dist", "agent/skills/metafac", "agent/skills/metafac-workflow-author"],
   "exports": {
     "./workflow/*": {
@@ -20,21 +17,18 @@
     }
   },
   "scripts": {
-    "start": "tsx src/index.ts",
-    "build": "tsc --project tsconfig.build.json",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.build.json",
     "prepack": "pnpm run build",
-    "deploy:local": "pnpm run build && pnpm add --global .",
     "test": "node --import tsx --test",
-    "typecheck": "tsc --noEmit",
-    "update:docs": "tsx documentation-workflow.ts"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.4.0",
-    "@inquirer/prompts": "^8.7.4",
-    "tsx": "^4.23.15"
+    "@inquirer/prompts": "^8.7.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
   "allowScripts": {

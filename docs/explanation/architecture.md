@@ -1,93 +1,30 @@
 # Architecture and design
 
-The factory is a local TypeScript CLI with two workflows: implement a feature request, or review an existing implementation against a closed Beads issue. It coordinates existing tools rather than managing source code itself: Git protects and commits implementation changes, the pi SDK runs developer/reviewer sessions, and Beads tracks work and review findings.
+Metafac is a TypeScript utility library for coding agents. An LLM selects focused integrations for the task; it may compose them into a caller-owned workflow when explicit sequencing, state, or transitions are useful. Metafac contains no CLI entrypoint, default workflow catalog, or built-in task-specific workflow.
 
 ## System context
 
 ```mermaid
-flowchart TB
-    classDef person fill:#08427B,stroke:#073B6E,color:#FFFFFF;
-    classDef internalSystem fill:#1168BD,stroke:#0F5DAA,color:#FFFFFF;
-    classDef externalSystem fill:#999999,stroke:#888888,color:#FFFFFF;
-    classDef boundary fill:none,stroke:#444444,stroke-dasharray: 5 5,color:#444444;
-
-    User["<strong>User</strong><br/>[Person]<br/><br/>Chooses a workflow and provides its inputs"]:::person
-    subgraph Local_Boundary["User machine"]
-        Factory["<strong>Software Factory</strong><br/>[TypeScript CLI]<br/><br/>Runs a dependency-ordered workflow"]:::internalSystem
-        Target["<strong>Target Git repository</strong><br/>[Software system]<br/><br/>Feature code, Git history, optional Beads workspace"]:::internalSystem
-    end
-    Pi["<strong>pi SDK and configured model provider</strong><br/>[External system]<br/><br/>Implements and reviews repository changes"]:::externalSystem
-    Git["<strong>Git</strong><br/>[External tool]<br/><br/>Validates clean state and records commit"]:::externalSystem
-    Beads["<strong>Beads CLI/database</strong><br/>[External tool]<br/><br/>Tracks feature issues and review findings"]:::externalSystem
-
-    User -->|Enters request and chooses model| Factory
-    Factory -->|Reads and writes within| Target
-    Factory -->|Runs implementation and review sessions| Pi
-    Factory -->|Checks status and commits| Git
-    Factory -->|Reads closed issues; creates/closes issues| Beads
-    class Local_Boundary boundary;
-```
-
-## Runtime workflow
-
-```mermaid
 flowchart LR
-    Start["Workflow selector"] --> Preview["Display name, description, and step graph"]
-    Preview -->|Go back| Start
-    Preview -->|Continue| Prompt["Prompt-input action"]
-    Prompt --> Repo["Repository-input action"]
-    Repo --> Detect{"Beads switch\ncheck workspace"}
-    Detect -->|Enabled: record true| Record["Record Beads metadata action"]
-    Detect -->|Disabled: keep default false| Tracker["Detect configured task tracker"]
-    Record --> Tracker
-    Tracker --> Clean["Clean-repository gate"]
-    Clean --> ChooseDeveloper["Select developer model"]
-    ChooseDeveloper --> ChooseReviewer["Select reviewer model"]
-    ChooseReviewer --> Create{"Task tracker selected?"}
-    Create -->|Yes| NewIssue["Create feature task\nrecord task ID"]
-    Create -->|No| Implement["Develop feature step\ndeveloper action"]
-    NewIssue --> Implement
-    Implement --> Quality["Review code quality\nstandards only"]
-    Quality -->|changes required; retry limit allows| Implement
-    Quality -->|fifth rejection| Failure["Workflow stops"]
-    Quality -->|OK| Compliance["Review request compliance\nuser request only"]
-    Compliance -->|changes required; retry limit allows| Implement
-    Compliance -->|fifth rejection| Failure
-    Compliance -->|OK| Validate["Explicit technology build/test steps"]
-    Validate -->|failure| Failure
-    Validate -->|all commands pass| Commit["Commit generated feat: subject\ninclude task ID when present"]
-    Commit --> Close{"task ID present?"}
-    Close -->|Yes| CloseIssue["Close task via selected tracker"]
-    Close -->|No| Done["Done"]
-    CloseIssue --> Done
-```
-
-The **Review closed feature bead** workflow follows a separate read-only path: it selects a repository and a closed bead, chooses a model, checks the current checkout against the bead's requirements, and creates linked bug beads for concrete gaps.
-
-```mermaid
-flowchart LR
-    Start["Choose repository"] --> Closed["Select closed bead"]
-    Closed --> Model["Select reviewer model"]
-    Model --> Review["Read-only implementation review"]
-    Review -->|findings| Approve{"Operator approves findings?"}
-    Approve -->|Yes| Issues["Create one linked bug bead per finding"]
-    Approve -->|No| Done
-    Review -->|no findings| Done["Done"]
+    Agent["LLM coding agent"] -->|selects subpath API| Metafac["Metafac utility package"]
+    Metafac -->|bounded commands and file operations| Repository["Target repository"]
+    Metafac -->|authorized API calls| Providers["Git / Beads / task trackers / other providers"]
+    Agent -->|optional caller-owned Workflow| Runner["Generic workflow runner"]
+    Runner -->|runs actions and checks| Metafac
 ```
 
 ## Responsibilities and data flow
 
-- **CLI (`src/index.ts`)** presents the workflow catalog, previews the selected graph, and asks whether to continue or return to selection.
-- **Workflow engine (`src/workflow/types.ts`, `src/workflow/runner.ts`)** defines the generic graph and per-run context. It validates graph targets, records step attempts and terminal status, and follows explicit edges (including conditional loops). It contains no provider-specific process or network implementation.
-- **Catalog and presentation (`src/workflow/catalog.ts`, `src/workflow/presentation.ts`)** list workflows with bold names and descriptions, and render their named steps and descriptions before execution.
-- **Workflow composition (`src/workflow/steps/{signal,triage,code,release}/`, `src/workflow/technology-workflows.ts`, `src/workflow/review-workflow.ts`)** groups step declarations by lifecycle and assembles typed checks, actions, and integration results into graphs. Technology workflows explicitly name build/test steps; checks express gates and actions own side effects. Provider-specific process and network behavior lives in `src/integrations/`.
-- **External integrations (`src/integrations/`)** own Git, Beads, task-tracker, pull-request, project-validation, and platform-specific process/API behavior. They return normalized typed results; workflow steps decide where those results route. The project keeps integrations as ordinary TypeScript modules rather than adding a plugin engine.
-- **Pi integration (`src/workflow/actions/select-model.ts`, `implement-feature.ts`, `review-feature.ts`)** selects models under role identifiers in run context. Developer calls use the `developer` selection; code reviews use the separate `reviewer` selection. Reviewer sessions are limited to read-only tools with MCP tools excluded.
+- **Integrations (`src/integrations/`)** own the details of process execution, network requests, input validation, timeouts, and normalized results. Direct integration calls are the preferred path when one operation is sufficient.
+- **Workflow contracts (`src/workflow/types.ts`, `src/workflow/runner.ts`)** provide generic graph validation, step execution, per-run context, and bounded transitions. They do not select tasks or workflows.
+- **Reusable steps, actions, and checks (`src/workflow/steps/`, `src/workflow/actions/`, `src/workflow/checks/`)** adapt utility integrations for caller-owned graphs. Checks are read-only decisions; actions perform side effects and may update metadata.
+- **Documentation samples (`docs/reference/workflows/`)** show feature implementation and closed-bead review compositions. They are not imported by production code and are not automatically selected or executed.
+- **Package exports** expose modules through `metafac/integrations/*` and `metafac/workflow/*`. There is no package root CLI or implicit workflow registration.
 
-Feature workflows are selected explicitly by technology: Java Gradle, pnpm, npm, Jest, Kotlin Gradle, or KMP Gradle. They share implementation and review steps, then run only their named build/test commands; the factory does not infer tooling from repository contents. A mixed-stack project uses separate workflow runs. Shared step-to-step facts live in `WorkflowContext.metadata`; developer and reviewer model selections remain separate. Checks receive a read-only view and actions receive mutable context. Child processes stay in typed integrations, not workflow composition. Both reviews must approve the same source snapshot before the selected checks run; a rejected review returns to development. A failed focused command stops the workflow before commit and is not automatically retried.
+An LLM decides whether a direct utility call or a graph best fits the requested work. Workflow context is local to a run; metadata producers must precede their consumers. Conditional transitions use pure checks and named edges. Graph cycles require a finite execution bound.
 
-## Failure and recovery boundaries
+## Failure and safety boundaries
 
-A dirty checkout fails before issue creation, model selection, or AI edits. A pi or review failure prevents commit. A successful commit is followed by task closure through the selected tracker, so a close failure can leave a committed change with an open task. Likewise, interruption after task creation but before completion may leave an open task. History checkpoints created IDs and offers `git show`/`bd show` inspection commands; users must verify the commit and issue before manually closing or retrying. The factory does not automatically close issues or resume interrupted runs.
+Each integration validates its own input boundary, limits child-process or HTTP execution where applicable, and reports errors through its typed result or exception contract. Callers remain responsible for choosing authorized operations, reviewing destructive actions, and supplying operator-controlled credentials. Repository-controlled configuration must not broaden credential destinations.
 
-The selected technology workflow runs its explicit build and test commands before commit. Missing commands or tools fail rather than being silently skipped. Workflows still have no automatic resume. The feature workflow has no rollback after the agent edits files. Beads feature-task creation reuses an existing open issue for an exact prompt; configured GitHub Projects and Jira tasks use a stable prompt reference. Finding beads are checkpointed one at a time and deduplicated across retries by a stable external reference. Bead closure checks the issue's current state before retrying. The history command offers manual recovery instructions but never changes Beads state itself. Automated review is not a substitute for project-specific tests or human review.
+Workflow execution does not provide automatic resume or rollback. If a caller composes mutations across multiple utilities, it must define the failure and recovery behavior for that specific task. Tests should use injected runtimes and temporary repositories rather than live credentials or provider state.

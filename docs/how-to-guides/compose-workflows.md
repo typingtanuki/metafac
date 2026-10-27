@@ -1,20 +1,18 @@
-# Compose and register a workflow
+# Compose workflows from utilities
 
-**Use this guide when:** adding a complete workflow or making one available in the CLI.
+Use this guide when an LLM needs to sequence Metafac utilities for one task. Metafac ships no workflow catalog or executable CLI. Workflow compositions belong to the calling agent's project; these docs contain reference samples.
 
-When authoring a repository-specific workflow with an installed metafac CLI, run `metafac prime` first to load the current workflow patterns, registered steps, utility modules, and composition guidance into the agent context.
+Workflows are typed TypeScript graphs. Reuse integration APIs, steps, checks, and actions from `metafac/integrations/*` and `metafac/workflow/*`; do not copy utility implementations into the caller.
 
-Workflows are typed TypeScript graphs, not YAML documents. Compose them from named steps with explicit `next` edges.
-
-## Define the graph
+## Define a graph
 
 ```ts
-import type { Workflow } from "./types.js";
-import { collectDiskUsageAction, minimumAvailableDiskCheck, type DiskCapacityOptions, type DiskUsageOptions } from "../integrations/system-resources.js";
+import { collectDiskUsageAction, minimumAvailableDiskCheck, type DiskCapacityOptions, type DiskUsageOptions } from "metafac/integrations/system-resources";
+import { runWorkflow } from "metafac/workflow/runner";
+import type { Workflow } from "metafac/workflow/types";
 
 type Options = DiskCapacityOptions & DiskUsageOptions;
-
-export const diskWorkflow: Workflow<Options> = {
+const workflow: Workflow<Options> = {
   name: "Check disk space",
   description: "Collect filesystem usage and enforce the requested minimum.",
   startStep: "Collect disk usage",
@@ -32,33 +30,24 @@ export const diskWorkflow: Workflow<Options> = {
     },
   ],
 };
+
+await runWorkflow(workflow, { diskPath: process.cwd(), minimumAvailableBytes: 1 });
 ```
 
-For conditional routing, set `next` to `{ check, onPass, onFailure }` and make both destination names real steps. Checks stay pure; actions perform external work or update run context.
+Checks are pure and return `true` or an explanation string. Actions perform effects and update run context. A conditional transition uses `{ check, onPass, onFailure }`; both targets must exist. Bound retry cycles with a gate or `maxStepExecutions`.
 
-Before wiring model-backed actions, identify the model role each action reads and place that role's selector on every reachable path before the first consumer. Model roles are independent. Run prerequisite gates (such as clean-repository checks) first, then select the needed model before documentation updates, reviews, or other model work. In particular, documentation updates consume the reviewer model; selecting a developer model alone is not sufficient.
+## Adapt a documented sample
 
-## Create a repository-specific workflow
-
-For a workflow tailored to one user repository, run `metafac init`, then `metafac prime` and follow the installed [`metafac-workflow-author` skill](../../agent/skills/metafac-workflow-author/SKILL.md). Import public types and reusable actions/checks from `metafac/workflow/...` and `metafac/integrations/...`, export a named `workflow`, then use `metafac check workflows/<name>.ts` and `metafac run workflows/<name>.ts`. Do not add this workflow to metafac's built-in catalog unless it should ship as a built-in workflow.
-
-## Register for built-in CLI selection
-
-Import the workflow in `src/workflow/catalog.ts` and add it to `availableWorkflows`:
-
-```ts
-import { diskWorkflow } from "./disk-workflow.js";
-export const availableWorkflows = [featureWorkflow, reviewWorkflow, diskWorkflow];
-```
-
-The CLI then shows its name, description, and graph before execution. Files under `examples/` are standalone and are not registered automatically.
+The [feature workflow sample](../reference/workflows/feature-workflows.md) composes model-backed implementation, review, validation, and release steps. The [closed-bead review sample](../reference/workflows/review-closed-bead.md) composes repository review and approval steps. They are documentation examples, not registered production workflows. Adapt them in the agent's task context and use only the stages and side effects the task requires.
 
 ## Verify
 
-Test the action and check directly, then run at least one graph with `runWorkflow` using temporary paths or fake external commands. Run `pnpm typecheck && pnpm test && git diff --check`.
+Test each integration directly with injected commands or requests. For graphs, exercise `runWorkflow` with temporary directories and fake integrations; assert state transitions and failure behavior. Run the consumer repository's typecheck, tests, and build. Review all workflow side effects before execution.
 
-[`examples/system-resources-workflow.ts`](../../examples/system-resources-workflow.ts) is a typed composition example.
+## Rules
 
-## Rules and common failures
-
-Use unique names, valid transition targets, and a reachable path from `startStep`. A consumer must run after its metadata producer, including a model-consuming action after its role's model selector. Cycles are allowed but bounded, so give retry routes an explicit limit. The runner rejects duplicate names, unreachable steps, invalid edges, and unbounded execution.
+- Keep each step cohesive and name its purpose.
+- Import only the APIs used by the task.
+- Put side effects in actions and read-only decisions in checks.
+- Ensure metadata consumers follow their producers on every reachable path.
+- Keep imported modules side-effect-free; compose workflow objects at the callsite.

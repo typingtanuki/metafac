@@ -4,13 +4,6 @@ import { sanitizeDiagnosticText } from "../integrations/process-diagnostics.js";
 
 const bold = (text: string) => `\u001b[1m${text}\u001b[22m`;
 
-export function workflowChoices<T extends object>(workflows: Workflow<T>[]) {
-  return workflows.map((workflow) => ({
-    name: `${bold(workflow.name)} — ${workflow.description}`,
-    description: workflow.description,
-    value: workflow,
-  }));
-}
 
 function safeDisplay(value: unknown, maxLength = 500): string | undefined {
   if (typeof value !== "string" || !value) return undefined;

@@ -8,4 +8,4 @@ Closes the task after commit; skips when no task ID was created.
 
 Requires selected provider and credentials. Failure after commit can leave task open.
 
-Implementation: `src/workflow/steps/triage/feature-task-tracker.ts`. Included in the [workflow catalog](../index.md).
+Implementation: `src/workflow/steps/triage/feature-task-tracker.ts`. This reusable component may be composed into a caller-owned workflow; see the [workflow samples](../index.md).

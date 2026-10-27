@@ -1,20 +1,60 @@
-# Feature workflows
+# Feature workflow sample
 
-The six registered implementation workflows share one graph defined in `src/workflow/technology-workflows.ts`: prompt for feature and repository, detect Beads and task tracker, require a clean checkout, select independent developer and reviewer models, create task, develop, review and update project documentation against the implemented project, run code-quality and request-compliance reviews, run the explicit technology checks, commit, and close task. Reviewer-model selection precedes documentation and review actions; each model-backed step must follow the selector for its role. Review rejection routes back to development; both approvals must cover the same source. Five failed review attempts stop the workflow.
+This package has no built-in or registered workflows. Compose a workflow in the calling agent's repository using exported steps and utility integrations. This sample reconstructs the former feature workflow: request/repository prompts, optional Beads/task tracking, clean-tree gate, role-specific model selection, implementation/documentation/review, technology validation, optional Lighthouse audit, commit, and task closure.
 
-## Requirements and inputs
+```ts
+import type { Workflow, Step } from "metafac/workflow/types";
+import { LAST_REVIEW_FEEDBACK, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, REVIEW_APPROVED, REVIEW_RETRIES, DEVELOPER_MODEL, REVIEWER_MODEL } from "metafac/workflow/metadata";
+import { bothReviewsCoverSameSourceCheck } from "metafac/workflow/checks/review-approved";
+import { beadsDetectionStep } from "metafac/workflow/steps/signal/beads-detection";
+import { promptForFeatureStep } from "metafac/workflow/steps/signal/prompt-for-feature";
+import { promptForRepositoryStep } from "metafac/workflow/steps/signal/prompt-for-repository";
+import { taskTrackerDetectionStep } from "metafac/workflow/steps/signal/task-tracker-detection";
+import { cleanRepositoryStep } from "metafac/workflow/steps/triage/clean-repository";
+import { createFeatureTaskStep, closeFeatureTaskStep } from "metafac/workflow/steps/triage/feature-task-tracker";
+import { selectModelStep } from "metafac/workflow/steps/triage/select-model";
+import { developFeatureStep } from "metafac/workflow/steps/code/develop-feature";
+import { updateDocumentationStep } from "metafac/workflow/steps/code/update-documentation";
+import { reviewCodeQualityStep, reviewRequestComplianceStep } from "metafac/workflow/steps/code/review-feature";
+import { lighthouseAuditStep } from "metafac/workflow/steps/code/lighthouse-audit";
+import { commitStep } from "metafac/workflow/steps/release/commit";
+import { createTechnologySteps } from "metafac/integrations/technology-commands";
+import type { FactoryOptions } from "metafac/workflow/steps/types";
 
-The CLI prompts for feature request, repository path, developer model, and reviewer model. Requires Git, Node/pnpm to run the factory, pi credentials for selected models, and tooling/scripts needed for the selected build and test commands. Beads and task tracking are optional; configured tracker credentials are required if used. The repository must be clean before implementation.
+type Technology = "java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle" | "kmp-gradle";
+function featureWorkflow(name: string, description: string, technology: Technology): Workflow<FactoryOptions> {
+  const validationSteps = createTechnologySteps(technology);
+  const steps: Step<FactoryOptions>[] = [
+    promptForFeatureStep, promptForRepositoryStep, beadsDetectionStep, taskTrackerDetectionStep, cleanRepositoryStep,
+    selectModelStep<FactoryOptions>(DEVELOPER_MODEL, "Select reviewer model"),
+    selectModelStep<FactoryOptions>(REVIEWER_MODEL, "Create feature task"),
+    createFeatureTaskStep, developFeatureStep, updateDocumentationStep, reviewCodeQualityStep,
+    { ...reviewRequestComplianceStep, next: { check: bothReviewsCoverSameSourceCheck, onPass: validationSteps[0]!.name, onFailure: "Develop feature" } },
+    ...validationSteps.map((step, index) => ({ ...step, next: validationSteps[index + 1]?.name ?? lighthouseAuditStep.name })),
+    lighthouseAuditStep, commitStep, closeFeatureTaskStep,
+  ];
+  return {
+    name, description, startStep: "Enter feature request", maxStepExecutions: 100,
+    initialMetadata: new Map<string, unknown>([
+      [BEADS_ENABLED, false], [REVIEW_APPROVED, false], [QUALITY_REVIEW_FEEDBACK, []],
+      [REQUEST_REVIEW_FEEDBACK, []], [LAST_REVIEW_FEEDBACK, ""], [REVIEW_RETRIES, 0],
+    ]),
+    steps,
+  };
+}
 
-## Variants
+export const examplePnpmWorkflow = featureWorkflow("pnpm workflow", "Implement a feature, then run the pnpm build and test scripts.", "pnpm");
+```
 
-- [Java Gradle](java-gradle.md): Gradle `build` and `test`.
-- [pnpm](pnpm.md): pnpm build and test scripts.
-- [npm](npm.md): npm build and test scripts.
-- [Jest](jest.md): offline npm-exec Jest suite.
-- [Kotlin Gradle](kotlin-gradle.md): Gradle `build` and `test`.
-- [KMP Gradle](kmp-gradle.md): Gradle `build` and `allTests`.
+The sample selects developer and reviewer models independently before their consumers. Adapt the technology validation and task-tracker steps to the caller's requirements; do not add a workflow to metafac itself.
 
-Build/test failure blocks commit. The workflow does not infer toolchains or skip missing required commands.
+## Technology variants
 
-After technology validation, every workflow runs the optional [Lighthouse audit](../steps/lighthouse-audit.md). It skips when no Lighthouse configuration exists; configured audits require an already-running application URL and a locally installed Lighthouse CLI. Audit scores and failed audit titles are reported before commit.
+- Java Gradle: `createTechnologySteps("java-gradle")` runs the explicit Gradle `build` and `test` tasks.
+- pnpm: `createTechnologySteps("pnpm")` runs the target's `build` and `test` scripts.
+- npm: `createTechnologySteps("npm")` runs the target's `build` and `test` scripts.
+- Jest: `createTechnologySteps("jest")` runs the explicitly selected Jest suite offline.
+- Kotlin Gradle: `createTechnologySteps("kotlin-gradle")` runs Gradle `build` and `test`.
+- KMP Gradle: `createTechnologySteps("kmp-gradle")` runs Gradle `build` and `allTests`.
+
+Build/test steps fail rather than silently skip missing commands. The optional Lighthouse step runs only when the target has Lighthouse configuration. See [the Lighthouse step reference](../steps/lighthouse-audit.md).

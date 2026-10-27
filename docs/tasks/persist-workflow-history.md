@@ -12,7 +12,7 @@ The runner now creates a persistent `WorkflowContext` with run identity, timesta
 
 ## Acceptance criteria
 
-- Users can inspect recent runs with `pnpm start -- history [limit]` and identify completed, skipped, running, or failed step attempts.
+- Consumers can query recent runs with the exported `recentWorkflowRuns` utility and identify completed, skipped, running, or failed step attempts; no CLI history command is provided.
 - Records support diagnosing an interrupted run without pretending it can safely resume automatically.
 - Records are atomically updated under `~/.software-factory/runs/` (override with `SOFTWARE_FACTORY_RUNS_DIR`), private to the user, and capped at 100.
 - Prompts, model runtime objects, and arbitrary metadata are excluded; only the selected provider/model identifier is retained, and common credential patterns are redacted from truncated error messages.

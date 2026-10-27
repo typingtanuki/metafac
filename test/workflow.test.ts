@@ -12,7 +12,6 @@ import { implementationPrompt } from "../src/workflow/actions/develop-feature.js
 import { subscribeToPiProgress } from "../src/workflow/actions/pi-progress.js";
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { bundledDocumentationRules, documentationReviewPrompt, documentationRules } from "../src/workflow/actions/update-documentation.js";
-import { updateDocumentationStep } from "../src/workflow/steps/code/update-documentation.js";
 import { createFindingBeadsAction } from "../src/workflow/actions/create-finding-beads.js";
 import { parseReviewFindings, reviewClosedBeadAction } from "../src/workflow/actions/review-closed-bead.js";
 import { parseClosedBeads } from "../src/workflow/actions/select-closed-bead.js";
@@ -28,12 +27,8 @@ import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDIN
 import { getPiModel, selectModelAction, type PiSelection } from "../src/workflow/actions/select-model.js";
 import { selectModelStep } from "../src/workflow/steps/triage/select-model.js";
 import { readOnlyReviewSessionOptions } from "../src/workflow/actions/review-session-options.js";
-import { pnpmWorkflow as featureWorkflow } from "../src/workflow/technology-workflows.js";
-import { javaGradleWorkflow, jestWorkflow, kmpGradleWorkflow, kotlinGradleWorkflow, npmWorkflow, pnpmWorkflow } from "../src/workflow/technology-workflows.js";
 import { createTechnologySteps } from "../src/integrations/technology-commands.js";
-import { availableWorkflows } from "../src/workflow/catalog.js";
-import { reviewWorkflow } from "../src/workflow/review-workflow.js";
-import { formatWorkflowGraph, formatWorkflowRunDetail, workflowChoices } from "../src/workflow/presentation.js";
+import { formatWorkflowGraph, formatWorkflowRunDetail } from "../src/workflow/presentation.js";
 import { runWorkflow } from "../src/workflow/runner.js";
 import { lookupWorkflowRun, persistWorkflowRun, recentWorkflowRuns } from "../src/workflow/run-store.js";
 import type { Workflow, WorkflowContext } from "../src/workflow/types.js";
@@ -117,12 +112,6 @@ test("documentation rules prefer docs/rules.md and fall back to bundled Diataxis
   }
 });
 
-test("feature workflow reviews documentation after implementation and before code review", () => {
-  const stepIndex = featureWorkflow.steps.findIndex((step) => step.name === updateDocumentationStep.name);
-  assert.ok(stepIndex > 0);
-  assert.equal(featureWorkflow.steps[stepIndex - 1]?.name, "Develop feature");
-  assert.equal(featureWorkflow.steps[stepIndex]?.next, "Review code quality");
-});
 
 test("documentation review covers the project, not only working-tree changes", () => {
   const prompt = documentationReviewPrompt("Project rules");
@@ -133,14 +122,6 @@ test("documentation review covers the project, not only working-tree changes", (
   assert.match(prompt, /Project rules/);
 });
 
-test("all feature workflows run the optional Lighthouse step after technology checks and before commit", () => {
-  for (const workflow of [javaGradleWorkflow, pnpmWorkflow, npmWorkflow, jestWorkflow, kotlinGradleWorkflow, kmpGradleWorkflow]) {
-    const auditIndex = workflow.steps.findIndex((step) => step.name === "Lighthouse audit");
-    assert.ok(auditIndex > 0, `${workflow.name} includes Lighthouse`);
-    assert.equal(workflow.steps[auditIndex - 1]?.next, "Lighthouse audit");
-    assert.equal(workflow.steps[auditIndex]?.next, "Commit feature");
-  }
-});
 
 test("implementation prompt identifies a stale verified source snapshot", () => {
   assert.match(implementationPrompt("Add feature", [], "", "The working tree changed."), /Source snapshot feedback:\nThe working tree changed\./);
@@ -331,25 +312,8 @@ test("action-collected workflow options are visible to later checks and actions"
   assert.deepEqual(seen, ["A feature", "A feature"]);
 });
 
-test("feature workflow routes rejected reviews back to development before commit", async () => {
-  const workflow = {
-    ...featureWorkflow,
-    startStep: "Develop feature",
-    initialMetadata: reviewMetadata(),
-    steps: featureWorkflow.steps.filter(({ name }) => ["Develop feature", "Update documentation", "Review code quality", "Review request compliance", "pnpm build", "pnpm tests", "Lighthouse audit", "Commit feature", "Close feature task"].includes(name)).map((step) => {
-      if (step.name === "Develop feature") return { ...step, action: { name: "Develop", description: "Stub development.", async execute(options: any) { options.context.metadata.set(QUALITY_REVIEW_SOURCE, "source"); } } };
-      if (step.name === "Update documentation") return { ...step, action: { name: "Update docs", description: "Stub documentation update.", execute() {} } };
-      if (step.name === "Review code quality") return { ...step, preExecutionGate: undefined, action: { name: "Reject review", description: "Rejects the feature.", async execute(options: any) { options.context.metadata.set(REVIEW_APPROVED, false); options.context.metadata.set(QUALITY_REVIEW_FEEDBACK, ["fix required"]); } } };
-      if (step.name === "Review request compliance") return { ...step, preExecutionGate: undefined, action: { name: "Unexpected request review", description: "Must not run.", execute() { assert.fail("request review should not run after quality rejection"); } } };
-      if (step.name === "pnpm build" || step.name === "pnpm tests" || step.name === "Lighthouse audit") return { ...step, action: { name: "Unexpected validation", description: "Must not run.", execute() { assert.fail("validation should not run after quality rejection"); } } };
-      if (step.name === "Close feature task") return { ...step, action: { name: "Unexpected close", description: "Must not run.", execute() { assert.fail("task close should not run after quality rejection"); } } };
-      return { ...step, action: { name: "Unexpected commit", description: "Must not run.", execute() { assert.fail("commit should not run after quality rejection"); } } };
-    }),
-  } as unknown as Workflow<{ prompt: string; repositoryPath: string }>;
-  await assert.rejects(runWorkflow(workflow, { prompt: "Add feature", repositoryPath: "/tmp" }), /exceeded 100 step executions/);
-});
 
-test("technology workflows expose explicit pipelines without project tool detection", async () => {
+test("technology command utilities invoke explicit technology commands without project-tool autodetection", async () => {
   const repositoryPath = await makeRepository();
   await writeFile(join(repositoryPath, "gradlew"), "");
   await writeFile(join(repositoryPath, "gradlew.bat"), "");
@@ -373,49 +337,11 @@ test("technology workflows expose explicit pipelines without project tool detect
       assert.equal(typeof context.metadata.get(VALIDATED_SOURCE), "string", technology);
     }
   } finally { await rm(repositoryPath, { recursive: true, force: true }); }
-  const workflows = [javaGradleWorkflow, pnpmWorkflow, npmWorkflow, jestWorkflow, kotlinGradleWorkflow, kmpGradleWorkflow];
-  assert.deepEqual(workflows.map(({ name }) => name), [
-    "Java Gradle workflow", "pnpm workflow", "npm workflow", "Jest workflow", "Kotlin Gradle workflow", "KMP Gradle workflow",
-  ]);
-  for (const workflow of workflows) {
-    const names = new Set(workflow.steps.map(({ name }) => name));
-    for (const step of workflow.steps) {
-      const targets = typeof step.next === "string" ? [step.next] : step.next ? [step.next.onPass, step.next.onFailure] : [];
-      for (const target of targets) assert.ok(names.has(target), `${workflow.name}: ${step.name} targets missing step ${target}`);
-    }
-  }
   const failedContext = testContext();
   await assert.rejects(async () => createTechnologySteps("npm", { run: async () => ({ exitCode: 1, stderr: "build broke" }) })[0]!.action!.execute({ context: failedContext, repositoryPath }), /npm build failed/);
   assert.equal(failedContext.metadata.has(VALIDATED_SOURCE), false);
 });
 
-test("feature workflow keeps developer and reviewer as distinct graph steps", () => {
-  assert.ok(featureWorkflow.name && featureWorkflow.description);
-  assert.deepEqual(featureWorkflow.initialMetadata?.get(QUALITY_REVIEW_FEEDBACK), []);
-  assert.deepEqual(featureWorkflow.initialMetadata?.get(REQUEST_REVIEW_FEEDBACK), []);
-  assert.deepEqual(featureWorkflow.steps.map(({ name }) => name), [
-    "Enter feature request", "Enter repository path", "Detect Beads", "Detect task tracker", "Check clean repository",
-    "Select developer model", "Select reviewer model", "Create feature task", "Develop feature", "Update documentation", "Review code quality", "Review request compliance", "pnpm build", "pnpm tests", "Lighthouse audit", "Commit feature", "Close feature task",
-  ]);
-  assert.ok(featureWorkflow.steps.every((step) => step.name && step.description));
-  const stepNames = new Set(featureWorkflow.steps.map(({ name }) => name));
-  for (const step of featureWorkflow.steps) {
-    const targets = typeof step.next === "string" ? [step.next] : step.next ? [step.next.onPass, step.next.onFailure] : [];
-    for (const target of targets) assert.ok(stepNames.has(target), `${step.name} targets missing step ${target}`);
-  }
-  const develop = featureWorkflow.steps.find((step) => step.name === "Develop feature")!;
-  assert.ok(develop.action);
-  const quality = featureWorkflow.steps.find((step) => step.name === "Review code quality")!;
-  const request = featureWorkflow.steps.find((step) => step.name === "Review request compliance")!;
-  const commit = featureWorkflow.steps.find((step) => step.name === "Commit feature")!;
-  assert.ok(commit.preExecutionSwitch);
-  assert.deepEqual(commit.next && typeof commit.next !== "string" ? [commit.next.onPass, commit.next.onFailure] : [], ["Close feature task", "Develop feature"]);
-  assert.equal(develop.next, "Update documentation");
-  assert.ok(quality.action && quality.postExecutionGate);
-  assert.deepEqual(quality.next && typeof quality.next !== "string" ? [quality.next.onPass, quality.next.onFailure] : [], ["Review request compliance", "Develop feature"]);
-  assert.ok(request.action && request.postExecutionGate);
-  assert.deepEqual(request.next && typeof request.next !== "string" ? [request.next.onPass, request.next.onFailure] : [], ["pnpm build", "Develop feature"]);
-});
 
 test("model selection steps store independent models by role identifier", async () => {
   const context = testContext();
@@ -440,15 +366,20 @@ test("review sessions allow only read tools and exclude MCP tools", () => {
   assert.ok(!readOnlyReviewSessionOptions.tools.some((tool) => ["bash", "edit", "write"].includes(tool)));
 });
 
-test("workflow chooser and preview display descriptions and graph routes", () => {
-  const [choice] = workflowChoices([featureWorkflow]);
-  assert.match(choice.name, /\u001b\[1mpnpm workflow\u001b\[22m/);
-  assert.equal(choice.description, featureWorkflow.description);
-  const graph = formatWorkflowGraph(featureWorkflow);
-  assert.ok(graph.includes("Enter feature request"));
-  assert.ok(graph.includes("Collects the requested feature"));
-  assert.ok(graph.includes("Next: Enter repository path"));
-  assert.ok(graph.includes("If Reviewer approved implementation passes: Review request compliance; otherwise: Develop feature"));
+test("workflow graph formatter displays steps and routes", () => {
+  const workflow: Workflow<object> = {
+    name: "Repository checks",
+    description: "Runs two explicit operations.",
+    startStep: "Inspect",
+    steps: [
+      { name: "Inspect", description: "Inspect the repository.", action: { name: "Inspect", description: "Inspect.", execute() {} }, next: "Validate" },
+      { name: "Validate", description: "Validate the result.", action: { name: "Validate", description: "Validate.", execute() {} } },
+    ],
+  };
+  const graph = formatWorkflowGraph(workflow);
+  assert.match(graph, /Repository checks/);
+  assert.match(graph, /Inspect the repository/);
+  assert.match(graph, /Next: Validate/);
 });
 
 test("workflow validates graph targets and bounds accidental graph cycles", async () => {
@@ -589,16 +520,6 @@ test("run detail displays sanitized attempts and references with manual recovery
   assert.ok(!detail.includes("run-detail-step-secret"));
   assert.ok(!detail.includes("do-not-display-this-prompt"));
 
-  const { stdout } = await execFileAsync(process.execPath, ["--import", "tsx", join(process.cwd(), "src", "index.ts"), "show", id], {
-    env: { ...process.env, SOFTWARE_FACTORY_RUNS_DIR: testRunsDirectory },
-  });
-  assert.match(stdout, /Run 00000000-0000-4000-8000-000000000001/);
-  assert.ok(!stdout.includes("do-not-display-this-prompt"));
-  const { stdout: metrics } = await execFileAsync(process.execPath, ["--import", "tsx", join(process.cwd(), "src", "index.ts"), "metrics", id], {
-    env: { ...process.env, SOFTWARE_FACTORY_RUNS_DIR: testRunsDirectory },
-  });
-  assert.match(metrics, /Metrics for run 00000000-0000-4000-8000-000000000001/);
-  assert.match(metrics, /failed: 1 \(100\.0%\)/);
 });
 
 test("run lookup distinguishes missing and corrupt records without accepting paths", async () => {
@@ -906,13 +827,6 @@ if (args.includes("close")) {
   }
 });
 
-test("review workflow is available alongside feature implementation", () => {
-  assert.ok(availableWorkflows.includes(reviewWorkflow));
-  assert.deepEqual(reviewWorkflow.steps.map(({ name }) => name), [
-    "Choose repository", "Choose closed bead", "Select reviewer model", "Review implementation", "Approve findings", "Create finding beads",
-  ]);
-  assert.ok(reviewWorkflow.steps.at(-1)?.preExecutionSwitch);
-});
 
 test("Beads checks and actions use repository-scoped commands and metadata", { skip: process.platform === "win32" ? "POSIX bd fixture is not executable on Windows" : false }, async () => {
   const path = await mkdtemp(join(tmpdir(), "fake-bd-"));

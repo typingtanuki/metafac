@@ -4,7 +4,7 @@ This project uses **bd** (beads) for issue tracking. Run `bd prime` for full wor
 
 ## Workflow reference documentation
 
-Keep `docs/reference/index.md` and its linked workflow/step reference pages up to date whenever adding, removing, renaming, or changing a registered workflow or step. Ensure the catalog matches `src/workflow/catalog.ts` and graph composition, and each detail page documents behavior, requirements, and parameters. Keep declarations in the matching lifecycle category under `src/workflow/steps/` (`signal`, `triage`, `code`, or `release`) and update category references when the organization changes. Update docs in the same change as code; verify links and run relevant tests.
+Keep `docs/reference/index.md` and its linked utility and workflow-sample pages current when public exports, reusable steps, or their contracts change. Metafac has no registered workflow catalog; document reusable operations and caller-owned workflow samples separately. Keep declarations in the matching lifecycle category under `src/workflow/steps/` (`signal`, `triage`, `code`, or `release`) and update category references when the organization changes. Update docs in the same change as code; verify links and run relevant tests.
 
 > **Architecture in one line:** Issues live in a local Dolt database
 > (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a
@@ -131,5 +131,5 @@ bd prime                # Refresh Beads context
 <!-- END BEADS CODEX SETUP -->
 
 <!-- BEGIN METAFAC MANAGED INSTRUCTIONS -->
-Use the metafac-workflow-author skill for workflow creation and the metafac skill for general tool guidance. Run metafac prime to inspect the available workflow patterns, steps, and utilities before writing TypeScript. Reuse existing exports, then validate the workflow using the repository's checks.
+Use the metafac skill for focused utility guidance and the metafac-workflow-author skill only when caller-owned workflow composition is useful. Inspect relevant package exports and documentation samples; there is no metafac CLI or built-in workflow catalog.
 <!-- END METAFAC MANAGED INSTRUCTIONS -->

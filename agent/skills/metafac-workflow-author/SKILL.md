@@ -1,49 +1,34 @@
 ---
 name: metafac-workflow-author
-description: Create and validate repository-specific TypeScript workflow graphs with metafac's installed steps and integrations.
+description: Compose caller-owned TypeScript workflow graphs from Metafac utilities when an LLM task needs explicit sequencing.
 ---
 
-# Author a repository-specific metafac workflow
+# Compose a caller-owned workflow
 
-Use this skill when the user asks you to create or adapt a workflow in this repository. Turn the request into a small, typed TypeScript graph that reuses the installed metafac API rather than duplicating existing actions, checks, or integrations.
+Use this skill only when the task benefits from sequencing multiple utilities. Metafac ships no CLI, built-in workflow catalog, or task-specific graph. Prefer a direct utility API when it fully serves the task.
 
-## Before writing
+## Before composing
 
-1. Read the repository's `AGENTS.md` and other applicable instructions.
-2. Run `metafac init` if metafac is not installed as a local dev dependency or its agent skill is missing. Resolve any dependency conflict rather than replacing an existing package declaration silently.
-3. Run `metafac prime`. Treat its registered workflow/step list and package subpaths as the source of truth; inspect relevant exports and `.d.ts` types before choosing imports.
-4. Inspect the closest repository workflow or example. Clarify requirements only when the request leaves an important choice (especially side effects, credentials, or destructive operations) unresolved.
+1. Read the caller repository's instructions and requirements.
+2. Inspect the relevant exports and declarations under `metafac/workflow/*` and `metafac/integrations/*`.
+3. Read the [feature workflow](../../../docs/reference/workflows/feature-workflows.md) or [closed-bead review](../../../docs/reference/workflows/review-closed-bead.md) sample only when it matches the task.
+4. Identify side effects, credentials, error handling, and which values must flow between operations.
 
-## Create the TypeScript module
+## Compose locally
 
-Place the file in the repository's existing workflow/convention directory, or use `workflows/<short-name>.ts` if there is none. Export one named `workflow` object. Import types, steps, and helpers through the `metafac/...` package subpaths shown by `metafac prime`. Make the same TypeScript file directly executable: add an entry-point guard comparing `import.meta.url` with the URL for `process.argv[1]`, and call `runWorkflow(workflow, { repositoryPath: process.cwd() })` only when they match. This lets users run it with `pnpm exec tsx <workflow.ts>` and keeps `metafac check` safe to import it. Do not require a separate launcher or package script unless requested.
-
-A workflow is a directed graph of named steps. Give each step one responsibility and explicit transitions. Use pure checks for gates/routing, actions for side effects and metadata writes, and only add options needed by the requested behavior. Reuse an existing step/action/check whenever it fits; do not register a repository-specific workflow in metafac's built-in catalog.
-
-Minimal shape (replace the example action with the relevant export for the user's request):
+Place a workflow in the caller's repository and export a typed `Workflow<Options>`. Import the generic contract and runner:
 
 ```ts
 import type { Workflow } from "metafac/workflow/types";
-import { collectSystemResourcesAction } from "metafac/integrations/system-resources";
-
-export const workflow: Workflow<object> = {
-  name: "Inspect host resources",
-  description: "Collects a read-only host resource snapshot.",
-  startStep: "Collect resources",
-  steps: [{
-    name: "Collect resources",
-    description: "Record current host CPU, memory, and uptime information.",
-    action: collectSystemResourcesAction,
-  }],
-};
+import { runWorkflow } from "metafac/workflow/runner";
 ```
 
-For conditional routing, set `next` to `{ check, onPass, onFailure }`; both targets must exist. Any step that reads metadata must follow the step that writes it. Bound cycles with a gate or `maxStepExecutions`. Keep module top-level code declarative: `metafac check` imports and evaluates the module, so do not perform workflow side effects at import time.
+Each step should have one purpose, explicit transitions, and a minimal options type. Checks are pure; actions perform effects and update context. A conditional edge uses `{ check, onPass, onFailure }`. Every target must exist, metadata consumers must follow producers, and retry cycles must be bounded.
 
-## Validate and run
+Do not copy Metafac integration code into the workflow. Import its exported utility instead. Keep top-level workflow module initialization free of side effects; execute only when the caller explicitly chooses to run the graph.
 
-1. Run `metafac check workflows/<short-name>.ts`. This loads the module and validates the graph without executing steps. Only check trusted code because module imports and top-level statements still execute.
-2. Run the repository's TypeScript check/build/tests when available; `metafac check` validates graph structure, not static TypeScript types.
-3. Verify direct execution works with `pnpm exec tsx workflows/<short-name>.ts` (do not run it unless the user requested execution). `metafac run workflows/<short-name>.ts` remains an optional alternative; the generated file itself must not depend on that separate launcher.
+## Validate
 
-The local `metafac` dev dependency currently links to the installation checkout. It is intentionally machine-local; on another machine, run `metafac init` to refresh the link before typechecking or running the workflow. Do not silently replace a different metafac dependency or publish a repository-specific workflow.
+Run the caller repository's typecheck, tests, and build. Exercise the graph with isolated temporary repositories and injected commands/requests for external services. Review actions for destructive operations and confirm authorization before running them.
+
+There is no `metafac init`, `prime`, `check`, or `run` CLI. Do not register task-specific workflows in Metafac. These workflows belong to the calling agent and should be documented there when they become reusable.

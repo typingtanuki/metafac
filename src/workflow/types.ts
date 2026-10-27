@@ -75,4 +75,3 @@ export type Workflow<T extends object> = {
   initialMetadata?: ReadonlyMap<string, unknown>;
 };
 
-export type RegisteredWorkflow = Workflow<any>;

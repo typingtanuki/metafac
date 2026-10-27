@@ -1,57 +1,51 @@
-# Software Factory
+# Metafac
 
-A TypeScript command-line tool with interactive repository workflows: implement a feature from a request, or review a closed Beads issue against the current implementation and open follow-up beads for gaps.
+Metafac is a TypeScript utility library for coding agents. It provides reusable repository, Git, task-tracker, diagnostics, validation, security, and workflow-composition APIs. It does not ship a CLI or built-in workflows; LLMs compose only the utilities needed for a task.
 
-## Quick start
+## Use the utilities
 
-```sh
-pnpm install
-pnpm start
+Install the package in the agent's project and import a focused integration:
+
+```ts
+import { runConfiguredLighthouse } from "metafac/integrations/lighthouse";
+
+const repositoryPath = process.cwd();
+const result = await runConfiguredLighthouse(repositoryPath);
 ```
 
-The CLI first lets you choose an explicit technology workflow and review its step graph, then collects its inputs and offers model selection for the workflow's LLM roles. Feature workflows are available for Java/Gradle, Kotlin/Gradle, Kotlin Multiplatform/Gradle, pnpm, npm, and Jest; each runs only its declared build and test commands, without detecting tooling. For a mixed-stack repository, run each technology workflow separately. Inspect runs with `pnpm start -- history`, view one with `pnpm start -- show <run-id>`, or report outcomes and retry/duration metrics with `pnpm start -- metrics`. See the [first-feature tutorial](docs/tutorials/first-feature.md).
+Package subpaths are grouped under `metafac/integrations/*` and `metafac/workflow/*`. Integrations perform bounded operations and return typed results. Workflow types, steps, actions, checks, and `runWorkflow` are available when a task needs an explicit sequence; there is no default workflow selector or catalog.
 
 ## Documentation
 
-### Tutorials
-- [Build your first feature](docs/tutorials/first-feature.md)
-
-### How-to guides
-- [Initialize a repository](docs/how-to-guides/initialize-metafac-repository.md).
-- [Run a configured metafac workflow](docs/how-to-guides/run-metafac-workflow.md).
-- [Run a feature workflow](docs/how-to-guides/run-a-feature-workflow.md) — written for both people and coding agents; the agent skill is at [`.agents/skills/software-factory/SKILL.md`](.agents/skills/software-factory/SKILL.md).
-- [Review implementation against a closed bead](docs/how-to-guides/review-closed-bead.md).
+### Tutorials and how-to guides
+- [Compose workflows from utilities](docs/how-to-guides/compose-workflows.md).
 - [Add a workflow step](docs/how-to-guides/add-a-workflow-step.md).
-- [Compose repository-specific and built-in workflows](docs/how-to-guides/compose-workflows.md).
 - [Write a pure check](docs/how-to-guides/write-pure-checks.md).
 - [Write a workflow action](docs/how-to-guides/write-workflow-actions.md).
-- [Use provider-neutral task-tracker steps](docs/how-to-guides/use-task-tracker-steps.md).
-- [Use provider-neutral pull-request steps](docs/how-to-guides/use-pull-request-steps.md).
-- [Use safe Git workflow steps](docs/how-to-guides/use-git-workflow-steps.md).
-- [Use project-aware linter steps](docs/how-to-guides/use-linter-steps.md).
-- [Add static-analysis workflow steps](docs/how-to-guides/use-static-analysis.md).
-- [Use project-aware unit-test steps](docs/how-to-guides/use-unit-test-steps.md).
-- [Use project-aware compiler steps](docs/how-to-guides/use-compiler-steps.md).
-- [Use dependency security scanning](docs/how-to-guides/use-security-scan-steps.md).
-- [Use container build and test checks](docs/how-to-guides/use-container-checks.md).
-- [Use Lighthouse web quality audits](docs/how-to-guides/use-lighthouse.md).
+- [Use task-tracker steps](docs/how-to-guides/use-task-tracker-steps.md).
+- [Use pull-request steps](docs/how-to-guides/use-pull-request-steps.md).
+- [Use Git workflow steps](docs/how-to-guides/use-git-workflow-steps.md).
+- [Use linter steps](docs/how-to-guides/use-linter-steps.md).
+- [Use static analysis](docs/how-to-guides/use-static-analysis.md).
+- [Use unit-test steps](docs/how-to-guides/use-unit-test-steps.md).
+- [Use compiler steps](docs/how-to-guides/use-compiler-steps.md).
+- [Use security scanning](docs/how-to-guides/use-security-scan-steps.md).
+- [Use container checks](docs/how-to-guides/use-container-checks.md).
+- [Use Lighthouse audits](docs/how-to-guides/use-lighthouse.md).
 
 ### Reference
-- [Repository configuration](docs/reference/metafac-config.md).
-- [CLI and workflow reference](docs/reference/cli-and-workflow.md)
-- [Workflow and step catalog](docs/reference/index.md) — registered workflows, step summaries, and detailed references.
-- [Supported platforms and integration behavior](docs/reference/platform-support.md)
+- [Utility and workflow sample reference](docs/reference/index.md).
+- [Library API](docs/reference/library-api.md).
+- [Platform support](docs/reference/platform-support.md).
+- [Feature workflow sample](docs/reference/workflows/feature-workflows.md).
+- [Closed-bead review sample](docs/reference/workflows/review-closed-bead.md).
 
 ### Explanation
-- [Architecture and design](docs/explanation/architecture.md)
-
-### Project planning and history
-- [Roadmap](docs/ROADMAP.md)
-- [Release notes](docs/RELEASE_NOTES.md)
+- [Architecture and design](docs/explanation/architecture.md).
 
 ## Development
 
-Software Factory is currently run from a local source checkout; it is not published to a package registry. pnpm is the supported package manager; `pnpm-lock.yaml` is the canonical dependency lockfile. After `pnpm setup` has added pnpm's global bin directory to `PATH`, run `pnpm run deploy:local` to rebuild `dist/` and install this checkout into global scope as `metafac`. If you linked an older checkout under the package name `software-factory`, remove that old link once with `pnpm remove --global software-factory`; remove the current global installation with `pnpm remove --global metafac` when finished.
+pnpm is the supported package manager. The package exposes typed subpath exports and is currently private.
 
 ```sh
 pnpm install

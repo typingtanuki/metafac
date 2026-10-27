@@ -1,7 +1,7 @@
 # Roadmap
 
 Proposed work, in alphabetical order:
-
+- [Metafac plugin system](PLUGIN_SYSTEM_ROADMAP.md) — third-party steps/checks, package installation, trust, and generated agent context.
 
 These are proposals, not release commitments. Completed or superseded work should be removed from this list and recorded in `docs/RELEASE_NOTES.md` when appropriate.
 

@@ -5,7 +5,7 @@ description: Use Metafac's typed repository, Git, diagnostics, validation, secur
 
 # Metafac utilities
 
-Metafac provides a TypeScript utility library and a CLI for managing trusted project-local plugins. It has no default workflow catalog. Import focused APIs from `metafac/integrations/*` or `metafac/workflow/*`; use the CLI for plugin lifecycle and capability discovery.
+Metafac provides a TypeScript utility library and a CLI for repository setup, trusted project-local plugin management, and capability discovery. It has no default workflow catalog. Import focused APIs from `metafac/integrations/*` or `metafac/workflow/*`; use the CLI for setup and plugin lifecycle.
 
 Before use, inspect the exported symbols and types for the selected module. Prefer one bounded utility call over composing a workflow when a direct integration suffices. Follow its documented input, side-effect, credential, timeout, and result contracts.
 
@@ -17,4 +17,4 @@ Use `metafac prime` to discover installed plugin capabilities before selecting o
 
 Select a namespaced entry ID from prime output, inspect its input/result schemas and effects, and use a host that validates both values and independently authorizes effects. Prime describes capabilities; it is not an invocation command.
 
-Use `metafac install <canonical-package-name>`, `metafac list`, `metafac update --plugins`, and `metafac remove <canonical-package-name>` to manage project-local plugins. Install and update require explicit user trust; `--trust` is only for authorized non-interactive use. Skills contain generic selection and safety guidance, not an inventory of plugin entries.
+Run `metafac init` inside a Git repository to install the local package dependency, generic skills, and managed `AGENTS.md` guidance. It does not create workflow configuration. Use `metafac install <canonical-package-name>`, `metafac list`, `metafac update --plugins`, and `metafac remove <canonical-package-name>` to manage project-local plugins. Install and update require explicit user trust; `--trust` is only for authorized non-interactive use. Skills contain generic selection and safety guidance, not an inventory of plugin entries.

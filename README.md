@@ -28,6 +28,16 @@ metafac remove @acme/metafac-plugin-example
 
 Install and update show package identity, integrity, declared effects, credentials, and tool requirements, then require explicit trust. `--trust` is an explicit non-interactive consent flag; do not use it without user authorization. `metafac prime` builds current capability context from trusted, API-compatible plugin descriptions; it does not run operations.
 
+## Initialize a repository
+
+From inside a Git repository, run:
+
+```sh
+metafac init
+```
+
+This installs the current Metafac package as a local development dependency, copies the `metafac` and `metafac-workflow-author` skills into `.agents/skills/`, and adds a managed guidance block to `AGENTS.md` while preserving other instructions. It does not create workflow configuration or select a workflow.
+
 ## Documentation
 
 ### Tutorials and how-to guides
@@ -64,7 +74,7 @@ Install and update show package identity, integrity, declared effects, credentia
 
 ## Development
 
-pnpm is the supported package manager. The package exposes typed subpath exports and is currently private.
+pnpm is the supported package manager. The package exposes typed subpath exports and is currently private. Run `pnpm run deploy:local` to rebuild the package and install this checkout into pnpm's global space as `metafac`. Remove that global install with `pnpm remove --global metafac`.
 
 ```sh
 pnpm install

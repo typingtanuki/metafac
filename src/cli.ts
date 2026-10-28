@@ -3,10 +3,12 @@ import { confirm } from "@inquirer/prompts";
 import { installPlugin, listPlugins, removePlugin, updatePlugins } from "./plugins/manager.js";
 import type { RegistryPluginSummary } from "./plugins/registry.js";
 import { buildPrimeReport, renderPrimeJson, renderPrimeMarkdown } from "./plugins/prime.js";
+import { initializeRepository } from "./cli/init.js";
 
 const usage = `Usage: metafac <command>
 
 Commands:
+  init
   install <canonical-package-name[@exact-version]> [--trust]
   list
   update --plugins [--trust]
@@ -27,6 +29,13 @@ async function main(args: string[]): Promise<void> {
   const [command, ...rest] = args;
   if (!command || command === "help" || command === "--help" || command === "-h") {
     console.log(usage);
+    return;
+  }
+
+  if (command === "init") {
+    if (rest.length) throw new Error(`init accepts no arguments\n\n${usage}`);
+    const result = await initializeRepository();
+    console.log(`Initialized metafac agent guidance in ${result.repositoryPath}; installed skills: ${result.skills.join(", ")}${result.dependencyInstalled ? "; metafac local dev dependency ensured" : ""}.`);
     return;
   }
 

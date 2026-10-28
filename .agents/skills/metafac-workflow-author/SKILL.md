@@ -5,7 +5,7 @@ description: Compose caller-owned TypeScript workflow graphs from Metafac utilit
 
 # Compose a caller-owned workflow
 
-Use this skill only when the task benefits from sequencing multiple utilities. Metafac ships no CLI, built-in workflow catalog, or task-specific graph. Prefer a direct utility API when it fully serves the task.
+Use this skill only when the task benefits from sequencing multiple utilities. Metafac's CLI manages plugins and generates trusted plugin capability context; it does not select or execute a default workflow. Prefer a direct utility API when it fully serves the task.
 
 ## Before composing
 
@@ -23,13 +23,13 @@ import type { Workflow } from "metafac/workflow/types";
 import { runWorkflow } from "metafac/workflow/runner";
 ```
 
-Each step should have one purpose, explicit transitions, and a minimal options type. Checks are pure; actions perform effects and update context. A conditional edge uses `{ check, onPass, onFailure }`. Every target must exist, metadata consumers must follow producers, and retry cycles must be bounded.
+Each workflow `Step` is a graph node; executable `Action`s and `Check`s use the same contract as plugin entries: stable `id`, Zod `inputSchema` and `contextSchema`, synchronous `describe()` metadata, and `run(input, context, runtime?)` or `evaluate(input, context)`. Input schemas describe workflow inputs; context schemas describe metadata values. Add concise `.describe()` text to each schema root and property, explaining accepted values, formats, units, and metadata sources; generated JSON Schema preserves these details for agent-facing context. Actions update workflow metadata through `runtime.workflowContext`; checks are pure. A conditional edge uses `{ check, onPass, onFailure }`. Every target must exist, metadata consumers must follow producers, and retry cycles must be bounded.
 
 Do not copy Metafac integration code into the workflow. Import its exported utility instead. Keep top-level workflow module initialization free of side effects; execute only when the caller explicitly chooses to run the graph.
 
 ## Keep steps, checks, and tool APIs independently usable
 
-When adding a step or check, put its behavior in an exported operation with explicit serializable inputs and a stable structured result. Keep workflow context and metadata in a thin adapter. A small CLI wrapper must be able to call the same operation directly; the wrapper owns formatting and process exit codes. Checks must expose a pure evaluator that can run without workflow metadata, prompts, or I/O.
+When adding a step or check, put its behavior in an exported operation with explicit serializable inputs and a stable structured result. Keep the workflow graph node as composition and context/runtime access in the thin executable adapter. A small CLI wrapper must be able to call the same operation directly; the wrapper owns formatting and process exit codes. Checks must expose a pure evaluator that can run without workflow orchestration, prompts, or I/O; declare required metadata values in its context schema.
 
 For LLM tool boundaries, publish input and result JSON Schemas with the TypeScript API, side-effect class, and credential requirements. Update `agentToolContracts` in `metafac/integrations/tool-contracts` for new agent-facing operations. Validate tool arguments before dispatch, but keep authorization in the host and repeat security-sensitive validation in the operation.
 
@@ -39,4 +39,4 @@ When a task needs API discovery, use the [capability index](../../../docs/refere
 
 Run the caller repository's typecheck, tests, and build. Exercise the graph with isolated temporary repositories and injected commands/requests for external services. Review actions for destructive operations and confirm authorization before running them.
 
-There is no `metafac init`, `prime`, `check`, or `run` CLI in this package. A globally installed command may come from an older installation; do not treat its `prime` output as current guidance. Do not register task-specific workflows in Metafac. These workflows belong to the calling agent and should be documented there when they become reusable.
+`metafac init` prepares a repository by adding the local Metafac development dependency, installing the generic skills, and appending managed `AGENTS.md` guidance. It does not create workflow configuration. There is no `metafac check` or `metafac run` workflow CLI. `metafac prime` describes trusted compatible plugins; it does not execute plugin operations or caller-owned workflows. A globally installed command may be older; verify its version and commands. Do not register task-specific workflows in Metafac. Reusable workflows belong to the calling agent.

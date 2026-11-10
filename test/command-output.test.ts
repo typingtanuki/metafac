@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { runLoggedCommand } from "../src/integrations/command-output.js";
+import { runGradleTests } from "../src/integrations/gradle-tests.js";
+import { createRunGradleTestsAction } from "../src/workflow/actions/gradle-tests.js";
+
+async function project(): Promise<string> { return mkdtemp(join(tmpdir(), "metafac-command-output-")); }
+async function captureStdout<T>(action: () => Promise<T>): Promise<{ value: T; output: string }> {
+  let output = "";
+  const originalWrite = process.stdout.write;
+  process.stdout.write = ((chunk: string | Uint8Array) => { output += chunk.toString(); return true; }) as typeof process.stdout.write;
+  try { return { value: await action(), output }; }
+  finally { process.stdout.write = originalWrite; }
+}
+
+test("command output is redirected to a file and only the requested tail is reported", async () => {
+  const root = await project();
+  const outputFiles: string[] = [];
+  try {
+    const captured = await captureStdout(() => runLoggedCommand({
+      file: process.execPath,
+      args: ["-e", "console.log('first'); console.error('second'); console.log('third')"],
+      cwd: root,
+      tailLines: 2,
+    }));
+    const result = captured.value;
+    outputFiles.push(result.outputFile);
+    const fullOutput = await readFile(result.outputFile, "utf8");
+    assert.equal(result.exitCode, 0);
+    assert.equal(result.lineCount, 3);
+    assert.equal(result.tail.length, 2);
+    assert.match(fullOutput, /first/);
+    assert.match(fullOutput, /second/);
+    assert.match(fullOutput, /third/);
+    assert.ok(result.outputFile.startsWith(tmpdir()));
+    assert.match(captured.output, /second\nthird\nFull output: .* \(3 lines\)\. Exit code: 0\n/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await Promise.all(outputFiles.map((file) => rm(dirname(file), { recursive: true, force: true })));
+  }
+});
+
+test("command runner defaults to the last thirty lines and preserves failing exit status", async () => {
+  const root = await project();
+  const outputFiles: string[] = [];
+  try {
+    const output = Array.from({ length: 31 }, (_, index) => `line-${index}`).join("\n");
+    const captured = await captureStdout(() => runLoggedCommand({ file: process.execPath, args: ["-e", `process.stdout.write(${JSON.stringify(output)})`], cwd: root }));
+    const result = captured.value;
+    outputFiles.push(result.outputFile);
+    assert.ok(captured.output.startsWith("line-1\n"));
+    assert.match(captured.output, /Full output: .* \(31 lines\)\. Exit code: 0/);
+    assert.equal(result.exitCode, 0);
+    assert.equal(result.lineCount, 31);
+    assert.equal(result.tail.length, 30);
+    assert.equal(result.tail[0], "line-1");
+    assert.equal(result.tail.at(-1), "line-30");
+
+    const failedOutput = await captureStdout(() => runLoggedCommand({ file: process.execPath, args: ["-e", "console.error('failure marker'); process.exitCode = 7"], cwd: root, tailLines: 1 }));
+    const failed = failedOutput.value;
+    outputFiles.push(failed.outputFile);
+    assert.match(failedOutput.output, /failure marker\nFull output: .* \(1 lines\)\. Exit code: 7/);
+    assert.equal(failed.exitCode, 7);
+    assert.equal(failed.lineCount, 1);
+    assert.deepEqual(failed.tail, ["failure marker"]);
+    assert.match(await readFile(failed.outputFile, "utf8"), /failure marker/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await Promise.all(outputFiles.map((file) => rm(dirname(file), { recursive: true, force: true })));
+  }
+});
+
+test("Gradle tests prefer the project wrapper and retain the requested output limit", async () => {
+  const root = await project();
+  try {
+    await writeFile(join(root, process.platform === "win32" ? "gradlew.bat" : "gradlew"), "");
+    const result = await runGradleTests({ projectPath: root, tailLines: 5 }, { run: async (options) => {
+      assert.equal(options.file, process.platform === "win32" ? process.env.ComSpec ?? "cmd.exe" : "./gradlew");
+      assert.deepEqual(options.args, process.platform === "win32" ? ["/d", "/s", "/c", '"gradlew.bat test"'] : ["test"]);
+      assert.equal(options.cwd, root);
+      assert.equal(options.tailLines, 5);
+      return { exitCode: 0, outputFile: join(root, "output.log"), lineCount: 1, tail: ["passed"] };
+    } });
+    assert.equal(result.exitCode, 0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("Gradle workflow action fails on nonzero exit and points to the full log", async () => {
+  const root = await project();
+  const action = createRunGradleTestsAction({ run: async () => ({ exitCode: 9, outputFile: join(root, "output.log"), lineCount: 12, tail: ["failed"] }) });
+
+  try {
+    await assert.rejects(Promise.resolve(action.run({ projectPath: root }, {})), /Gradle tests failed \(exit code 9\).*output\.log \(12 lines\)/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+test("Gradle step logs a bounded summary and fails when its wrapper exits nonzero", { skip: process.platform === "win32" }, async () => {
+  const root = await project();
+  const wrapper = join(root, "gradlew");
+  let printed = "";
+  try {
+    await writeFile(wrapper, "#!/usr/bin/env node\nconsole.log('Gradle stdout');\nconsole.error('Gradle stderr');\nprocess.exitCode = 4;\n", { mode: 0o755 });
+    const action = createRunGradleTestsAction();
+    const captured = await captureStdout(async () => {
+      await assert.rejects(Promise.resolve(action.run({ projectPath: root }, {})), /Gradle tests failed \(exit code 4\)/);
+    });
+    printed = captured.output;
+    assert.match(printed, /Gradle stdout\nGradle stderr\nFull output: .* \(2 lines\)\. Exit code: 4/);
+  } finally {
+    const outputFile = printed.match(/Full output: (.+) \(2 lines\)\. Exit code: 4/)?.[1];
+    if (outputFile) await rm(dirname(outputFile), { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
+  }
+});

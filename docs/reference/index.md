@@ -40,6 +40,8 @@ Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `
 | code | Review code quality | Reviews implementation quality. | [Reference](steps/review-code-quality.md) |
 | code | Review request compliance | Checks whether an implementation satisfies its request. | [Reference](steps/review-request-compliance.md) |
 | code | Lighthouse audit | Optionally audits a configured web application. | [Reference](steps/lighthouse-audit.md) |
+| code | Run Gradle tests | Runs Gradle tests with bounded console output and a retained full log. | [Reference](steps/run-gradle-tests.md) |
+| code | Run Node package scripts | Runs test, build, and lint with a selected package manager and bounded output. | [Reference](../how-to-guides/use-node-package-manager-steps.md) |
 | release | Commit feature | Commits target-repository changes. | [Reference](steps/commit-feature.md) |
 | triage | Close feature task | Closes a task after a commit. | [Reference](steps/close-feature-task.md) |
 | code | Choose repository | Selects a repository for a review. | [Reference](steps/choose-review-repository.md) |
@@ -54,7 +56,8 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 
 | Category | Adapters | Purpose | Reference |
 | --- | --- | --- | --- |
-| code | Compiler, linter, unit-test, project-validation steps | Compose direct verification operations as build/validation steps. | [Compiler](../how-to-guides/use-compiler-steps.md), [linter](../how-to-guides/use-linter-steps.md), [unit test](../how-to-guides/use-unit-test-steps.md); [project validation adapter](../../src/workflow/steps/code/project-validation.ts). |
+| code | Gradle-test, compiler, linter, unit-test, project-validation steps | Run Gradle tests with bounded console output and a retained full log; compose direct verification operations. | [Gradle tests](steps/run-gradle-tests.md), [compiler](../how-to-guides/use-compiler-steps.md), [linter](../how-to-guides/use-linter-steps.md), [unit test](../how-to-guides/use-unit-test-steps.md); [project validation adapter](../../src/workflow/steps/code/project-validation.ts). |
+| code | Node package manager steps | Create caller-owned test, build, and lint steps for `npm`, `pnpm`, `yarn`, or `bun`. | [Usage guide](../how-to-guides/use-node-package-manager-steps.md); [direct API](../../src/integrations/node-package-manager.ts). |
 | code | Technology command and static-analysis step factories | Create caller-owned steps for explicit build/test commands or an analyzer. | [Technology command contract](technology-commands.md), [static analysis](../how-to-guides/use-static-analysis.md). |
 | signal | Host, network, and system-resource actions, checks, and steps | Collect local diagnostics and gate on structured results. | [Host adapters](../../src/workflow/actions/host-diagnostics.ts), [network adapters](../../src/workflow/actions/network-diagnostics.ts), [resource adapters](../../src/workflow/actions/system-resources.ts); [direct capability contracts](capabilities.md). |
 | triage | Task-tracker actions and steps | Create, read, or close provider-neutral work items. | [Task tracker guide](../how-to-guides/use-task-tracker-steps.md). |
@@ -72,6 +75,9 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [GitHub issue, pull-request, review, and Actions context](../how-to-guides/use-github-context.md)
 - [Linters](../how-to-guides/use-linter-steps.md)
 - [Unit tests](../how-to-guides/use-unit-test-steps.md)
+- [Run Gradle tests with bounded output](../how-to-guides/use-gradle-test-step.md)
+- [Run commands with retained output logs](../how-to-guides/run-logged-command.md)
+- [Node package manager scripts with bounded output](../how-to-guides/use-node-package-manager-steps.md)
 - [Static analysis](../how-to-guides/use-static-analysis.md)
 - [Security scanning](../how-to-guides/use-security-scan-steps.md)
 - [Container checks](../how-to-guides/use-container-checks.md)

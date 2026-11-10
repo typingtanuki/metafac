@@ -51,6 +51,8 @@ This installs the current Metafac package as a local development dependency, cop
 - [Use linter steps](docs/how-to-guides/use-linter-steps.md).
 - [Use static analysis](docs/how-to-guides/use-static-analysis.md).
 - [Use unit-test steps](docs/how-to-guides/use-unit-test-steps.md).
+- [Use the Gradle test step](docs/how-to-guides/use-gradle-test-step.md).
+- [Run commands with retained output logs](docs/how-to-guides/run-logged-command.md).
 - [Use compiler steps](docs/how-to-guides/use-compiler-steps.md).
 - [Use security scanning](docs/how-to-guides/use-security-scan-steps.md).
 - [Use container checks](docs/how-to-guides/use-container-checks.md).

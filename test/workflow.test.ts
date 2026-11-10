@@ -28,7 +28,7 @@ import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDIN
 import { getPiModel, selectModelAction, type PiSelection } from "../src/workflow/actions/select-model.js";
 import { selectModelStep } from "../src/workflow/steps/triage/select-model.js";
 import { readOnlyReviewSessionOptions } from "../src/workflow/actions/review-session-options.js";
-import { createTechnologySteps } from "../src/workflow/steps/code/technology-commands.js";
+import { createGradleStep, createTechnologySteps } from "../src/workflow/steps/code/technology-commands.js";
 import { formatWorkflowGraph, formatWorkflowRunDetail } from "../src/workflow/presentation.js";
 import { runWorkflow } from "../src/workflow/runner.js";
 import { checkpointWorkflowRun, lookupWorkflowRun, persistWorkflowRun, recentWorkflowRuns } from "../src/workflow/run-store.js";
@@ -475,6 +475,37 @@ test("technology command utilities invoke explicit technology commands without p
   const failedContext = testContext();
   await assert.rejects(async () => invokeAction(createTechnologySteps("npm", { run: async () => ({ exitCode: 1, stderr: "build broke" }) })[0]!.action!, { repositoryPath }, failedContext), /npm build failed/);
   assert.equal(failedContext.metadata.has(VALIDATED_SOURCE), false);
+});
+
+test("generic Gradle task step runs the requested action through the project wrapper", async () => {
+  const repositoryPath = await makeRepository();
+  await writeFile(join(repositoryPath, "gradlew"), "");
+  await writeFile(join(repositoryPath, "gradlew.bat"), "");
+  try {
+    const called: [string, string[], string][] = [];
+    const step = createGradleStep(":app:assembleDebug", {
+      run: async (file, args, cwd) => {
+        called.push([file, args, cwd]);
+        return { exitCode: 0 };
+      },
+    });
+    const context = testContext();
+    await invokeAction(step.action!, { repositoryPath }, context);
+    assert.equal(step.name, "Gradle :app:assembleDebug");
+    assert.deepEqual(called, [[process.platform === "win32" ? "gradlew.bat" : "./gradlew", [":app:assembleDebug"], repositoryPath]]);
+    assert.equal(typeof context.metadata.get(VALIDATED_SOURCE), "string");
+
+    const invalidStep = createGradleStep("assemble && echo unsafe", {
+      run: async (file, args, cwd) => {
+        called.push([file, args, cwd]);
+        return { exitCode: 0 };
+      },
+    });
+    await assert.rejects(async () => invokeAction(invalidStep.action!, { repositoryPath }, context), /Gradle action must be a task name/);
+    assert.equal(called.length, 1);
+  } finally {
+    await rm(repositoryPath, { recursive: true, force: true });
+  }
 });
 
 

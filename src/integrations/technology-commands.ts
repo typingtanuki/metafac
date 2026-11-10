@@ -4,15 +4,16 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
-export type TechnologyCommand = { name: string; description: string; create: (root: string) => Promise<{ file: string; args: string[] }> };
+export type TechnologyCommand = { name: string; description: string; gradleAction?: string; create: (root: string) => Promise<{ file: string; args: string[] }> };
 export type TechnologyCommandRuntime = { run?: (file: string, args: string[], cwd: string) => Promise<{ exitCode: number; stdout?: string; stderr?: string }> };
 type Command = { file: string; args: string[] };
 
 async function exists(path: string): Promise<boolean> { try { await access(path); return true; } catch { return false; } }
-async function gradle(task: string, root: string): Promise<Command> {
-  if (process.platform === "win32" && await exists(join(root, "gradlew.bat"))) return { file: "gradlew.bat", args: [task] };
-  if (process.platform !== "win32" && await exists(join(root, "gradlew"))) return { file: "./gradlew", args: [task] };
-  return { file: "gradle", args: [task] };
+export async function createGradleTaskCommand(action: string, root: string): Promise<Command> {
+  if (!/^[A-Za-z0-9_.:-]+$/u.test(action)) throw new Error("Gradle action must be a task name containing only letters, digits, _, ., :, or -");
+  if (process.platform === "win32" && await exists(join(root, "gradlew.bat"))) return { file: "gradlew.bat", args: [action] };
+  if (process.platform !== "win32" && await exists(join(root, "gradlew"))) return { file: "./gradlew", args: [action] };
+  return { file: "gradle", args: [action] };
 }
 async function run(file: string, args: string[], cwd: string) {
   try {
@@ -33,15 +34,15 @@ export async function runTechnologyCommand(file: string, args: string[], cwd: st
 }
 const npmScript = (script: string) => ({ file: process.platform === "win32" ? "npm.cmd" : "npm", args: ["run", script] });
 const pnpmScript = (script: string) => ({ file: process.platform === "win32" ? "pnpm.cmd" : "pnpm", args: ["run", script] });
-const gradleTask = (task: string) => async (root: string) => gradle(task, root);
+const gradleTask = (task: string) => async (root: string) => createGradleTaskCommand(task, root);
 const jestCommand = () => ({ file: process.platform === "win32" ? "npm.cmd" : "npm", args: ["exec", "--offline", "--", "jest", "--runInBand"] });
 
 type CommandFactory = (root: string) => Promise<Command>;
-type Specification = { name: string; description: string; create: CommandFactory };
+type Specification = TechnologyCommand;
 const specifications: Record<"java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle" | "kmp-gradle", Specification[]> = {
   "java-gradle": [
-    { name: "Gradle build", description: "Runs the Gradle build task.", create: gradleTask("build") },
-    { name: "JUnit tests", description: "Runs the Gradle test task for JUnit tests.", create: gradleTask("test") },
+    { name: "Gradle build", description: "Runs the Gradle build task.", gradleAction: "build", create: gradleTask("build") },
+    { name: "JUnit tests", description: "Runs the Gradle test task for JUnit tests.", gradleAction: "test", create: gradleTask("test") },
   ],
   pnpm: [
     { name: "pnpm build", description: "Runs the pnpm build script.", create: async () => pnpmScript("build") },
@@ -53,15 +54,15 @@ const specifications: Record<"java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-g
   ],
   jest: [{ name: "Jest tests", description: "Runs the explicitly selected Jest suite through npm exec.", create: async () => jestCommand() }],
   "kotlin-gradle": [
-    { name: "Kotlin Gradle build", description: "Runs the Gradle build task for a Kotlin project.", create: gradleTask("build") },
-    { name: "Kotlin Gradle tests", description: "Runs the Gradle test task for a Kotlin project.", create: gradleTask("test") },
+    { name: "Kotlin Gradle build", description: "Runs the Gradle build task for a Kotlin project.", gradleAction: "build", create: gradleTask("build") },
+    { name: "Kotlin Gradle tests", description: "Runs the Gradle test task for a Kotlin project.", gradleAction: "test", create: gradleTask("test") },
   ],
   "kmp-gradle": [
-    { name: "KMP Gradle build", description: "Runs the Gradle build task for a Kotlin Multiplatform project.", create: gradleTask("build") },
-    { name: "KMP Gradle tests", description: "Runs the Gradle allTests task across configured targets.", create: gradleTask("allTests") },
+    { name: "KMP Gradle build", description: "Runs the Gradle build task for a Kotlin Multiplatform project.", gradleAction: "build", create: gradleTask("build") },
+    { name: "KMP Gradle tests", description: "Runs the Gradle allTests task across configured targets.", gradleAction: "allTests", create: gradleTask("allTests") },
   ],
 };
 
 export function technologyCommandFactories(technology: keyof typeof specifications): TechnologyCommand[] {
-  return specifications[technology].map(({ name, description, create }) => ({ name, description, create }));
+  return specifications[technology].map(({ name, description, gradleAction, create }) => ({ name, description, ...(gradleAction === undefined ? {} : { gradleAction }), create }));
 }

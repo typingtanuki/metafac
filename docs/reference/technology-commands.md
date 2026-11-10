@@ -12,10 +12,12 @@
 | `kotlin-gradle` | Gradle `build`, then `test`. |
 | `kmp-gradle` | Gradle `build`, then `allTests`. |
 
+`createGradleStep(action, runtime?, labels?)` in the same workflow adapter module creates a caller-owned step for any Gradle task, for example `createGradleStep(":app:assembleDebug")`. It prefers the project wrapper (`gradlew` or `gradlew.bat`) and falls back to the installed `gradle` executable. The action is treated as one task name and restricted to letters, digits, `_`, `.`, `:`, and `-`; this prevents shell metacharacters from entering Windows batch invocation.
+
 ## Workflow adapter
 
-`createTechnologySteps(technology, runtime?)` in `src/workflow/steps/code/technology-commands.ts` returns caller-owned steps that call the direct command utilities. It does not autodetect a project or select/register a workflow. Returned steps use `FactoryOptions.repositoryPath`, store a successful source fingerprint as `VALIDATED_SOURCE`, and throw on non-zero exit, timeout, or missing executable.
+`createTechnologySteps(technology, runtime?)` in `src/workflow/steps/code/technology-commands.ts` returns caller-owned steps that call the direct command utilities. Gradle build and test entries are composed through `createGradleStep`; other technologies retain their explicit command factories. It does not autodetect a project or select/register a workflow. Returned steps use `FactoryOptions.repositoryPath`, store a successful source fingerprint as `VALIDATED_SOURCE`, and throw on non-zero exit, timeout, or missing executable.
 
-The adapter uses a five-minute timeout. Install the selected package manager, Gradle toolchain, project scripts, or Jest dependency in the target repository first. Project scripts and build plugins are executable code and may have side effects; review them before composing these steps.
+The adapters use a five-minute timeout. Install the selected package manager, Gradle toolchain, project scripts, or Jest dependency in the target repository first. Project scripts and build plugins are executable code and may have side effects; review them before composing these steps.
 
 Direct operations and runtime types: [`src/integrations/technology-commands.ts`](../../src/integrations/technology-commands.ts). Workflow step factory: [`src/workflow/steps/code/technology-commands.ts`](../../src/workflow/steps/code/technology-commands.ts).

@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { z } from "zod";
-import { runTechnologyCommand, technologyCommandFactories, type TechnologyCommand, type TechnologyCommandRuntime } from "../../../integrations/technology-commands.js";
+import { createGradleTaskCommand, runTechnologyCommand, technologyCommandFactories, type TechnologyCommand, type TechnologyCommandRuntime } from "../../../integrations/technology-commands.js";
 import { workingTreeFingerprint } from "../../../integrations/source-snapshot.js";
 import { processDiagnostics } from "../../../integrations/process-diagnostics.js";
 import { VALIDATED_SOURCE } from "../../metadata.js";
@@ -40,6 +40,22 @@ function commandStep(command: TechnologyCommand, runtime: TechnologyCommandRunti
   return { name, description, action };
 }
 
+export function createGradleStep(
+  action: string,
+  runtime: TechnologyCommandRuntime = {},
+  labels: Partial<Pick<TechnologyCommand, "name" | "description">> = {},
+): Step<FactoryOptions> {
+  const command: TechnologyCommand = {
+    name: labels.name ?? `Gradle ${action}`,
+    description: labels.description ?? `Runs the Gradle ${action} task.`,
+    gradleAction: action,
+    create: (root) => createGradleTaskCommand(action, root),
+  };
+  return commandStep(command, runtime);
+}
+
 export function createTechnologySteps(technology: "java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle" | "kmp-gradle", runtime: TechnologyCommandRuntime = {}): Step<FactoryOptions>[] {
-  return technologyCommandFactories(technology).map((command) => commandStep(command, runtime));
+  return technologyCommandFactories(technology).map((command) =>
+    command.gradleAction === undefined ? commandStep(command, runtime) : createGradleStep(command.gradleAction, runtime, command),
+  );
 }

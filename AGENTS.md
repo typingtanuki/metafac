@@ -6,6 +6,10 @@ This project uses **bd** (beads) for issue tracking. Run `bd prime` for full wor
 
 Keep `docs/reference/index.md` and its linked utility and workflow-sample pages current when public exports, reusable steps, or their contracts change. Metafac has no registered workflow catalog; document reusable operations and caller-owned workflow samples separately. Keep declarations in the matching lifecycle category under `src/workflow/steps/` (`signal`, `triage`, `code`, or `release`) and update category references when the organization changes. Update docs in the same change as code; verify links and run relevant tests.
 
+## Development checks
+
+Run `pnpm check` for project tests and linting, and before creating a commit. It uses the Metafac workflow steps to run tests first and lint second; a test failure prevents lint from running.
+
 > **Architecture in one line:** Issues live in a local Dolt database
 > (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a
 > git-compatible protocol), stored under `refs/dolt/data` on your git

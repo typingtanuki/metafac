@@ -2,7 +2,7 @@
 
 This project has no Git tags or published release boundaries yet. The entries below are an initial history derived from the commits available in this checkout; they describe development milestones, not versioned releases. Entries are oldest first.
 
-The earlier CLI, history-command, and built-in workflow entries below describe historical prototypes, not supported commands. The current CLI provides `init` for repository setup plus trusted project-local plugin commands `install`, `list`, `update --plugins`, `remove`, and `prime`; `prime` describes trusted compatible capabilities but never runs operations. `init` does not configure workflows. History commands remain unavailable. Workflow compositions remain caller-owned documentation samples. A globally installed `metafac` binary may come from an older installation; verify its version and commands before relying on its output.
+The earlier CLI, history-command, and built-in workflow entries below describe historical prototypes, not supported commands. The current CLI provides `init` for repository setup plus trusted project-local plugin commands `install`, `list`, `update --plugins`, `remove`, and `prime`; `prime` describes trusted compatible capabilities but never runs operations. `init` installs Metafac under `.metafac/`, keeps plugin state in `.metafac/plugins/`, and does not configure workflows or mutate root package files. History commands remain unavailable. Workflow compositions remain caller-owned documentation samples. A globally installed `metafac` binary may come from an older installation; verify its version and commands before relying on its output.
 
 ## 2026-10-22 — Initial MVP development
 
@@ -47,3 +47,9 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added a buildable `metafac` executable and local pnpm global-link script.
 - Changed `metafac init` to add a local metafac dev dependency, install agent skills, and add repository guidance without prompting or writing workflow configuration.
 - Added `metafac prime` agent context, installed workflow-authoring skill, and `metafac check <workflow.ts>` / `metafac run <workflow.ts>` for repository-local TypeScript workflows; legacy configured `metafac run` remains supported.
+
+## Unreleased — Isolated repository setup
+
+- Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
+- Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.
+- Kept workflow composition caller-owned; initialization creates no default pipeline.

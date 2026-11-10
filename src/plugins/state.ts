@@ -6,7 +6,8 @@ import { SUPPORTED_METAFAC_PLUGIN_API_VERSIONS } from "./types.js";
 import type { MetafacPackageMetadata, PluginEffect } from "./types.js";
 import { validateCanonicalPackageName, validateStablePluginVersion } from "./spec.js";
 
-const STATE_DIRECTORY = ".metafac";
+const STATE_DIRECTORY = join(".metafac", "plugins");
+const LEGACY_STATE_DIRECTORY = ".metafac";
 const MANAGED_PACKAGE_NAME = "metafac-plugin-set";
 const MAX_STATE_FILE_BYTES = 16 * 1024 * 1024;
 const SRI_SHA512 = /^sha512-[A-Za-z0-9+/]+={0,2}$/u;
@@ -87,9 +88,18 @@ export async function addTrustGrants(filePath: string, additions: readonly Plugi
 export async function readManagedPluginState(projectDirectory: string, trustFilePath: string): Promise<ManagedPluginState | undefined> {
   const projectRoot = await realpathDirectory(projectDirectory, "Project directory");
   const stateDirectory = join(projectRoot, STATE_DIRECTORY);
+  await migrateLegacyPluginState(projectRoot, stateDirectory, trustFilePath);
+  return readManagedPluginStateAt(projectRoot, stateDirectory, trustFilePath);
+}
+
+async function readManagedPluginStateAt(
+  projectRoot: string,
+  stateDirectory: string,
+  trustFilePath?: string,
+): Promise<ManagedPluginState | undefined> {
   const stateStat = await lstatIfExists(stateDirectory);
   if (!stateStat) return undefined;
-  if (!stateStat.isDirectory() || stateStat.isSymbolicLink()) throw new Error("Project .metafac state path must be a real directory");
+  if (!stateStat.isDirectory() || stateStat.isSymbolicLink()) throw new Error("Project .metafac/plugins state path must be a real directory");
 
   const manifestPath = join(stateDirectory, "package.json");
   const lockPath = join(stateDirectory, "package-lock.json");
@@ -101,14 +111,14 @@ export async function readManagedPluginState(projectDirectory: string, trustFile
   ]);
   if (manifestValue === undefined && lockValue === undefined && !nodeModulesStat) return undefined;
   if (manifestValue === undefined || lockValue === undefined) throw new Error("Metafac plugin manifest and lockfile are incomplete; restore both before continuing");
-  if (nodeModulesStat && (!nodeModulesStat.isDirectory() || nodeModulesStat.isSymbolicLink())) throw new Error("Metafac node_modules must be a real directory");
+  if (nodeModulesStat && (!nodeModulesStat.isDirectory() || nodeModulesStat.isSymbolicLink())) throw new Error("Metafac plugin node_modules must be a real directory");
 
   const manifest = validateManagedManifest(manifestValue);
-  const lockfile = asRecord(lockValue, "Metafac package lock") as NpmPackageLock;
+  const lockfile = asRecord(lockValue, "Metafac plugin package lock") as NpmPackageLock;
   if (!Number.isInteger(lockfile.lockfileVersion) || !lockfile.packages || typeof lockfile.packages !== "object") {
-    throw new Error("Metafac package lock is malformed or unsupported");
+    throw new Error("Metafac plugin package lock is malformed or unsupported");
   }
-  const trust = await readTrustGrants(trustFilePath);
+  const trust = trustFilePath ? await readTrustGrants(trustFilePath) : [];
   if (Object.keys(manifest.dependencies).length > 0 && !nodeModulesStat) throw new Error("Metafac plugin packages are missing from node_modules; run metafac install again");
   const plugins: InstalledPlugin[] = [];
   for (const [packageName, version] of Object.entries(manifest.dependencies)) {
@@ -116,7 +126,7 @@ export async function readManagedPluginState(projectDirectory: string, trustFile
     validateStablePluginVersion(version);
     const lockEntry = lockfile.packages[`node_modules/${packageName}`];
     if (!lockEntry || lockEntry.version !== version || !isSha512Integrity(lockEntry.integrity)) {
-      throw new Error(`Metafac lockfile does not pin ${packageName}@${version} with a SHA-512 integrity`);
+      throw new Error(`Metafac plugin lockfile does not pin ${packageName}@${version} with a SHA-512 integrity`);
     }
     const packageDirectory = join(stateDirectory, "node_modules", ...packageName.split("/"));
     const packageManifest = validateInstalledPluginManifest(await readJsonFile(join(packageDirectory, "package.json"), MAX_STATE_FILE_BYTES, false), packageName, version);
@@ -137,6 +147,40 @@ export async function readManagedPluginState(projectDirectory: string, trustFile
   return { stateDirectory, dependencies: manifest.dependencies, lockfile, plugins };
 }
 
+async function migrateLegacyPluginState(projectRoot: string, stateDirectory: string, trustFilePath?: string): Promise<void> {
+  const legacyDirectory = join(projectRoot, LEGACY_STATE_DIRECTORY);
+  const legacyManifest = await readJsonFile(join(legacyDirectory, "package.json"), MAX_STATE_FILE_BYTES, true);
+  if (!legacyManifest || typeof legacyManifest !== "object" || Array.isArray(legacyManifest) ||
+      (legacyManifest as Record<string, unknown>).name !== MANAGED_PACKAGE_NAME) return;
+
+  await readManagedPluginStateAt(projectRoot, legacyDirectory, trustFilePath);
+  if (await lstatIfExists(stateDirectory)) throw new Error("Both legacy and current Metafac plugin state exist; resolve .metafac/plugins before continuing");
+
+  const metafacStat = await lstatIfExists(legacyDirectory);
+  if (metafacStat?.isSymbolicLink() || !metafacStat?.isDirectory()) throw new Error("Project .metafac path must be a real directory");
+  await mkdir(stateDirectory, { mode: 0o700 });
+  const moved: string[] = [];
+  try {
+    for (const name of MANAGED_FILES) {
+      const source = join(legacyDirectory, name);
+      const sourceStat = await lstatIfExists(source);
+      if (!sourceStat) continue;
+      if (sourceStat.isSymbolicLink()) throw new Error(`Legacy Metafac-managed ${name} must not be a symbolic link`);
+      await rename(source, join(stateDirectory, name));
+      moved.push(name);
+    }
+  } catch (error) {
+    const rollbackErrors: unknown[] = [];
+    for (const name of moved.reverse()) {
+      try { await rename(join(stateDirectory, name), join(legacyDirectory, name)); }
+      catch (rollbackError) { rollbackErrors.push(rollbackError); }
+    }
+    if (!rollbackErrors.length) await rm(stateDirectory, { recursive: true, force: true });
+    if (rollbackErrors.length) throw new Error("Metafac plugin state migration failed and rollback was incomplete", { cause: new AggregateError([error, ...rollbackErrors]) });
+    throw new Error("Metafac plugin state migration failed; the previous state was restored", { cause: error });
+  }
+}
+
 export async function stageManagedPluginState(
   projectDirectory: string,
   dependencies: Record<string, string>,
@@ -144,8 +188,9 @@ export async function stageManagedPluginState(
 ): Promise<{ stateDirectory: string; stageDirectory: string; plugins: InstalledPlugin[] }> {
   const projectRoot = await realpathDirectory(projectDirectory, "Project directory");
   const stateDirectory = join(projectRoot, STATE_DIRECTORY);
+  await migrateLegacyPluginState(projectRoot, stateDirectory);
   await ensureManagedDirectory(stateDirectory);
-  const current = await readManagedPluginState(projectRoot, join(stateDirectory, ".unused-trust-path"));
+  const current = await readManagedPluginStateAt(projectRoot, stateDirectory);
   const stageDirectory = await mkdtemp(join(stateDirectory, ".metafac-stage-"));
   try {
     const packageManifest: PluginSetManifest = { name: MANAGED_PACKAGE_NAME, version: "1.0.0", private: true, dependencies };
@@ -249,21 +294,27 @@ function verifyRequestedDependencies(state: ManagedPluginState, expected: Record
 }
 
 async function ensureManagedDirectory(stateDirectory: string): Promise<void> {
-  const parent = dirname(stateDirectory);
-  const projectRoot = await realpathDirectory(parent, "Project directory");
-  const existing = await lstatIfExists(stateDirectory);
-  if (existing && (!existing.isDirectory() || existing.isSymbolicLink())) throw new Error("Project .metafac state path must be a real directory");
-  if (!existing) await mkdir(stateDirectory, { mode: 0o700 });
-  const resolved = await realpath(stateDirectory);
-  const rel = relative(projectRoot, resolved);
-  if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error("Project .metafac state path must remain inside the project directory");
+  const projectRoot = await realpathDirectory(dirname(dirname(stateDirectory)), "Project directory");
+  const directories = [dirname(stateDirectory), stateDirectory];
+  for (const directory of directories) {
+    const existing = await lstatIfExists(directory);
+    if (existing && (!existing.isDirectory() || existing.isSymbolicLink())) {
+      throw new Error(`Project ${relative(projectRoot, directory)} path must be a real directory`);
+    }
+    if (!existing) await mkdir(directory, { mode: 0o700 });
+    const resolved = await realpath(directory);
+    const rel = relative(projectRoot, resolved);
+    if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+      throw new Error("Metafac plugin state path must remain inside the project directory");
+    }
+  }
 }
 
 
 function validateManagedManifest(value: unknown): PluginSetManifest {
   const manifest = asRecord(value, "Metafac plugin manifest");
   if (manifest.name !== MANAGED_PACKAGE_NAME || manifest.version !== "1.0.0" || manifest.private !== true) {
-    throw new Error(".metafac/package.json is not a Metafac-managed plugin manifest; refusing to overwrite unrelated state");
+    throw new Error(".metafac/plugins/package.json is not a Metafac-managed plugin manifest; refusing to overwrite unrelated state");
   }
   const dependencies = asRecord(manifest.dependencies, "Metafac plugin dependencies");
   const validatedDependencies: Record<string, string> = {};

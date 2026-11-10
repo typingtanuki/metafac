@@ -17,16 +17,16 @@ Package subpaths are grouped under `metafac/integrations/*`, `metafac/workflow/*
 
 ## Manage plugins
 
-The `metafac` CLI manages canonical npm plugin packages in the current project:
+After `metafac init`, manage canonical npm plugin packages with the local CLI:
 
 ```sh
-metafac install @acme/metafac-plugin-example
-metafac list
-metafac update --plugins
-metafac remove @acme/metafac-plugin-example
+pnpm --dir .metafac exec metafac install @acme/metafac-plugin-example
+pnpm --dir .metafac exec metafac list
+pnpm --dir .metafac exec metafac update --plugins
+pnpm --dir .metafac exec metafac remove @acme/metafac-plugin-example
 ```
 
-Install and update show package identity, integrity, declared effects, credentials, and tool requirements, then require explicit trust. `--trust` is an explicit non-interactive consent flag; do not use it without user authorization. `metafac prime` builds current capability context from trusted, API-compatible plugin descriptions; it does not run operations.
+`pnpm --dir .metafac exec metafac prime` builds current capability context from trusted, API-compatible plugin descriptions; it does not run operations.
 
 ## Initialize a repository
 
@@ -36,7 +36,7 @@ From inside a Git repository, run:
 metafac init
 ```
 
-This installs the current Metafac package as a local development dependency, copies the `metafac` and `metafac-workflow-author` skills into `.agents/skills/`, and adds a managed guidance block to `AGENTS.md` while preserving other instructions. It does not create workflow configuration or select a workflow.
+This installs the current Metafac package as a local development dependency inside `.metafac/`, without changing the project's `package.json` or lockfile. It creates `.metafac/package.json` (no pipeline is generated), copies the `metafac` and `metafac-workflow-author` skills into `.agents/skills/`, and adds managed guidance to `AGENTS.md` while preserving other instructions. Plugin dependencies are isolated in `.metafac/plugins/`.
 
 ## Documentation
 

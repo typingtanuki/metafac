@@ -199,10 +199,11 @@ Refactor Metafac skills to describe **how to select, inspect, authorize, and inv
 
 ### Project package state
 
-- Project-local installation is the only v1 scope. The project root is `.metafac/`; npm manages `.metafac/package.json`, `.metafac/package-lock.json`, and `.metafac/node_modules/`. The package manifest is the explicit installed-plugin allowlist; the lockfile records exact versions, dependency graph, and tarball integrity.
-- Metafac writes only inside `.metafac/` for package state. `remove` removes the selected direct dependency and its now-unused dependency subtree through npm; it never deletes project files outside that directory.
+- Project-local setup lives under `.metafac/`. `metafac init` creates `.metafac/package.json` and installs Metafac there without changing the project-root package manifest or lockfile. It does not generate a default workflow.
+- Installed plugins are isolated under `.metafac/plugins/`; npm manages `.metafac/plugins/package.json`, `.metafac/plugins/package-lock.json`, and `.metafac/plugins/node_modules/`. The plugin manifest is the explicit installed-plugin allowlist; its lockfile records exact versions, dependency graph, and tarball integrity.
+- Metafac writes package state only under `.metafac/`. `remove` removes the selected direct plugin dependency and its now-unused dependency subtree; it never deletes project files outside that directory.
 - Plugin declarations and lockfiles are reviewable project state, but are not trust grants. V1 has no global plugin install, custom registry, catalog, alias, Git URL, or local-directory install.
-- The CLI uses npm as a child process with an argument array, never a shell. Plugin install and update use `--ignore-scripts`; packages requiring install lifecycle scripts are unsupported in v1. Package imports still execute arbitrary JavaScript with the user's permissions.
+- Plugin installation uses npm with an argument array, never a shell. Plugin install and update use `--ignore-scripts`; packages requiring install lifecycle scripts are unsupported in v1. Package imports still execute arbitrary JavaScript with the user's permissions.
 
 ### Canonical identity, resolution, and trust
 

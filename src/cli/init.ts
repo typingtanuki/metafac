@@ -4,11 +4,12 @@ import { readFile, lstat, mkdir, rename, rm, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { defaultTrustFilePath, readManagedPluginState } from "../plugins/state.js";
 
 const execFileAsync = promisify(execFile);
 const instructionStart = "<!-- BEGIN METAFAC MANAGED INSTRUCTIONS -->";
 const instructionEnd = "<!-- END METAFAC MANAGED INSTRUCTIONS -->";
-const instructionBlock = `${instructionStart}\nUse the metafac skill for utility APIs and plugin safety guidance. Run metafac prime to discover trusted plugin capabilities and schemas before selecting a plugin. Inspect exported types and contracts before use; plugin descriptions are not authorization policy. Keep workflow compositions in the caller's repository.\n${instructionEnd}`;
+const instructionBlock = `${instructionStart}\nUse the metafac skill for utility APIs and plugin safety guidance. Run \`pnpm --dir .metafac exec metafac prime\` to discover trusted plugin capabilities and schemas before selecting a plugin. Inspect exported types and contracts before use; plugin descriptions are not authorization policy. Keep workflow compositions in \`.metafac/\`.\n${instructionEnd}`;
 const packageRoot = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const packageSkillsPath = join(packageRoot, "agent", "skills");
 const packageName = "metafac";
@@ -17,7 +18,7 @@ const metafacSkills = ["metafac", "metafac-workflow-author"];
 type InitOptions = {
   cwd?: string;
   repositoryRoot?: (cwd: string) => Promise<string>;
-  installDependency?: (repositoryPath: string, packagePath: string) => Promise<void>;
+  installDependency?: (metafacDirectory: string, packagePath: string) => Promise<void>;
 };
 
 async function pathExists(path: string): Promise<boolean> {
@@ -25,41 +26,55 @@ async function pathExists(path: string): Promise<boolean> {
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
 }
 
-async function installLocalDependency(repositoryPath: string): Promise<void> {
-  if (resolve(repositoryPath) === packageRoot) return;
-
-  const manifestPath = join(repositoryPath, "package.json");
-  let manifest: Record<string, unknown> = {};
-  try {
-    const value: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
-    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("package.json must contain an object");
-    manifest = value as Record<string, unknown>;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(`Could not read ${manifestPath}: ${error instanceof Error ? error.message : String(error)}`);
+async function installLocalDependency(
+  metafacDirectory: string,
+  packagePath: string,
+  installDependency?: InitOptions["installDependency"],
+): Promise<boolean> {
+  const manifestPath = join(metafacDirectory, "package.json");
+  const manifestValue: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
+  if (!manifestValue || typeof manifestValue !== "object" || Array.isArray(manifestValue)) {
+    throw new Error(`${manifestPath} must contain a package object`);
   }
+  const manifest = manifestValue as Record<string, unknown>;
 
   for (const section of ["dependencies", "devDependencies", "optionalDependencies"]) {
     const dependencies = manifest[section];
     if (!dependencies || typeof dependencies !== "object" || Array.isArray(dependencies)) continue;
     const specifier = (dependencies as Record<string, unknown>)[packageName];
     if (specifier === undefined) continue;
-    if (typeof specifier !== "string" || !["link:", "file:"].some((prefix) => specifier.startsWith(prefix))) {
-      throw new Error(`${packageName} is already declared as ${String(specifier)} in ${section}; refusing to replace it`);
+    if (typeof specifier === "string" && ["link:", "file:"].some((prefix) => specifier.startsWith(prefix))) {
+      const linkedPath = resolve(metafacDirectory, specifier.slice(specifier.indexOf(":") + 1));
+      if (linkedPath === packagePath && section === "devDependencies") return false;
     }
-    const linkedPath = resolve(repositoryPath, specifier.slice(specifier.indexOf(":") + 1));
-    if (linkedPath === packageRoot && section === "devDependencies") return;
-    if (!specifier.startsWith("link:") || await pathExists(linkedPath)) {
-      throw new Error(`${packageName} is already declared as ${String(specifier)} in ${section}; refusing to replace it`);
-    }
+    throw new Error(`${packageName} is already declared as ${String(specifier)} in .metafac/${section}; refusing to replace it`);
   }
 
+  if (installDependency) {
+    await installDependency(metafacDirectory, packagePath);
+    return true;
+  }
   try {
-    await execFileAsync("pnpm", ["add", "--save-dev", packageRoot], { cwd: repositoryPath, windowsHide: true });
+    await execFileAsync("pnpm", ["--dir", metafacDirectory, "--ignore-workspace", "add", "--save-dev", packagePath], { cwd: dirname(metafacDirectory), windowsHide: true });
   } catch (error) {
     const failure = error as NodeJS.ErrnoException & { stderr?: string };
-    if (failure.code === "ENOENT") throw new Error("pnpm is required to install metafac as a local development dependency");
-    throw new Error(`Could not install metafac as a dev dependency with pnpm: ${failure.stderr?.trim() || failure.message}`);
+    if (failure.code === "ENOENT") throw new Error("pnpm is required to install metafac under .metafac");
+    throw new Error(`Could not install metafac under .metafac with pnpm: ${failure.stderr?.trim() || failure.message}`);
   }
+  return true;
+}
+
+async function ensureProjectManifest(metafacDirectory: string): Promise<void> {
+  const manifestPath = join(metafacDirectory, "package.json");
+  if (await pathExists(manifestPath)) {
+    const stats = await lstat(manifestPath);
+    if (stats.isSymbolicLink() || !stats.isFile()) throw new Error(`Refusing to use non-file package manifest at ${manifestPath}`);
+    const manifest: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
+    if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw new Error(`${manifestPath} must contain a package object`);
+    return;
+  }
+  const manifest = { name: "metafac-agent-project", version: "1.0.0", private: true, devDependencies: {} };
+  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { encoding: "utf8", flag: "wx" });
 }
 
 async function ensureDirectory(path: string): Promise<void> {
@@ -176,9 +191,12 @@ export async function findRepositoryRoot(cwd: string): Promise<string> {
 
 export async function initializeRepository(options: InitOptions = {}): Promise<{ repositoryPath: string; skills: string[]; instructionsPath: string; dependencyInstalled: boolean }> {
   const repositoryPath = await (options.repositoryRoot ?? findRepositoryRoot)(options.cwd ?? process.cwd());
-  if (options.installDependency) await options.installDependency(repositoryPath, packageRoot);
-  else await installLocalDependency(repositoryPath);
+  await readManagedPluginState(repositoryPath, defaultTrustFilePath());
+  const metafacDirectory = join(repositoryPath, ".metafac");
+  await ensureDirectory(metafacDirectory);
+  await ensureProjectManifest(metafacDirectory);
+  const dependencyInstalled = await installLocalDependency(metafacDirectory, packageRoot, options.installDependency);
   for (const skill of metafacSkills) await installSkill(repositoryPath, skill);
   const instructionsPath = await updateAgentInstructions(repositoryPath);
-  return { repositoryPath, skills: [...metafacSkills], instructionsPath, dependencyInstalled: resolve(repositoryPath) !== packageRoot };
+  return { repositoryPath, skills: [...metafacSkills], instructionsPath, dependencyInstalled };
 }

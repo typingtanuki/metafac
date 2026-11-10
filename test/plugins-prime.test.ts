@@ -11,7 +11,7 @@ import type { PrimeReport } from "../src/plugins/prime.js";
 const tempRoot = await mkdtemp(join(tmpdir(), "metafac-plugin-prime-"));
 after(() => rm(tempRoot, { recursive: true, force: true }));
 const projectDirectory = join(tempRoot, "project");
-const stateDirectory = join(projectDirectory, ".metafac");
+const stateDirectory = join(projectDirectory, ".metafac", "plugins");
 const trustFilePath = join(tempRoot, "config", "trust.json");
 const trustedAlpha = "@acme/metafac-plugin-alpha";
 const trustedBeta = "@acme/metafac-plugin-beta";

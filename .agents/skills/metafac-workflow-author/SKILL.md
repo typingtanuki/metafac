@@ -16,7 +16,7 @@ Use this skill only when the task benefits from sequencing multiple utilities. M
 
 ## Compose locally
 
-Place a workflow in the caller's repository and export a typed `Workflow<Options>`. Import the generic contract and runner:
+Place a caller-owned workflow under `.metafac/` (for example, `.metafac/pipeline.ts`) and export a typed `Workflow<Options>`. `metafac init` creates the directory and local package context but does not generate a workflow. Import the generic contract and runner:
 
 ```ts
 import type { Workflow } from "metafac/workflow/types";
@@ -39,4 +39,4 @@ When a task needs API discovery, use the [capability index](../../../docs/refere
 
 Run the caller repository's typecheck, tests, and build. Exercise the graph with isolated temporary repositories and injected commands/requests for external services. Review actions for destructive operations and confirm authorization before running them.
 
-`metafac init` prepares a repository by adding the local Metafac development dependency, installing the generic skills, and appending managed `AGENTS.md` guidance. It does not create workflow configuration. There is no `metafac check` or `metafac run` workflow CLI. `metafac prime` describes trusted compatible plugins; it does not execute plugin operations or caller-owned workflows. A globally installed command may be older; verify its version and commands. Do not register task-specific workflows in Metafac. Reusable workflows belong to the calling agent.
+`metafac init` creates `.metafac/package.json`, installs the local Metafac development dependency there, installs the generic skills, and appends managed `AGENTS.md` guidance. It does not change root package files or create workflow configuration. There is no `metafac check` or `metafac run` workflow CLI. `pnpm --dir .metafac exec metafac prime` describes trusted compatible plugins; it does not execute plugin operations or caller-owned workflows. A globally installed command may be older; verify its version and commands. Do not register task-specific workflows in Metafac. Reusable workflows belong to the calling agent.

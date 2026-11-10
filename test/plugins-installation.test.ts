@@ -27,6 +27,12 @@ test("npm install, list, update, and remove use pinned project state without lif
 
   try {
     await mkdir(projectDirectory);
+    const metafacDirectory = join(projectDirectory, ".metafac");
+    await mkdir(metafacDirectory);
+    const toolingManifest = `${JSON.stringify({ name: "metafac-agent-project", private: true, devDependencies: { metafac: "link:../.." } })}\n`;
+    const toolingLockfile = "pnpm tooling state sentinel\n";
+    await writeFile(join(metafacDirectory, "package.json"), toolingManifest);
+    await writeFile(join(metafacDirectory, "pnpm-lock.yaml"), toolingLockfile);
     await mkdir(packageDirectory);
     const packageManifest = JSON.parse(await readFile(join(exampleDirectory, "package.json"), "utf8")) as Record<string, unknown>;
     packageManifest.scripts = { preinstall: `node -e "require('node:fs').writeFileSync('${markerPath}', 'ran')"` };
@@ -146,6 +152,8 @@ test("npm install, list, update, and remove use pinned project state without lif
     assert.deepEqual(await listPlugins({ projectDirectory, trustFilePath }), []);
     const removedPrime = await buildPrimeReport({ projectDirectory, trustFilePath });
     assert.deepEqual(removedPrime.plugins, []);
+    assert.equal(await readFile(join(metafacDirectory, "package.json"), "utf8"), toolingManifest);
+    assert.equal(await readFile(join(metafacDirectory, "pnpm-lock.yaml"), "utf8"), toolingLockfile);
   } finally {
     if (server?.listening) await new Promise<void>((resolveClose, rejectClose) => server!.close((error) => error ? rejectClose(error) : resolveClose()));
     if (originalRegistry === undefined) delete process.env.npm_config_registry;

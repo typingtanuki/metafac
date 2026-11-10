@@ -1,0 +1,8 @@
+{
+  "name": "metafac-agent-project",
+  "version": "1.0.0",
+  "private": true,
+  "devDependencies": {
+    "metafac": "link:/home/tanuq/dev/software-metafactory"
+  }
+}

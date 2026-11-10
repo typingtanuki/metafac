@@ -26,4 +26,4 @@ Use a canonical npm package name. Users install an exact version and explicitly 
 
 `metafac prime` supplies descriptions for installed, trusted, API-compatible entries. It does not run operations. A host that invokes an entry must validate input and result and independently authorize declared effects. Effect and credential metadata are descriptions, not grants.
 
-Skills should explain capability selection, inspection, trust, and invocation boundaries generically. Do not copy one plugin's names, schemas, or behavior into a shared skill; `prime` is the runtime inventory. Keep examples clearly labeled as examples and keep caller-owned workflows in caller repositories.
+Skills should explain capability selection, inspection, trust, and invocation boundaries generically. Do not copy one plugin's names, schemas, or behavior into a shared skill; `prime` is the runtime inventory. Keep caller-owned workflows under `.metafac/` in the calling repository; `metafac init` does not generate a workflow.

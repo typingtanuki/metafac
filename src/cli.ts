@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { confirm } from "@inquirer/prompts";
+import { basename, dirname, resolve } from "node:path";
 import { installPlugin, listPlugins, removePlugin, updatePlugins } from "./plugins/manager.js";
 import type { RegistryPluginSummary } from "./plugins/registry.js";
 import { buildPrimeReport, renderPrimeJson, renderPrimeMarkdown } from "./plugins/prime.js";
 import { initializeRepository } from "./cli/init.js";
-
 const usage = `Usage: metafac <command>
 
 Commands:
@@ -27,6 +27,7 @@ try {
 
 async function main(args: string[]): Promise<void> {
   const [command, ...rest] = args;
+  const projectDirectory = resolveProjectDirectory(process.cwd());
   if (!command || command === "help" || command === "--help" || command === "-h") {
     console.log(usage);
     return;
@@ -41,7 +42,7 @@ async function main(args: string[]): Promise<void> {
 
   if (command === "prime") {
     if (rest.length > 1 || (rest.length === 1 && rest[0] !== "--json")) throw new Error(`prime accepts only the optional --json flag\n\n${usage}`);
-    const report = await buildPrimeReport();
+    const report = await buildPrimeReport({ projectDirectory });
     const output = rest[0] === "--json" ? renderPrimeJson(report) : renderPrimeMarkdown(report);
     process.stdout.write(`${output}\n`);
     return;
@@ -50,13 +51,13 @@ async function main(args: string[]): Promise<void> {
   if (command === "install") {
     const trust = takeTrustFlag(rest);
     if (rest.length !== 1) throw new Error(`install requires one canonical package name\n\n${usage}`);
-    await installPlugin(rest[0], { confirmTrust: trust ? async () => true : promptTrust });
+    await installPlugin(rest[0], { projectDirectory, confirmTrust: trust ? async () => true : promptTrust });
     return;
   }
 
   if (command === "list") {
     if (rest.length) throw new Error(`list accepts no arguments\n\n${usage}`);
-    const plugins = await listPlugins();
+    const plugins = await listPlugins({ projectDirectory });
     if (!plugins.length) {
       console.log("No Metafac plugins are installed");
       return;
@@ -76,17 +77,22 @@ async function main(args: string[]): Promise<void> {
   if (command === "update") {
     const trust = takeTrustFlag(rest);
     if (rest.length !== 1 || rest[0] !== "--plugins") throw new Error(`update requires --plugins\n\n${usage}`);
-    await updatePlugins({ confirmTrust: trust ? async () => true : promptTrust });
+    await updatePlugins({ projectDirectory, confirmTrust: trust ? async () => true : promptTrust });
     return;
   }
 
   if (command === "remove") {
     if (rest.length !== 1) throw new Error(`remove requires one canonical package name\n\n${usage}`);
-    await removePlugin(rest[0]);
+    await removePlugin(rest[0], { projectDirectory });
     return;
   }
 
   throw new Error(`Unknown command '${command}'\n\n${usage}`);
+}
+
+function resolveProjectDirectory(cwd: string): string {
+  const resolved = resolve(cwd);
+  return basename(resolved) === ".metafac" ? dirname(resolved) : resolved;
 }
 
 function takeTrustFlag(args: string[]): boolean {

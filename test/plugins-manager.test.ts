@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { after, test } from "node:test";
 import { installPlugin, listPlugins, removePlugin, updatePlugins } from "../src/plugins/manager.js";
@@ -41,8 +43,8 @@ async function createManagedState(
   version: string,
   packageIntegrity: string,
   apiVersion = 2,
+  stateDirectory = join(projectDirectory, ".metafac", "plugins"),
 ): Promise<void> {
-  const stateDirectory = join(projectDirectory, ".metafac");
   const packageDirectory = join(stateDirectory, "node_modules", ...packageName.split("/"));
   await mkdir(packageDirectory, { recursive: true });
   await writeFile(join(stateDirectory, "package.json"), JSON.stringify({
@@ -68,6 +70,44 @@ function testOptions(projectDirectory: string, trustFilePath: string) {
   return { projectDirectory, trustFilePath, print: () => undefined };
 }
 
+test("legacy plugin state moves under .metafac/plugins without overwriting project configuration", async () => {
+  const projectDirectory = join(tempRoot, "legacy-state");
+  const trustFilePath = join(tempRoot, "legacy-state-trust.json");
+  const legacyDirectory = join(projectDirectory, ".metafac");
+  await mkdir(projectDirectory);
+  await createManagedState(projectDirectory, trustFilePath, "1.0.0", integrityV1, 2, legacyDirectory);
+  await writeFile(join(legacyDirectory, "pipeline.ts"), "caller-owned workflow\n");
+
+  const plugins = await listPlugins(testOptions(projectDirectory, trustFilePath));
+
+  assert.equal(plugins.length, 1);
+  assert.equal(plugins[0]?.packageDirectory, join(projectDirectory, ".metafac", "plugins", "node_modules", ...packageName.split("/")));
+  assert.equal(await readFile(join(projectDirectory, ".metafac", "pipeline.ts"), "utf8"), "caller-owned workflow\n");
+  await assert.rejects(readFile(join(legacyDirectory, "package.json")), { code: "ENOENT" });
+  assert.equal(JSON.parse(await readFile(join(projectDirectory, ".metafac", "plugins", "package.json"), "utf8")).name, "metafac-plugin-set");
+});
+
+test("CLI commands launched from .metafac resolve plugin state in the project directory", async () => {
+  const projectDirectory = join(tempRoot, "local-cli");
+  const trustFilePath = join(tempRoot, "local-cli-trust.json");
+  const metafacDirectory = join(projectDirectory, ".metafac");
+  await mkdir(metafacDirectory, { recursive: true });
+  await writeFile(join(metafacDirectory, "package.json"), JSON.stringify({
+    name: "metafac-agent-project",
+    private: true,
+  }));
+  await createManagedState(projectDirectory, trustFilePath, "1.0.0", integrityV1);
+
+  const cliPath = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+  const loaderPath = fileURLToPath(import.meta.resolve("tsx"));
+  const output = execFileSync(process.execPath, ["--import", loaderPath, cliPath, "list"], {
+    cwd: metafacDirectory,
+    encoding: "utf8",
+  });
+
+  assert.match(output, new RegExp(packageName.replace("/", "\\/")));
+});
+
 test("plugin specs accept only canonical names and exact stable versions", () => {
   assert.deepEqual(parseCanonicalPluginSpec(`${packageName}@1.2.3`), { name: packageName, version: "1.2.3" });
   assert.deepEqual(parseCanonicalPluginSpec(packageName), { name: packageName });
@@ -92,7 +132,7 @@ test("declining installation consent leaves project plugin state and trust uncha
     confirmTrust: async () => false,
   }), /Trust declined/);
   assert.equal(installCalls, 0);
-  await assert.rejects(readFile(join(projectDirectory, ".metafac", "package.json")), { code: "ENOENT" });
+  await assert.rejects(readFile(join(projectDirectory, ".metafac", "plugins", "package.json")), { code: "ENOENT" });
   assert.deepEqual(await readTrustGrants(trustFilePath), []);
 });
 
@@ -120,7 +160,7 @@ test("installation rejects unsupported plugin APIs before prompting or writing s
   }), /unsupported Metafac API version '3'; this host supports 2/);
   assert.equal(installCalls, 0);
   assert.equal(trustPrompts, 0);
-  await assert.rejects(readFile(join(projectDirectory, ".metafac", "package.json")), { code: "ENOENT" });
+  await assert.rejects(readFile(join(projectDirectory, ".metafac", "plugins", "package.json")), { code: "ENOENT" });
   assert.deepEqual(await readTrustGrants(trustFilePath), []);
 });
 
@@ -140,7 +180,7 @@ test("failed npm installation leaves existing project package state untouched", 
     runNpm,
     confirmTrust: async () => true,
   }), /simulated install failure/);
-  await assert.rejects(readFile(join(projectDirectory, ".metafac", "package.json")), { code: "ENOENT" });
+  await assert.rejects(readFile(join(projectDirectory, ".metafac", "plugins", "package.json")), { code: "ENOENT" });
   assert.equal(await readFile(unrelatedPath, "utf8"), "preserve this project file\n");
   assert.deepEqual(await readTrustGrants(trustFilePath), [{ packageName, version: "1.0.0", integrity: integrityV1 }]);
 });
@@ -150,7 +190,7 @@ test("a partial state replacement rolls back all managed files", async () => {
   const trustFilePath = join(tempRoot, "rollback-state-trust.json");
   await mkdir(projectDirectory);
   await createManagedState(projectDirectory, trustFilePath, "1.0.0", integrityV1);
-  const stateDirectory = join(projectDirectory, ".metafac");
+  const stateDirectory = join(projectDirectory, ".metafac", "plugins");
   await writeFile(join(stateDirectory, "user-notes.txt"), "preserve this state file\n");
   const previousManifest = await readFile(join(stateDirectory, "package.json"), "utf8");
   const previousLock = await readFile(join(stateDirectory, "package-lock.json"), "utf8");
@@ -170,7 +210,7 @@ test("declining a changed update preserves the installed lock and old trust gran
   const trustFilePath = join(tempRoot, "declined-update-trust.json");
   await mkdir(projectDirectory);
   await createManagedState(projectDirectory, trustFilePath, "1.0.0", integrityV1);
-  const lockPath = join(projectDirectory, ".metafac", "package-lock.json");
+  const lockPath = join(projectDirectory, ".metafac", "plugins", "package-lock.json");
   const previousLock = await readFile(lockPath, "utf8");
   const previousGrants = await readTrustGrants(trustFilePath);
   let installCalls = 0;
@@ -196,7 +236,7 @@ test("all changed packages need consent before any update or trust write", async
   const secondIntegrityV1 = integrity(3);
   await mkdir(projectDirectory);
   await createManagedState(projectDirectory, trustFilePath, "1.0.0", integrityV1);
-  const stateDirectory = join(projectDirectory, ".metafac");
+  const stateDirectory = join(projectDirectory, ".metafac", "plugins");
   const manifestPath = join(stateDirectory, "package.json");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as { dependencies: Record<string, string> };
   manifest.dependencies[secondPackageName] = "1.0.0";
@@ -253,7 +293,7 @@ test("removing the last plugin preserves unrelated project data and user trust",
   const trustFilePath = join(tempRoot, "remove-last-trust.json");
   await mkdir(projectDirectory);
   await createManagedState(projectDirectory, trustFilePath, "1.0.0", integrityV1);
-  const stateDirectory = join(projectDirectory, ".metafac");
+  const stateDirectory = join(projectDirectory, ".metafac", "plugins");
   await writeFile(join(stateDirectory, "user-notes.txt"), "keep this file\n");
   await writeFile(join(projectDirectory, "README.md"), "unrelated project file\n");
 

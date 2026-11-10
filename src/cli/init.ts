@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { defaultTrustFilePath, readManagedPluginState } from "../plugins/state.js";
@@ -55,7 +55,8 @@ async function installLocalDependency(
     return true;
   }
   try {
-    await execFileAsync("pnpm", ["--dir", metafacDirectory, "--ignore-workspace", "add", "--save-dev", packagePath], { cwd: dirname(metafacDirectory), windowsHide: true });
+    const packageSpecifier = `link:${relative(metafacDirectory, packagePath)}`;
+    await execFileAsync("pnpm", ["--ignore-workspace", "add", "--save-dev", packageSpecifier], { cwd: metafacDirectory, windowsHide: true });
   } catch (error) {
     const failure = error as NodeJS.ErrnoException & { stderr?: string };
     if (failure.code === "ENOENT") throw new Error("pnpm is required to install metafac under .metafac");
@@ -73,7 +74,7 @@ async function ensureProjectManifest(metafacDirectory: string): Promise<void> {
     if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw new Error(`${manifestPath} must contain a package object`);
     return;
   }
-  const manifest = { name: "metafac-agent-project", version: "1.0.0", private: true, devDependencies: {} };
+  const manifest = { name: "metafac-agent-project", version: "1.0.0", private: true, type: "module", devDependencies: {} };
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { encoding: "utf8", flag: "wx" });
 }
 

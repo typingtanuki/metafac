@@ -1,9 +1,9 @@
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
-import { createNodePackageManagerSteps } from "../src/workflow/steps/code/node-package-manager.js";
-import type { NodePackageManagerOptions, NodePackageManagerRuntime } from "../src/integrations/node-package-manager.js";
-import { runWorkflow } from "../src/workflow/runner.js";
-import type { Workflow } from "../src/workflow/types.js";
+import { createNodePackageManagerSteps } from "../../src/workflow/steps/code/node-package-manager.js";
+import type { NodePackageManagerOptions, NodePackageManagerRuntime } from "../../src/integrations/node-package-manager.js";
+import { runWorkflow } from "../../src/workflow/runner.js";
+import type { Workflow } from "../../src/workflow/types.js";
 
 export function createDevelopmentCheckWorkflow(runtime: NodePackageManagerRuntime = {}): Workflow<NodePackageManagerOptions> {
   const [testsStep, , lintStep] = createNodePackageManagerSteps("pnpm", runtime);
@@ -20,7 +20,8 @@ export function createDevelopmentCheckWorkflow(runtime: NodePackageManagerRuntim
 const invokedPath = process.argv[1] ? resolve(process.argv[1]) : undefined;
 if (invokedPath === fileURLToPath(import.meta.url)) {
   try {
-    await runWorkflow(createDevelopmentCheckWorkflow(), { projectPath: process.cwd() }, { output: "silent" });
+    const projectPath = fileURLToPath(new URL("../../", import.meta.url));
+    await runWorkflow(createDevelopmentCheckWorkflow(), { projectPath }, { output: "silent" });
     console.log("Development checks passed (tests, lint).");
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

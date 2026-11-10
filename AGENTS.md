@@ -8,7 +8,7 @@ Keep `docs/reference/index.md` and its linked utility and workflow-sample pages 
 
 ## Development checks
 
-Run `pnpm check` for project tests and linting, and before creating a commit. It uses the Metafac workflow steps to run tests first and lint second; a test failure prevents lint from running.
+Run `pnpm --dir .metafac check` for project tests and linting, and before creating a commit. The check workflow and lint configuration live in `.metafac`; it runs project tests first, then lint. A test failure prevents lint from running.
 
 > **Architecture in one line:** Issues live in a local Dolt database
 > (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a

@@ -44,6 +44,7 @@ test("init installs Metafac under .metafac and leaves project package files unto
     assert.equal(await readFile(join(repositoryPath, ".agents/skills/metafac/SKILL.md"), "utf8"), await readFile(skillSourcePath, "utf8"));
     assert.equal(await readFile(join(repositoryPath, ".agents/skills/metafac-workflow-author/SKILL.md"), "utf8"), await readFile(authorSkillSourcePath, "utf8"));
     assert.equal(JSON.parse(await readFile(join(repositoryPath, ".metafac/package.json"), "utf8")).private, true);
+    assert.equal(JSON.parse(await readFile(join(repositoryPath, ".metafac/package.json"), "utf8")).type, "module");
     await assert.rejects(readFile(join(repositoryPath, "package.json")), { code: "ENOENT" });
     await assert.rejects(readFile(join(repositoryPath, ".metafac/pipeline.ts")), { code: "ENOENT" });
 
@@ -97,7 +98,7 @@ test("default init installs Metafac locally without changing root package files"
       devDependencies?: Record<string, string>;
     };
     assert.equal(result.dependencyInstalled, true);
-    assert.match(localManifest.devDependencies?.metafac ?? "", /^(link|file):/);
+    assert.equal(localManifest.devDependencies?.metafac, `link:${relative(join(repositoryPath, ".metafac"), resolve(process.cwd()))}`);
     assert.equal((await lstat(join(repositoryPath, ".metafac/node_modules/metafac"))).isSymbolicLink(), true);
     assert.equal(await readFile(join(repositoryPath, "package.json"), "utf8"), manifestContents);
     assert.equal(await readFile(join(repositoryPath, "pnpm-lock.yaml"), "utf8"), lockContents);

@@ -1,7 +1,8 @@
 {
-  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "root": true,
+  "$schema": "../node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["**", "!!dist", "!!node_modules"]
+    "includes": ["**", "!!dist", "!!node_modules", "!!.metafac/biome.json"]
   },
   "linter": {
     "enabled": true,

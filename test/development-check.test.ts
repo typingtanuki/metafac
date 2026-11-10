@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { runWorkflow } from "../src/workflow/runner.js";
-import { createDevelopmentCheckWorkflow } from "../scripts/development-check.js";
+import { createDevelopmentCheckWorkflow } from "../.metafac/scripts/development-check.js";
 
 async function runWithTemporaryHistory<T>(run: () => Promise<T>): Promise<T> {
   const directory = await mkdtemp(join(tmpdir(), "metafac-development-check-"));

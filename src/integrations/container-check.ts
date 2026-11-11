@@ -2,7 +2,8 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { processDiagnostics } from "./process-diagnostics.js";
+import { runLoggedCommand, type CommandRunResult } from "./command-output.js";
+import { fullOutputReference, processDiagnostics } from "./process-diagnostics.js";
 
 const execFileAsync = promisify(execFile);
 const DEFAULT_TIMEOUT_MS = 120_000;
@@ -10,8 +11,8 @@ const MAX_TIMEOUT_MS = 300_000;
 const MAX_OUTPUT = 4 * 1024 * 1024;
 export type ContainerProvider = "docker" | "podman";
 export type ContainerCheckOptions = { repositoryPath: string; image: string; command: string[]; provider?: ContainerProvider; timeoutMs?: number };
-export type ContainerCheckResult = { provider: ContainerProvider; passed: boolean; exitCode: number; summary: string };
-export type ContainerRuntime = { run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<{ exitCode: number; stdout?: string; stderr?: string }> };
+export type ContainerCheckResult = { provider: ContainerProvider; passed: boolean; exitCode: number; summary: string; outputFile?: string; lineCount?: number };
+export type ContainerRuntime = { run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<CommandRunResult> };
 type ContainerConfig = { containerCheck?: { provider?: unknown; image?: unknown; command?: unknown } };
 
 async function configuredOptions(repositoryPath: string): Promise<Omit<ContainerCheckOptions, "repositoryPath"> | undefined> {
@@ -78,15 +79,22 @@ async function detectProvider(root: string, timeoutMs: number, runner: NonNullab
 
 export async function runContainerCheck(options: ContainerCheckOptions, runtime: ContainerRuntime = {}): Promise<ContainerCheckResult> {
   const { root, source, timeoutMs } = validate(options);
-  const runner = runtime.run ?? run;
-  const provider = options.provider ?? await detectProvider(root, timeoutMs, runner);
+  const provider = options.provider ?? await detectProvider(root, timeoutMs, runtime.run ?? run);
   const args = ["run", "--rm", "--mount", `type=bind,source=${source},target=/workspace`, "--workdir", "/workspace", options.image, ...options.command];
-  const result = await runner(provider, args, root, timeoutMs);
+  const result = runtime.run
+    ? await runtime.run(provider, args, root, timeoutMs)
+    : await runLoggedCommand({ file: provider, args, cwd: root, timeoutMs, tailLines: 30, printTail: false });
+  if (result.timedOut) throw new Error(`Container check timed out${fullOutputReference(result)}`);
+  if (result.launchErrorCode === "ENOENT") throw new Error(`${provider} is not installed${fullOutputReference(result)}`);
+  const passed = result.exitCode === 0;
   return {
     provider,
-    passed: result.exitCode === 0,
+    passed,
     exitCode: result.exitCode,
-    summary: result.exitCode === 0 ? `${provider} container check passed` : `${provider} container check failed (exit ${result.exitCode})${processDiagnostics(result)}`,
+    summary: passed
+      ? `${provider} container check passed${fullOutputReference(result)}`
+      : `${provider} container check failed (exit ${result.exitCode})${processDiagnostics(result)}${fullOutputReference(result)}`,
+    ...(result.outputFile ? { outputFile: result.outputFile, lineCount: result.lineCount ?? 0 } : {}),
   };
 }
 

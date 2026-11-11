@@ -8,6 +8,8 @@
 
 Detection prefers Gradle files (`build.gradle` or `build.gradle.kts`), then `tsconfig.json`, then Java sources. Gradle runs the wrapper's `build` task via its wrapper JAR when available, or an installed `gradle` executable otherwise. TypeScript runs `tsc --noEmit --project tsconfig.json`, so it does not write generated output. Plain Java sources compile with `javac` into a temporary directory that is removed afterward.
 
+Compiler commands stream combined output to a retained temporary log instead of buffering up to a fixed output limit. `runCompiler` returns `outputFile` and `lineCount`; its summary remains concise and includes the log path. The workflow adapter prints the path/status, and failure diagnostics are bounded and sanitized. Inspect the log only when more detail is needed.
+
 For workflow composition, import `compileProjectStep` from `metafac/workflow/steps/code/compilers`. Standalone callers can invoke `runCompiler` without creating a graph.
 
 ## Before using it

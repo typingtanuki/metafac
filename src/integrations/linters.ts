@@ -1,15 +1,12 @@
-import { execFile } from "node:child_process";
 import { access, readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
-import { processDiagnostics } from "./process-diagnostics.js";
-
-const execFileAsync = promisify(execFile);
+import { runLoggedCommand, type CommandRunResult } from "./command-output.js";
+import { fullOutputReference, processDiagnostics } from "./process-diagnostics.js";
 const MAX_TIMEOUT_MS = 300_000;
 export type LinterTool = "eslint" | "biome" | "ktlint" | "prettier";
 export type LinterOptions = { projectPath: string; tool?: LinterTool; timeoutMs?: number };
-export type LintResult = { tool: LinterTool; passed: boolean; exitCode: number; summary: string };
-export type LinterRuntime = { run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<{ exitCode: number; stdout?: string; stderr?: string }> };
+export type LintResult = { tool: LinterTool; passed: boolean; exitCode: number; summary: string; outputFile?: string; lineCount?: number };
+export type LinterRuntime = { run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<CommandRunResult> };
 
 async function exists(path: string): Promise<boolean> { try { await access(path); return true; } catch { return false; } }
 async function packageJson(root: string): Promise<Record<string, any>> {
@@ -37,15 +34,7 @@ export async function detectLinter(projectPath: string): Promise<LinterTool> {
 }
 
 async function run(file: string, args: string[], cwd: string, timeoutMs: number) {
-  try {
-    const result = await execFileAsync(file, args, { cwd, timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
-    return { exitCode: 0, stdout: result.stdout, stderr: result.stderr };
-  } catch (error) {
-    const details = error as NodeJS.ErrnoException & { code?: number | string; killed?: boolean; stdout?: string; stderr?: string };
-    if (details.killed) throw new Error("Linter timed out");
-    if (details.code === "ENOENT") throw new Error(`${file} is not installed`);
-    return { exitCode: typeof details.code === "number" ? details.code : 1, stdout: details.stdout ?? "", stderr: details.stderr ?? "" };
-  }
+  return runLoggedCommand({ file, args, cwd, timeoutMs, tailLines: 30, printTail: false });
 }
 const TOOL_ARGS: Record<LinterTool, string[]> = {
   eslint: ["exec", "--offline", "--", "eslint", "."],
@@ -65,5 +54,16 @@ export async function runLinter(options: LinterOptions, runtime: LinterRuntime =
   const binary = tool === "ktlint" ? "ktlint" : "npm";
   const args = tool === "ktlint" ? TOOL_ARGS.ktlint : TOOL_ARGS[tool];
   const result = await (runtime.run ?? run)(binary, args, root, timeout);
-  return { tool, passed: result.exitCode === 0, exitCode: result.exitCode, summary: result.exitCode === 0 ? `${tool} passed` : `${tool} reported issues (exit ${result.exitCode})${processDiagnostics(result)}` };
+  if (result.timedOut) throw new Error(`Linter timed out${fullOutputReference(result)}`);
+  if (result.launchErrorCode === "ENOENT") throw new Error(`${binary} is not installed${fullOutputReference(result)}`);
+  const passed = result.exitCode === 0;
+  return {
+    tool,
+    passed,
+    exitCode: result.exitCode,
+    summary: passed
+      ? `${tool} passed${fullOutputReference(result)}`
+      : `${tool} reported issues (exit ${result.exitCode})${processDiagnostics(result)}${fullOutputReference(result)}`,
+    ...(result.outputFile ? { outputFile: result.outputFile, lineCount: result.lineCount ?? 0 } : {}),
+  };
 }

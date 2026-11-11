@@ -1,12 +1,9 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { processDiagnostics } from "./process-diagnostics.js";
-
-const execFileAsync = promisify(execFile);
+import { runLoggedCommand, type CommandRunResult } from "./command-output.js";
+import { fullOutputReference, processDiagnostics } from "./process-diagnostics.js";
 const MAX_TIMEOUT_MS = 300_000;
-export type StaticAnalysisResult = { tool: string; passed: boolean; exitCode: number; summary: string };
+export type StaticAnalysisResult = { tool: string; passed: boolean; exitCode: number; summary: string; outputFile?: string; lineCount?: number };
 export type StaticAnalysisOptions = { repositoryPath: string };
-export type StaticAnalysisRuntime = { run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<{ exitCode: number; stdout?: string; stderr?: string }> };
+export type StaticAnalysisRuntime = { run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<CommandRunResult> };
 export type StaticAnalysisCommand = { name: string; file: string; args: string[]; timeoutMs?: number };
 
 function validate(repositoryPath: string, command: StaticAnalysisCommand) {
@@ -23,25 +20,23 @@ function validate(repositoryPath: string, command: StaticAnalysisCommand) {
 }
 
 async function run(file: string, args: string[], cwd: string, timeoutMs: number) {
-  try {
-    const result = await execFileAsync(file, args, { cwd, timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
-    return { exitCode: 0, stdout: result.stdout, stderr: result.stderr };
-  } catch (error) {
-    const details = error as NodeJS.ErrnoException & { code?: number | string; killed?: boolean; stdout?: string; stderr?: string };
-    if (details.killed) throw new Error("Static analysis timed out");
-    if (details.code === "ENOENT") throw new Error(`${file} is not installed`);
-    return { exitCode: typeof details.code === "number" ? details.code : 1, stdout: details.stdout ?? "", stderr: details.stderr ?? "" };
-  }
+  return runLoggedCommand({ file, args, cwd, timeoutMs, tailLines: 30, printTail: false });
 }
 
 export async function runStaticAnalysis(repositoryPath: string, command: StaticAnalysisCommand, runtime: StaticAnalysisRuntime = {}): Promise<StaticAnalysisResult> {
   const { cwd, timeoutMs } = validate(repositoryPath, command);
   const result = await (runtime.run ?? run)(command.file, command.args, cwd, timeoutMs);
+  if (result.timedOut) throw new Error(`Static analysis timed out${fullOutputReference(result)}`);
+  if (result.launchErrorCode === "ENOENT") throw new Error(`${command.file} is not installed${fullOutputReference(result)}`);
+  const passed = result.exitCode === 0;
   return {
     tool: command.name,
-    passed: result.exitCode === 0,
+    passed,
     exitCode: result.exitCode,
-    summary: result.exitCode === 0 ? `${command.name} passed` : `${command.name} failed (exit ${result.exitCode})${processDiagnostics(result)}`,
+    summary: passed
+      ? `${command.name} passed${fullOutputReference(result)}`
+      : `${command.name} failed (exit ${result.exitCode})${processDiagnostics(result)}${fullOutputReference(result)}`,
+    ...(result.outputFile ? { outputFile: result.outputFile, lineCount: result.lineCount ?? 0 } : {}),
   };
 }
 

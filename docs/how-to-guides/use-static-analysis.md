@@ -6,6 +6,8 @@
 
 `runStaticAnalysis(repositoryPath, command, runtime?)` is the directly callable operation and returns a normalized result. `createStaticAnalysisStep` in `metafac/workflow/steps/code/static-analysis` is a thin adapter that stores the result in `STATIC_ANALYSIS_RESULT` and gates on non-zero exit. It accepts a display name, executable, argument array, optional timeout, and optional runtime adapter. The default timeout is two minutes; allowed values are 1 second through 5 minutes.
 
+Analyzer output is streamed to a retained temporary log. `runStaticAnalysis` returns the log path and line count with its normalized result; workflow failures include only bounded, sanitized diagnostics and the log path.
+
 ```ts
 import { createStaticAnalysisStep } from "metafac/workflow/steps/code/static-analysis";
 

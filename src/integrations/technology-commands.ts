@@ -1,11 +1,8 @@
-import { execFile } from "node:child_process";
 import { access } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
+import { runLoggedCommand, type CommandRunResult } from "./command-output.js";
 export type TechnologyCommand = { name: string; description: string; gradleAction?: string; create: (root: string) => Promise<{ file: string; args: string[] }> };
-export type TechnologyCommandRuntime = { run?: (file: string, args: string[], cwd: string) => Promise<{ exitCode: number; stdout?: string; stderr?: string }> };
+export type TechnologyCommandRuntime = { run?: (file: string, args: string[], cwd: string) => Promise<CommandRunResult> };
 type Command = { file: string; args: string[] };
 
 async function exists(path: string): Promise<boolean> { try { await access(path); return true; } catch { return false; } }
@@ -15,22 +12,17 @@ export async function createGradleTaskCommand(action: string, root: string): Pro
   if (process.platform !== "win32" && await exists(join(root, "gradlew"))) return { file: "./gradlew", args: [action] };
   return { file: "gradle", args: [action] };
 }
-async function run(file: string, args: string[], cwd: string) {
-  try {
-    const windowsScript = process.platform === "win32" && /\.(?:cmd|bat)$/i.test(file);
-    const executable = windowsScript ? (process.env.ComSpec ?? "cmd.exe") : file;
-    const commandArgs = windowsScript ? ["/d", "/s", "/c", `"${file} ${args.join(" ")}"`] : args;
-    const result = await execFileAsync(executable, commandArgs, { cwd, timeout: 300_000, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
-    return { exitCode: 0, stdout: result.stdout, stderr: result.stderr };
-  } catch (error) {
-    const details = error as NodeJS.ErrnoException & { code?: number | string; killed?: boolean; stdout?: string; stderr?: string };
-    if (details.killed) throw new Error(`${file} ${args.join(" ")} timed out`);
-    if (details.code === "ENOENT") throw new Error(`${file} is not installed`);
-    return { exitCode: typeof details.code === "number" ? details.code : 1, stdout: details.stdout ?? "", stderr: details.stderr ?? "" };
-  }
+async function run(file: string, args: string[], cwd: string): Promise<CommandRunResult> {
+  const windowsScript = process.platform === "win32" && /\.(?:cmd|bat)$/i.test(file);
+  const executable = windowsScript ? (process.env.ComSpec ?? "cmd.exe") : file;
+  const commandArgs = windowsScript ? ["/d", "/s", "/c", `"${file} ${args.join(" ")}"`] : args;
+  return runLoggedCommand({ file: executable, args: commandArgs, cwd, timeoutMs: 300_000, tailLines: 30, printTail: false });
 }
-export async function runTechnologyCommand(file: string, args: string[], cwd: string, runtime: TechnologyCommandRuntime = {}): Promise<{ exitCode: number; stdout?: string; stderr?: string }> {
-  return (runtime.run ?? run)(file, args, cwd);
+export async function runTechnologyCommand(file: string, args: string[], cwd: string, runtime: TechnologyCommandRuntime = {}): Promise<CommandRunResult> {
+  const result = await (runtime.run ?? run)(file, args, cwd);
+  if (result.timedOut) throw new Error(`${file} ${args.join(" ")} timed out${result.outputFile ? `; full output: ${result.outputFile}` : ""}`);
+  if (result.launchErrorCode === "ENOENT") throw new Error(`${file} is not installed${result.outputFile ? `; full output: ${result.outputFile}` : ""}`);
+  return result;
 }
 const npmScript = (script: string) => ({ file: process.platform === "win32" ? "npm.cmd" : "npm", args: ["run", script] });
 const pnpmScript = (script: string) => ({ file: process.platform === "win32" ? "pnpm.cmd" : "pnpm", args: ["run", script] });

@@ -37,7 +37,7 @@ test("agent tool input schemas validate bounded, operation-specific arguments", 
 
 test("agent tool result schemas reject malformed operation results", () => {
   assert.deepEqual(validateAgentToolValue("runCompiler", "result", {
-    compiler: "tsc", passed: false, exitCode: 2, summary: "tsc build failed",
+    compiler: "tsc", passed: false, exitCode: 2, summary: "tsc build failed", outputFile: "/tmp/output.log", lineCount: 8,
   }), []);
   assert.ok(validateAgentToolValue("getDiskUsage", "result", {
     path: "/", totalBytes: -1, usedBytes: 120, availableBytes: -1, capacityPercent: 120,
@@ -67,9 +67,8 @@ test("project validation result schema checks the per-tool result shapes", () =>
   assert.deepEqual(validateAgentToolValue("runProjectValidations", "result", {
     sourceFingerprint: "head:tree",
     sourceStable: true,
-    compile: { compiler: "tsc", passed: true, exitCode: 0, summary: "tsc build passed" },
-    lint: [{ tool: "eslint", passed: false, exitCode: 1, summary: "eslint reported issues" }],
-    security: { tool: "osv-scanner", policy: "blocking", passed: false, vulnerabilityCount: 1, affectedPackageCount: 1, summary: "found vulnerability" },
+    compile: { compiler: "tsc", passed: true, exitCode: 0, summary: "tsc build passed", outputFile: "/tmp/compile.log", lineCount: 2 },
+    lint: [{ tool: "eslint", passed: false, exitCode: 1, summary: "eslint reported issues", outputFile: "/tmp/lint.log", lineCount: 5 }],
   }), []);
   assert.ok(validateAgentToolValue("runProjectValidations", "result", {
     sourceFingerprint: "head:tree",

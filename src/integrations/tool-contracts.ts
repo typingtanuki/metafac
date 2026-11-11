@@ -30,6 +30,10 @@ const nonEmptyString = (description: string): JsonSchema => ({ type: "string", m
 const projectPath = nonEmptyString("Path to the local project or repository.");
 const timeoutMs: JsonSchema = { type: "integer", minimum: 1_000, maximum: 300_000, description: "Optional operation timeout in milliseconds." };
 const optionalTimeout = { timeoutMs };
+const commandOutputProperties = {
+  outputFile: nonEmptyString("Path to the retained full command output log."),
+  lineCount: { type: "integer", minimum: 0, description: "Number of lines in the retained full command output log." },
+} satisfies Record<string, JsonSchema>;
 const passedResult = (properties: Record<string, JsonSchema>, required: string[]): JsonSchema => schema({
   type: "object",
   properties,
@@ -57,7 +61,8 @@ export const agentToolContracts = {
     result: passedResult({
       compiler: { type: "string", enum: ["tsc", "javac", "gradle"] },
       passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Bounded compiler result summary."),
-    }, ["compiler", "passed", "exitCode", "summary"]),
+      ...commandOutputProperties,
+    }, ["compiler", "passed", "exitCode", "summary", "outputFile", "lineCount"]),
   },
   runLinter: {
     description: "Run one detected or explicitly selected non-mutating project linter.",
@@ -71,6 +76,7 @@ export const agentToolContracts = {
     result: passedResult({
       tool: { type: "string", enum: ["eslint", "biome", "ktlint", "prettier"] },
       passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Bounded linter result summary."),
+      ...commandOutputProperties,
     }, ["tool", "passed", "exitCode", "summary"]),
   },
   runUnitTests: {
@@ -85,6 +91,7 @@ export const agentToolContracts = {
     result: passedResult({
       framework: { type: "string", enum: ["jest", "node", "junit"] },
       passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Bounded test result summary."),
+      ...commandOutputProperties,
     }, ["framework", "passed", "exitCode", "summary"]),
   },
   runProjectValidations: {
@@ -97,11 +104,11 @@ export const agentToolContracts = {
     result: schema({
       type: "object",
       properties: {
-        compile: passedResult({ compiler: { type: "string", enum: ["tsc", "javac", "gradle"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Compiler result summary.") }, ["compiler", "passed", "exitCode", "summary"]),
-        lint: { type: "array", items: passedResult({ tool: { type: "string", enum: ["eslint", "biome", "ktlint", "prettier"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Linter result summary.") }, ["tool", "passed", "exitCode", "summary"]) },
-        tests: passedResult({ framework: { type: "string", enum: ["jest", "node", "junit"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Test result summary.") }, ["framework", "passed", "exitCode", "summary"]),
+        compile: passedResult({ compiler: { type: "string", enum: ["tsc", "javac", "gradle"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Compiler result summary."), ...commandOutputProperties }, ["compiler", "passed", "exitCode", "summary"]),
+        lint: { type: "array", items: passedResult({ tool: { type: "string", enum: ["eslint", "biome", "ktlint", "prettier"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Linter result summary."), ...commandOutputProperties }, ["tool", "passed", "exitCode", "summary"]) },
+        tests: passedResult({ framework: { type: "string", enum: ["jest", "node", "junit"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Test result summary."), ...commandOutputProperties }, ["framework", "passed", "exitCode", "summary"]),
         security: passedResult({ tool: { type: "string", enum: ["osv-scanner"] }, policy: { type: "string", enum: ["blocking", "advisory"] }, passed: { type: "boolean" }, vulnerabilityCount: { type: "integer", minimum: 0 }, affectedPackageCount: { type: "integer", minimum: 0 }, summary: stringResult("Security scan summary.") }, ["tool", "policy", "passed", "vulnerabilityCount", "affectedPackageCount", "summary"]),
-        container: passedResult({ provider: { type: "string", enum: ["docker", "podman"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Container check summary.") }, ["provider", "passed", "exitCode", "summary"]),
+        container: passedResult({ provider: { type: "string", enum: ["docker", "podman"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Container check summary."), ...commandOutputProperties }, ["provider", "passed", "exitCode", "summary"]),
         lighthouse: passedResult({ tool: { type: "string", enum: ["lighthouse"] }, passed: { type: "boolean" }, summary: stringResult("Lighthouse result summary.") }, ["tool", "passed", "summary"]),
         sourceFingerprint: nonEmptyString("Fingerprint of the source checked."),
         sourceStable: { type: "boolean" },

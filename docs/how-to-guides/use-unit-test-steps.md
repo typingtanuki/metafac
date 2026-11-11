@@ -12,6 +12,8 @@
 
 Install the selected runner or build tool in the project or on `PATH`. The default timeout is 60 seconds; the maximum is five minutes.
 
+Test output is streamed to a retained temporary log. `runUnitTests` returns `outputFile` and `lineCount` with a concise summary; the workflow adapter surfaces the log path and only bounded, sanitized diagnostics on failure. Inspect the retained file when full test details are needed.
+
 This integration is opt-in. A caller chooses whether to run it and composes it into their own workflow.
 
 ## Handle results

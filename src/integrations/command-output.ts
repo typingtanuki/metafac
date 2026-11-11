@@ -10,18 +10,31 @@ export type CommandOutputOptions = {
   args: readonly string[];
   cwd: string;
   tailLines?: number;
+  timeoutMs?: number;
+  printTail?: boolean;
 };
 
-export type CommandOutput = {
+export type CommandRunResult = {
   exitCode: number;
+  outputFile?: string;
+  lineCount?: number;
+  tail?: readonly string[];
+  timedOut?: boolean;
+  launchErrorCode?: string;
+  stdout?: string;
+  stderr?: string;
+};
+
+export type CommandOutput = CommandRunResult & {
   outputFile: string;
   lineCount: number;
   tail: string[];
+  timedOut?: boolean;
 };
 
 const DEFAULT_TAIL_LINES = 30;
 
-function validate(options: CommandOutputOptions): { file: string; args: string[]; cwd: string; tailLines: number } {
+function validate(options: CommandOutputOptions): { file: string; args: string[]; cwd: string; tailLines: number; timeoutMs?: number; printTail: boolean } {
   if (!options.file?.trim() || options.file.includes("\0")) throw new Error("Command executable is required");
   if (!Array.isArray(options.args) || options.args.some((argument) => typeof argument !== "string" || argument.includes("\0"))) {
     throw new Error("Command arguments must be strings without NUL characters");
@@ -29,7 +42,17 @@ function validate(options: CommandOutputOptions): { file: string; args: string[]
   if (!options.cwd?.trim() || options.cwd.includes("\0")) throw new Error("Command working directory is required");
   const tailLines = options.tailLines ?? DEFAULT_TAIL_LINES;
   if (!Number.isInteger(tailLines) || tailLines < 0) throw new Error("Command output tail line count must be a non-negative integer");
-  return { file: options.file, args: [...options.args], cwd: resolve(options.cwd), tailLines };
+  if (options.timeoutMs !== undefined && (!Number.isInteger(options.timeoutMs) || options.timeoutMs < 1)) {
+    throw new Error("Command timeout must be a positive integer");
+  }
+  return {
+    file: options.file,
+    args: [...options.args],
+    cwd: resolve(options.cwd),
+    tailLines,
+    ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    printTail: options.printTail ?? true,
+  };
 }
 
 async function readTail(path: string, tailLines: number): Promise<{ lineCount: number; tail: string[] }> {
@@ -46,14 +69,15 @@ async function readTail(path: string, tailLines: number): Promise<{ lineCount: n
   return { lineCount, tail };
 }
 
-/** Runs without a shell, stores combined stdout/stderr on disk, and prints only a bounded tail. */
+/** Runs without a shell and stores combined stdout/stderr in a retained temporary log. */
 export async function runLoggedCommand(options: CommandOutputOptions): Promise<CommandOutput> {
   const command = validate(options);
   const outputDirectory = await mkdtemp(join(tmpdir(), "metafac-command-"));
   const outputFile = join(outputDirectory, "output.log");
   const outputHandle = await open(outputFile, "wx");
   let exitCode = 127;
-  let launchError: Error | undefined;
+  let launchError: NodeJS.ErrnoException | undefined;
+  let timedOut = false;
 
   try {
     const child = spawn(command.file, command.args, {
@@ -61,24 +85,41 @@ export async function runLoggedCommand(options: CommandOutputOptions): Promise<C
       stdio: ["ignore", outputHandle.fd, outputHandle.fd],
       windowsHide: true,
     });
-    exitCode = await new Promise<number>((resolveExit) => {
-      child.once("error", (error) => { launchError = error; });
+    const timeout = command.timeoutMs === undefined ? undefined : setTimeout(() => {
+      timedOut = true;
+      child.kill();
+    }, command.timeoutMs);
+    const completion = new Promise<number>((resolveExit) => {
+      child.once("error", (error) => { launchError = error as NodeJS.ErrnoException; });
       child.once("close", (code) => resolveExit(code ?? (launchError ? 127 : 1)));
     });
+    exitCode = await completion;
+    clearTimeout(timeout);
   } catch (error) {
-    launchError = error instanceof Error ? error : new Error(String(error));
+    launchError = error instanceof Error ? error as NodeJS.ErrnoException : new Error(String(error));
   } finally {
     await outputHandle.close();
   }
 
   if (launchError) {
     await appendFile(outputFile, `Could not start ${command.file}: ${launchError.message}\n`, "utf8");
-    exitCode = 127;
+    exitCode = launchError.code === "ENOENT" ? 127 : 1;
+  }
+  if (timedOut) {
+    await appendFile(outputFile, `Command timed out after ${command.timeoutMs} ms\n`, "utf8");
+    exitCode = 124;
   }
 
   const { lineCount, tail } = await readTail(outputFile, command.tailLines);
-  const result = { exitCode, outputFile, lineCount, tail };
-  const output = tail.length ? `${tail.join("\n")}\n` : "";
+  const result: CommandOutput = {
+    exitCode,
+    outputFile,
+    lineCount,
+    tail,
+    timedOut,
+    ...(launchError?.code === undefined ? {} : { launchErrorCode: String(launchError.code) }),
+  };
+  const output = command.printTail && tail.length ? `${tail.join("\n")}\n` : "";
   process.stdout.write(`${output}Full output: ${outputFile} (${lineCount} lines). Exit code: ${exitCode}\n`);
   return result;
 }

@@ -1,15 +1,12 @@
-import { execFile } from "node:child_process";
 import { access, readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
-import { processDiagnostics } from "./process-diagnostics.js";
-
-const execFileAsync = promisify(execFile);
+import { runLoggedCommand, type CommandRunResult } from "./command-output.js";
+import { fullOutputReference, processDiagnostics } from "./process-diagnostics.js";
 const MAX_TIMEOUT_MS = 300_000;
 export type TestFramework = "jest" | "node" | "junit";
 export type UnitTestOptions = { projectPath: string; framework?: TestFramework; timeoutMs?: number };
-export type UnitTestResult = { framework: TestFramework; passed: boolean; exitCode: number; summary: string };
-export type UnitTestRuntime = { run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<{ exitCode: number; stdout?: string; stderr?: string }> };
+export type UnitTestResult = { framework: TestFramework; passed: boolean; exitCode: number; summary: string; outputFile?: string; lineCount?: number };
+export type UnitTestRuntime = { run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<CommandRunResult> };
 async function exists(path: string) { try { await access(path); return true; } catch { return false; } }
 async function readJson(path: string) {
   try { return JSON.parse(await readFile(path, "utf8")) as Record<string, any>; }
@@ -44,15 +41,7 @@ export async function detectTestFramework(projectPath: string): Promise<TestFram
   return found[0];
 }
 async function run(file: string, args: string[], cwd: string, timeoutMs: number) {
-  try {
-    const result = await execFileAsync(file, args, { cwd, timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
-    return { exitCode: 0, stdout: result.stdout, stderr: result.stderr };
-  } catch (error) {
-    const details = error as NodeJS.ErrnoException & { code?: number | string; killed?: boolean; stdout?: string; stderr?: string };
-    if (details.killed) throw new Error("Unit tests timed out");
-    if (details.code === "ENOENT") throw new Error(`${file} is not installed`);
-    return { exitCode: typeof details.code === "number" ? details.code : 1, stdout: details.stdout ?? "", stderr: details.stderr ?? "" };
-  }
+  return runLoggedCommand({ file, args, cwd, timeoutMs, tailLines: 30, printTail: false });
 }
 function validate(options: UnitTestOptions) {
   if (!options.projectPath?.trim()) throw new Error("Project path is required");
@@ -74,5 +63,16 @@ export async function runUnitTests(options: UnitTestOptions, runtime: UnitTestRu
   else if (await exists(join(root, "pom.xml"))) { file = "mvn"; args = ["-B", "test"]; }
   else throw new Error("JUnit tests require a Gradle wrapper or Maven project");
   const result = await (runtime.run ?? run)(file, args, root, timeout);
-  return { framework, passed: result.exitCode === 0, exitCode: result.exitCode, summary: result.exitCode === 0 ? `${framework} tests passed` : `${framework} tests failed (exit ${result.exitCode})${processDiagnostics(result)}` };
+  if (result.timedOut) throw new Error(`Unit tests timed out${fullOutputReference(result)}`);
+  if (result.launchErrorCode === "ENOENT") throw new Error(`${file} is not installed${fullOutputReference(result)}`);
+  const passed = result.exitCode === 0;
+  return {
+    framework,
+    passed,
+    exitCode: result.exitCode,
+    summary: passed
+      ? `${framework} tests passed${fullOutputReference(result)}`
+      : `${framework} tests failed (exit ${result.exitCode})${processDiagnostics(result)}${fullOutputReference(result)}`,
+    ...(result.outputFile ? { outputFile: result.outputFile, lineCount: result.lineCount ?? 0 } : {}),
+  };
 }

@@ -13,8 +13,12 @@ export function sanitizeDiagnosticText(value: string, maxLength = MAX_DIAGNOSTIC
     .trim().slice(-maxLength);
 }
 
-export function processDiagnostics(output: { stdout?: string; stderr?: string }): string {
-  const text = sanitizeDiagnosticText([output.stderr, output.stdout].filter(Boolean).join("\n"));
+export function processDiagnostics(output: { stdout?: string; stderr?: string; tail?: readonly string[] }): string {
+  const text = sanitizeDiagnosticText([output.stderr, output.stdout ?? output.tail?.join("\n")].filter(Boolean).join("\n"));
   if (!text) return "";
   return `\nCheck output (untrusted; truncated):\n${text}`;
+}
+
+export function fullOutputReference(output: { outputFile?: string; lineCount?: number }): string {
+  return output.outputFile ? `\nFull output: ${output.outputFile} (${output.lineCount ?? 0} lines)` : "";
 }

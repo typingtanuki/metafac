@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import { createGradleTaskCommand, runTechnologyCommand, technologyCommandFactories, type TechnologyCommand, type TechnologyCommandRuntime } from "../../../integrations/technology-commands.js";
 import { workingTreeFingerprint } from "../../../integrations/source-snapshot.js";
-import { processDiagnostics } from "../../../integrations/process-diagnostics.js";
+import { fullOutputReference, processDiagnostics } from "../../../integrations/process-diagnostics.js";
 import { VALIDATED_SOURCE } from "../../metadata.js";
 import type { Action, Step } from "../../types.js";
 import type { FactoryOptions } from "../types.js";
@@ -30,7 +30,7 @@ function commandStep(command: TechnologyCommand, runtime: TechnologyCommandRunti
       const root = resolve(options.repositoryPath);
       const { file, args } = await command.create(root);
       const result = await runTechnologyCommand(file, args, root, runtime);
-      if (result.exitCode !== 0) throw new Error(`${name} failed (exit ${result.exitCode})${processDiagnostics(result)}`);
+      if (result.exitCode !== 0) throw new Error(`${name} failed (exit ${result.exitCode})${processDiagnostics(result)}${fullOutputReference(result)}`);
       if (!workflowRuntime) throw new Error("Workflow action runtime is required to record validation metadata");
       workflowRuntime.workflowContext.metadata.set(VALIDATED_SOURCE, await workingTreeFingerprint(root));
       console.log(`${name} passed`);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { runLoggedCommand } from "../src/integrations/command-output.js";
@@ -70,6 +70,54 @@ test("command runner defaults to the last thirty lines and preserves failing exi
   } finally {
     await rm(root, { recursive: true, force: true });
     await Promise.all(outputFiles.map((file) => rm(dirname(file), { recursive: true, force: true })));
+  }
+});
+
+test("command runner streams output larger than the execFile buffer limit into a quiet retained log", async () => {
+  const root = await project();
+  let outputFile: string | undefined;
+  try {
+    const captured = await captureStdout(() => runLoggedCommand({
+      file: process.execPath,
+      args: ["-e", `process.stdout.write("x".repeat(5 * 1024 * 1024))`],
+      cwd: root,
+      tailLines: 0,
+      printTail: false,
+    }));
+    outputFile = captured.value.outputFile;
+    assert.equal(captured.value.exitCode, 0);
+    assert.equal(captured.value.lineCount, 1);
+    assert.equal(captured.value.tail.length, 0);
+    assert.ok((await stat(outputFile)).size > 4 * 1024 * 1024);
+    assert.doesNotMatch(captured.output, /^x/);
+    assert.match(captured.output, /Full output: .* \(1 lines\)\. Exit code: 0/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    if (outputFile) await rm(dirname(outputFile), { recursive: true, force: true });
+  }
+});
+
+// Exercises actual OS child termination; fake timers cannot control a spawned process.
+test("command runner terminates timed-out processes and retains their log", async () => {
+  const root = await project();
+  let outputFile: string | undefined;
+  try {
+    const captured = await captureStdout(() => runLoggedCommand({
+      file: process.execPath,
+      args: ["-e", "console.log('started'); setTimeout(() => {}, 5000)"],
+      cwd: root,
+      timeoutMs: 250,
+      printTail: false,
+    }));
+    outputFile = captured.value.outputFile;
+    assert.equal(captured.value.timedOut, true);
+    assert.equal(captured.value.exitCode, 124);
+    assert.match(await readFile(outputFile, "utf8"), /started/);
+    assert.match(await readFile(outputFile, "utf8"), /Command timed out after 250 ms/);
+    assert.match(captured.output, /Full output: .* Exit code: 124/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    if (outputFile) await rm(dirname(outputFile), { recursive: true, force: true });
   }
 });
 

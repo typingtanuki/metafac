@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { after, test } from "node:test";
 import { z } from "zod";
 import { addTrustGrants } from "../src/plugins/state.js";
-import { buildPrimeReport, renderPrimeJson, renderPrimeMarkdown } from "../src/plugins/prime.js";
+import { buildPrimeReport, PRIME_TOOL_GUIDANCE, renderPrimeJson, renderPrimeMarkdown } from "../src/plugins/prime.js";
 import type { PrimeReport } from "../src/plugins/prime.js";
 
 const tempRoot = await mkdtemp(join(tmpdir(), "metafac-plugin-prime-"));
@@ -114,6 +114,8 @@ test("prime describes only trusted compatible plugins and never invokes operatio
   ]);
 
   const markdown = renderPrimeMarkdown(report);
+  assert.match(markdown, /constrain arguments, configuration, and error interpretation/);
+  assert.match(markdown, /dedicated skill and usage guide/);
   assert.match(markdown, /Alpha step 1/);
   assert.match(markdown, /Input: `object/);
   assert.match(markdown, /Text\\-operation inputs/);
@@ -126,6 +128,7 @@ test("prime describes only trusted compatible plugins and never invokes operatio
   assert.doesNotMatch(markdown, /untrusted plugin must not load|incompatible plugin must not load|trusted descriptor error must not leak/);
 
   const json = JSON.parse(renderPrimeJson(report)) as PrimeReport;
+  assert.equal(json.toolGuidance, PRIME_TOOL_GUIDANCE);
   assert.equal(json.plugins[0].entries[0].description.examples?.length, 1);
   assert.deepEqual(report.plugins[0].entries[1].description.inputSchema, z.toJSONSchema(z.strictObject({ value: z.string().describe("Text value to analyze.") }).describe("Text-operation inputs."), { io: "input" }));
   assert.deepEqual(report.plugins[0].entries[1].description.contextSchema, z.toJSONSchema(z.strictObject({ model: z.enum(["fast", "accurate"]).describe("Preferred model for this operation.") }).describe("Runtime settings supplied by the caller."), { io: "input" }));
@@ -148,6 +151,7 @@ test("prime renderers reject context that would exceed output bounds", () => {
   };
   const markdownReport: PrimeReport = {
     apiVersion: 2,
+    toolGuidance: PRIME_TOOL_GUIDANCE,
     omitted: [],
     plugins: [{
       packageName: trustedAlpha,

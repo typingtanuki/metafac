@@ -54,3 +54,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.
 - Kept workflow composition caller-owned; initialization creates no default pipeline.
 - Added `createGradleStep(action)` for caller-selected Gradle tasks; technology-specific Gradle build and test steps now compose through it and prefer the project wrapper.
+- Added fixed tool-use guidance to `metafac prime` and agent instructions: prefer bounded wrappers, keep output concise, inspect retained logs only as needed, and document new tools with skills and usage guides.

@@ -6,6 +6,15 @@ This project uses **bd** (beads) for issue tracking. Run `bd prime` for full wor
 
 Keep `docs/reference/index.md` and its linked utility and workflow-sample pages current when public exports, reusable steps, or their contracts change. Metafac has no registered workflow catalog; document reusable operations and caller-owned workflow samples separately. Keep declarations in the matching lifecycle category under `src/workflow/steps/` (`signal`, `triage`, `code`, or `release`) and update category references when the organization changes. Update docs in the same change as code; verify links and run relevant tests.
 
+## Agent tool philosophy
+
+Metafac provides fixed pipelines and narrowly scoped tools for AI agents. Wrappers constrain commands, arguments, configuration, and error interpretation to reduce behavioral variation and avoid reports that conflict with CI/CD.
+
+- For a supported task, use the documented Metafac tool or project skill instead of running the equivalent native command with ad hoc flags. Do not replace a wrapper with raw `gradle`, package-manager, test-runner, or linter commands just because they are familiar. If no wrapper covers the requested operation, use the native tool and state that it is a fallback.
+- Keep tool output minimal. Prefer wrappers that print a concise summary and retain full output in a temporary log; inspect that log only when details are needed to diagnose a failure.
+- Tools primarily target reliable agent use. CI/CD use is secondary, but wrappers should align with CI configuration and behavior wherever practical.
+- When adding an agent-facing tool, provide a skill that explains when and how to use it, plus a usage guide with its arguments, configuration, failure behavior, and output/log location. Update agent guidance so the new tool replaces the native alternative for the supported task.
+
 ## Development checks
 
 Run `pnpm --dir .metafac check` for project tests and linting, and before creating a commit. The check workflow and lint configuration live in `.metafac`; it runs project tests first, then lint. A test failure prevents lint from running.

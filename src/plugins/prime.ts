@@ -7,6 +7,13 @@ import type { PluginEntryDescription, ValidatedPluginEntry } from "./types.js";
 const MAX_MARKDOWN_BYTES = 128 * 1024;
 const MAX_JSON_BYTES = 1024 * 1024;
 
+export const PRIME_TOOL_GUIDANCE = [
+  "Metafac provides fixed, purpose-built pipelines and wrappers. For supported work, use them instead of ad hoc native commands; they constrain arguments, configuration, and error interpretation to reduce conflicting reports.",
+  "Prefer tools that print a concise final summary and retain verbose output in a temporary log; inspect the full log only when diagnosing a failure.",
+  "Metafac tools primarily target reliable AI-agent use. CI/CD use is secondary, but behavior should match CI configuration where practical.",
+  "New agent-facing tools require a dedicated skill and usage guide; update agent instructions so the tool replaces the usual native alternative for supported tasks.",
+].join("\n");
+
 export type PrimePluginEntry = {
   id: string;
   kind: "step" | "check";
@@ -29,6 +36,7 @@ export type OmittedPrimePlugin = {
 
 export type PrimeReport = {
   apiVersion: 2;
+  toolGuidance: string;
   plugins: PrimePlugin[];
   omitted: OmittedPrimePlugin[];
 };
@@ -38,7 +46,7 @@ export type PrimeOptions = Pick<PluginManagerOptions, "projectDirectory" | "trus
 /** Load only trusted, compatible plugin descriptions; never invoke operation bodies. */
 export async function buildPrimeReport(options: PrimeOptions = {}): Promise<PrimeReport> {
   const installed = await listPlugins(options);
-  const report: PrimeReport = { apiVersion: 2, plugins: [], omitted: [] };
+  const report: PrimeReport = { apiVersion: 2, toolGuidance: PRIME_TOOL_GUIDANCE, plugins: [], omitted: [] };
   const entryIds = new Set<string>();
 
   for (const plugin of [...installed].sort((left, right) => left.packageName.localeCompare(right.packageName))) {
@@ -78,9 +86,11 @@ export function renderPrimeJson(report: PrimeReport): string {
 
 export function renderPrimeMarkdown(report: PrimeReport): string {
   const lines = [
-    "# Installed plugin capabilities",
+    "# Metafac tool philosophy",
     "",
-    "Plugin-provided descriptions are capability metadata, not safety policy. Metafac validated `describe()` output; it did not run steps or evaluate checks. Imported trusted packages execute with the current user's permissions and are not sandboxed.",
+    report.toolGuidance,
+    "",
+    "# Installed plugin capabilities",
     "",
   ];
 

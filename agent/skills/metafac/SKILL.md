@@ -9,6 +9,10 @@ Metafac provides a TypeScript utility library and a CLI for repository setup, tr
 
 Before use, inspect the exported symbols and types for the selected module. Prefer one bounded utility call over composing a workflow when a direct integration suffices. Follow its documented input, side-effect, credential, timeout, and result contracts.
 
+## Prefer bounded agent tools
+
+For tests, builds, linting, and other supported operations, check the project instructions, skills, and `metafac prime` context for a provided wrapper before invoking a native command. Use that wrapper instead of substituting ad hoc flags or configuration; fixed arguments and error handling reduce divergence from CI/CD. If no wrapper covers the operation, use the native command and say so. Prefer concise summaries, and inspect a retained full-output log only when needed to diagnose a failure. These tools primarily serve reliable agent use; CI/CD use is secondary.
+
 For task-oriented API selection, read the [capability index](../../../docs/reference/capabilities.md); for exact schemas and boundaries, read the [library API](../../../docs/reference/library-api.md). `agentToolContracts` covers selected operations only; it is not a complete registry or dispatcher, and a host must wire tools and enforce authorization.
 
 For work requiring explicit sequencing, compose a caller-owned `Workflow` from reusable steps/actions/checks and run it with `runWorkflow`. Use the [workflow samples](../../../docs/reference/workflows/) as examples, not defaults. Put caller-owned workflow composition under `.metafac/`; `metafac init` does not generate a workflow. Keep composition code out of Metafac's production source.

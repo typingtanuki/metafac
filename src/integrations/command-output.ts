@@ -33,6 +33,7 @@ export type CommandOutput = CommandRunResult & {
 };
 
 const DEFAULT_TAIL_LINES = 30;
+const FORCE_KILL_DELAY_MS = 1_000;
 
 function validate(options: CommandOutputOptions): { file: string; args: string[]; cwd: string; tailLines: number; timeoutMs?: number; printTail: boolean } {
   if (!options.file?.trim() || options.file.includes("\0")) throw new Error("Command executable is required");
@@ -78,6 +79,7 @@ export async function runLoggedCommand(options: CommandOutputOptions): Promise<C
   let exitCode = 127;
   let launchError: NodeJS.ErrnoException | undefined;
   let timedOut = false;
+  let forceKillTimeout: NodeJS.Timeout | undefined;
 
   try {
     const child = spawn(command.file, command.args, {
@@ -88,13 +90,15 @@ export async function runLoggedCommand(options: CommandOutputOptions): Promise<C
     const timeout = command.timeoutMs === undefined ? undefined : setTimeout(() => {
       timedOut = true;
       child.kill();
+      forceKillTimeout = setTimeout(() => child.kill("SIGKILL"), FORCE_KILL_DELAY_MS);
     }, command.timeoutMs);
     const completion = new Promise<number>((resolveExit) => {
       child.once("error", (error) => { launchError = error as NodeJS.ErrnoException; });
       child.once("close", (code) => resolveExit(code ?? (launchError ? 127 : 1)));
     });
     exitCode = await completion;
-    clearTimeout(timeout);
+    if (timeout) clearTimeout(timeout);
+    if (forceKillTimeout) clearTimeout(forceKillTimeout);
   } catch (error) {
     launchError = error instanceof Error ? error as NodeJS.ErrnoException : new Error(String(error));
   } finally {

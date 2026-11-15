@@ -39,6 +39,10 @@ test("agent tool result schemas reject malformed operation results", () => {
   assert.deepEqual(validateAgentToolValue("runCompiler", "result", {
     compiler: "tsc", passed: false, exitCode: 2, summary: "tsc build failed", outputFile: "/tmp/output.log", lineCount: 8,
   }), []);
+
+  assert.deepEqual(validateAgentToolValue("runCompiler", "result", {
+    compiler: "tsc", passed: true, exitCode: 0, summary: "tsc build passed",
+  }), []);
   assert.ok(validateAgentToolValue("getDiskUsage", "result", {
     path: "/", totalBytes: -1, usedBytes: 120, availableBytes: -1, capacityPercent: 120,
   }).length >= 3);

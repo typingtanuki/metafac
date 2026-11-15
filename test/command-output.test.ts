@@ -98,13 +98,13 @@ test("command runner streams output larger than the execFile buffer limit into a
 });
 
 // Exercises actual OS child termination; fake timers cannot control a spawned process.
-test("command runner terminates timed-out processes and retains their log", async () => {
+test("command runner force-terminates timed-out processes that ignore SIGTERM", { skip: process.platform === "win32" }, async () => {
   const root = await project();
   let outputFile: string | undefined;
   try {
     const captured = await captureStdout(() => runLoggedCommand({
       file: process.execPath,
-      args: ["-e", "console.log('started'); setTimeout(() => {}, 5000)"],
+      args: ["-e", "console.log('started'); process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"],
       cwd: root,
       timeoutMs: 250,
       printTail: false,

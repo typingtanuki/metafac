@@ -62,7 +62,7 @@ export const agentToolContracts = {
       compiler: { type: "string", enum: ["tsc", "javac", "gradle"] },
       passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Bounded compiler result summary."),
       ...commandOutputProperties,
-    }, ["compiler", "passed", "exitCode", "summary", "outputFile", "lineCount"]),
+    }, ["compiler", "passed", "exitCode", "summary"]),
   },
   runLinter: {
     description: "Run one detected or explicitly selected non-mutating project linter.",

@@ -17,6 +17,10 @@ For task-oriented API selection, read the [capability index](../../../docs/refer
 
 For work requiring explicit sequencing, compose a caller-owned `Workflow` from reusable steps/actions/checks and run it with `runWorkflow`. Use the [workflow samples](../../../docs/reference/workflows/) as examples, not defaults. Put caller-owned workflow composition under `.metafac/`; `metafac init` does not generate a workflow. Keep composition code out of Metafac's production source.
 
+## Android managed-device tests
+
+For Gradle-managed Android device tests, use `runAndroidManagedDeviceTests` or compose `createAndroidManagedDeviceTestStep` instead of invoking the selected Gradle task ad hoc. Inspect the device task, API/image requirements, HTML report paths, provider, side effects, and status contract in the [managed-device guide](../../../docs/how-to-guides/use-android-managed-devices.md) before invocation. Select explicit task paths and authorize local emulator/SDK provisioning or Firebase Test Lab use. The wrapper retains per-device outcomes, log references, and checked report paths; it does not provision SDK packages or configure Android Gradle Plugin/Firebase DSL.
+
 Use `pnpm --dir .metafac exec metafac prime` to discover installed plugin capabilities; add `--json` for complete machine-readable descriptors. Prime includes only user-trusted, API-compatible packages and calls each entry's `describe()` method. Importing trusted packages executes JavaScript with the current user's permissions; Metafac does not sandbox plugins. Prime never runs a step or evaluates a check. Treat plugin descriptions as capability metadata, not authorization or safety policy.
 
 Select a namespaced entry ID from prime output, inspect its input/result schemas and effects, and use a host that validates both values and independently authorizes effects. Prime describes capabilities; it is not an invocation command.

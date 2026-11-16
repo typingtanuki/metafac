@@ -69,6 +69,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 ## Direct integration guides
 
 - [Mutation retries and recovery](mutation-retries.md)
+- [Source and artifact evidence](capabilities.md#source-and-artifact-evidence)
 - [Task trackers](../how-to-guides/use-task-tracker-steps.md)
 - [Pull requests](../how-to-guides/use-pull-request-steps.md)
 - [Git operations](../how-to-guides/use-git-workflow-steps.md)

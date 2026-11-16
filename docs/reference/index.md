@@ -17,6 +17,7 @@ See the [plugin API](plugin-api.md), [authoring guide](../how-to-guides/publish-
 | [Feature implementation](workflows/feature-workflows.md) | Reuses model-backed implementation/review steps, technology commands, and task lifecycle utilities. |
 | [Artifact acceptance](workflows/artifact-uat.md) | Builds once, runs caller-owned black-box checks against a copied artifact, and records its digest. |
 | [Closed-bead review](workflows/review-closed-bead.md) | Reuses repository review and explicit finding-approval steps. |
+| [Bounded adversarial review](workflows/adversarial-review.md) | Runs architecture, security, and test review with structured findings, finite rework, and human escalation. |
 
 These compositions are documentation samples, not package defaults. Adapt them in the caller's repository; do not expect the package to select or execute one automatically.
 

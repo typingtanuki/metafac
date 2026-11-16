@@ -60,3 +60,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 
 - Added strict Gradle dependency and plugin verification bound to a caller-reviewed verification-metadata digest, with structured failures and change detection.
 - Added read-only Gradle environment inspection for wrapper checksum configuration, system Gradle/JDK versions, and declared JVM toolchains; wrapper integrity remains explicitly unverified.
+- Added explicit Kotlin Detekt/ktlint Gradle analysis with SARIF/Checkstyle findings and separate style, analysis, and execution outcomes.

@@ -112,6 +112,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Run scoped Android instrumentation tests](../how-to-guides/use-android-instrumentation.md)
 - [Inspect Android APK metadata and signatures](../how-to-guides/inspect-android-apk.md)
 - [Generate and install APK sets from Android App Bundles](../how-to-guides/use-android-app-bundles.md)
+- [Run Go race tests and collect coverage](../how-to-guides/use-go-test-profiles.md)
 - [Verify JAR signatures and create native installers](../how-to-guides/use-java-artifacts.md)
 - [Plan and publish selected KMP Maven publications](../how-to-guides/publish-kmp-maven.md)
 - [Run commands with retained output logs](../how-to-guides/run-logged-command.md)

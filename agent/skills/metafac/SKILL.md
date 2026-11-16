@@ -59,6 +59,10 @@ Use `runGoModuleIntegrityCheck` for Go's downloaded module-cache integrity check
 
 Use `runGoVulncheck` with explicit package patterns for Go's vulnerability database scan. Results separate vulnerable dependency presence from identified call paths, redact source traces, record advisory database content age, and fail closed on unsupported output. Go's service can receive private module paths already known to be vulnerable; review disclosure policy. Pin the scanner version in CI rather than installing `@latest` on every run. See the [govulncheck guide](../../../docs/how-to-guides/use-go-vulncheck.md).
 
+## Go race detection and coverage
+
+Use `runGoRaceTests` or `runGoCoverage` from `metafac/integrations/go-test-operations` only when race/coverage evidence is requested; these operations are not added to default Go validation. Supply an explicit native GOOS/GOARCH, workspace/package/build-tag scope, and timeout. Race detection needs cgo and a C compiler on non-Darwin hosts and only observes executed workload; it can use 5–10x memory and 2–20x runtime. Coverage produces a repository-contained profile that may expose source filenames, refuses existing destinations, and records only exercised code. Review the [Go test guide](../../../docs/how-to-guides/use-go-test-profiles.md) before invocation.
+
 Use `pnpm --dir .metafac exec metafac prime` to discover installed plugin capabilities; add `--json` for complete machine-readable descriptors. Prime includes only user-trusted, API-compatible packages and calls each entry's `describe()` method. Importing trusted packages executes JavaScript with the current user's permissions; Metafac does not sandbox plugins. Prime never runs a step or evaluates a check. Treat plugin descriptions as capability metadata, not authorization or safety policy.
 
 Select a namespaced entry ID from prime output, inspect its input/result schemas and effects, and use a host that validates both values and independently authorizes effects. Prime describes capabilities; it is not an invocation command.

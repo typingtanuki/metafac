@@ -570,6 +570,19 @@ test("KMP APK push optionally installs on each device and reports installation f
   await assert.rejects(pushApkToDevices(".", "app.apk", true, { run: async (_file, args) => args[0] === "devices" ? { exitCode: 0, stdout: "one\tdevice\n" } : args[2] === "install" ? { exitCode: 1, stderr: "installation denied" } : { exitCode: 0 } }), /ADB install on one failed[\s\S]*installation denied/);
 });
 
+test("APK installation failure leaves prior device changes and does not retry", async () => {
+  const calls: string[][] = [];
+  await assert.rejects(pushApkToDevices(".", "app.apk", true, { run: async (_file, args) => {
+    calls.push(args);
+    if (args[0] === "devices") return { exitCode: 0, stdout: "first\tdevice\nsecond\tdevice\n" };
+    if (args[1] === "second" && args[2] === "install") return { exitCode: 1, stderr: "connection lost" };
+    return { exitCode: 0 };
+  } }), /ADB install on second failed[\s\S]*connection lost/);
+  assert.deepEqual(calls.map((args) => args[0] === "devices" ? "devices" : `${args[1]}:${args[2]}`), [
+    "devices", "first:push", "first:install", "second:push", "second:install",
+  ]);
+});
+
 
 test("model selection steps store independent models by role identifier", async () => {
   const context = testContext();

@@ -57,3 +57,5 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added fixed tool-use guidance to `metafac prime` and agent instructions: prefer bounded wrappers, keep output concise, inspect retained logs only as needed, and document new tools with skills and usage guides.
 - Retained complete compiler, linter, unit-test, static-analysis, technology-command, and container-command output in temporary logs while keeping default summaries concise.
 - Aligned cross-platform CI with the canonical `pnpm --dir .metafac check` test-then-lint command while retaining typecheck, build, package, and CLI checks.
+
+- Added strict Gradle dependency and plugin verification bound to a caller-reviewed verification-metadata digest, with structured failures and change detection.

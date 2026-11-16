@@ -59,7 +59,7 @@ export function createGradleStep(
   return commandStep(command, runtime);
 }
 
-export function createTechnologySteps(technology: "java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle" | "kmp-gradle", runtime: TechnologyCommandRuntime = {}): Step<FactoryOptions>[] {
+export function createTechnologySteps(technology: "java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle", runtime: TechnologyCommandRuntime = {}): Step<FactoryOptions>[] {
   return technologyCommandFactories(technology).map((command) =>
     command.gradleAction === undefined ? commandStep(command, runtime) : createGradleStep(command.gradleAction, runtime, command),
   );

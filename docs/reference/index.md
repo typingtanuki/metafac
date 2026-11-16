@@ -46,6 +46,7 @@ Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `
 | code | Run Rust validations | Runs scoped Cargo check, test, format-check, and Clippy steps with structured results. | [Reference](steps/rust.md) |
 | code | Run Go validations | Runs scoped Go build, test, formatting, and vet with package patterns and build tags. | [Reference](steps/go.md) |
 | code | Run .NET validations | Builds and tests a selected solution/project, checks formatting, and records target frameworks and test filters. | [Reference](steps/dotnet.md) |
+| code | Run KMP target tests | Runs caller-selected Gradle test tasks and reports each target as executed, skipped, or unavailable. | [Reference](steps/kmp-target-tests.md) |
 | code | Run Node package scripts | Runs test, build, and lint with a selected package manager and bounded output. | [Reference](../how-to-guides/use-node-package-manager-steps.md) |
 | release | Commit feature | Commits target-repository changes. | [Reference](steps/commit-feature.md) |
 | triage | Close feature task | Closes a task after a commit. | [Reference](steps/close-feature-task.md) |

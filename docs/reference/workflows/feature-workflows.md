@@ -19,9 +19,11 @@ import { reviewCodeQualityStep, reviewRequestComplianceStep } from "metafac/work
 import { lighthouseAuditStep } from "metafac/workflow/steps/code/lighthouse-audit";
 import { commitStep } from "metafac/workflow/steps/release/commit";
 import { createTechnologySteps } from "metafac/workflow/steps/code/technology-commands";
+import { createGradleStep } from "metafac/workflow/steps/code/technology-commands";
+import { createKmpTestSteps } from "metafac/workflow/steps/code/kmp-tests";
 import type { FactoryOptions } from "metafac/workflow/steps/types";
 
-type Technology = "java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle" | "kmp-gradle";
+type Technology = "java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle";
 function featureWorkflow(name: string, description: string, technology: Technology): Workflow<FactoryOptions> {
   const validationSteps = createTechnologySteps(technology);
   const steps: Step<FactoryOptions>[] = [
@@ -63,6 +65,6 @@ When enabled, the task-tracker steps create a task in the detected/configured pr
 - npm: `createTechnologySteps("npm")` runs the target's `build` and `test` scripts.
 - Jest: `createTechnologySteps("jest")` runs the explicitly selected Jest suite offline.
 - Kotlin Gradle: `createTechnologySteps("kotlin-gradle")` runs Gradle `build` and `test`.
-- KMP Gradle: `createTechnologySteps("kmp-gradle")` runs Gradle `build` and `allTests`.
+- Kotlin Multiplatform: compose `createGradleStep("build")` with `createKmpTestSteps([{ target: "JVM", task: "jvmTest" }, { target: "iOS Simulator", task: ":shared:iosSimulatorArm64Test" }])`; see the [target-aware KMP test reference](../steps/kmp-target-tests.md).
 
 Build/test steps fail rather than silently skip missing commands. The optional Lighthouse step runs only when the target has Lighthouse configuration. See [the Lighthouse step reference](../steps/lighthouse-audit.md).

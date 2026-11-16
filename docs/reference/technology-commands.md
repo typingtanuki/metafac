@@ -10,7 +10,8 @@
 | `pnpm` / `npm` | The matching package manager's `build` and `test` scripts. |
 | `jest` | Jest through `npm exec --offline --`. |
 | `kotlin-gradle` | Gradle `build`, then `test`. |
-| `kmp-gradle` | Gradle `build`, then `allTests`. |
+
+For Kotlin Multiplatform projects, compose `createGradleStep("build")` with the explicit target-aware `createKmpTestSteps(...)` step; the generic technology factory does not run `allTests`. See the [KMP target test contract](steps/kmp-target-tests.md).
 
 `createGradleStep(action, runtime?, labels?)` in the same workflow adapter module creates a caller-owned step for any Gradle task, for example `createGradleStep(":app:assembleDebug")`. It prefers the project wrapper (`gradlew` or `gradlew.bat`) and falls back to the installed `gradle` executable. The action is treated as one task name and restricted to letters, digits, `_`, `.`, `:`, and `-`; this prevents shell metacharacters from entering Windows batch invocation.
 

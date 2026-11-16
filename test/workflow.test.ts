@@ -462,7 +462,6 @@ test("technology command utilities invoke explicit technology commands without p
       ["npm", [[process.platform === "win32" ? "npm.cmd" : "npm", ["run", "build"]], [process.platform === "win32" ? "npm.cmd" : "npm", ["run", "test"]]]],
       ["jest", [[process.platform === "win32" ? "npm.cmd" : "npm", ["exec", "--offline", "--", "jest", "--runInBand"]]]],
       ["kotlin-gradle", [[gradleWrapper, ["build"]], [gradleWrapper, ["test"]]]],
-      ["kmp-gradle", [[gradleWrapper, ["build"]], [gradleWrapper, ["allTests"]]]],
     ] as const);
     for (const [technology, commands] of expected) {
       const called: [string, string[]][] = [];

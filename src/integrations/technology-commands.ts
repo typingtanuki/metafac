@@ -31,7 +31,7 @@ const jestCommand = () => ({ file: process.platform === "win32" ? "npm.cmd" : "n
 
 type CommandFactory = (root: string) => Promise<Command>;
 type Specification = TechnologyCommand;
-const specifications: Record<"java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle" | "kmp-gradle", Specification[]> = {
+const specifications: Record<"java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle", Specification[]> = {
   "java-gradle": [
     { name: "Gradle build", description: "Runs the Gradle build task.", gradleAction: "build", create: gradleTask("build") },
     { name: "JUnit tests", description: "Runs the Gradle test task for JUnit tests.", gradleAction: "test", create: gradleTask("test") },
@@ -48,10 +48,6 @@ const specifications: Record<"java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-g
   "kotlin-gradle": [
     { name: "Kotlin Gradle build", description: "Runs the Gradle build task for a Kotlin project.", gradleAction: "build", create: gradleTask("build") },
     { name: "Kotlin Gradle tests", description: "Runs the Gradle test task for a Kotlin project.", gradleAction: "test", create: gradleTask("test") },
-  ],
-  "kmp-gradle": [
-    { name: "KMP Gradle build", description: "Runs the Gradle build task for a Kotlin Multiplatform project.", gradleAction: "build", create: gradleTask("build") },
-    { name: "KMP Gradle tests", description: "Runs the Gradle allTests task across configured targets.", gradleAction: "allTests", create: gradleTask("allTests") },
   ],
 };
 

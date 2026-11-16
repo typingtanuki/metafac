@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { assertPackageExports } from "./package-exports.mjs";
+
 
 const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
+const pnpmCommand = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 
 function inspectPack(path) {
   const args = ["pack", "--dry-run", "--ignore-scripts", "--json", ...(path ? [path] : [])];
@@ -15,6 +18,7 @@ function inspectPack(path) {
 
 const packageManifest = JSON.parse(readFileSync("package.json", "utf8"));
 const rootFiles = inspectPack();
+const publicEntrypoints = assertPackageExports(packageManifest.exports, rootFiles);
 for (const [name, target] of Object.entries(packageManifest.bin ?? {})) {
   const packagedPath = target.replace(/^\.\//u, "");
   assert.equal(rootFiles.has(packagedPath), true, `package bin '${name}' is missing from the npm artifact`);
@@ -37,4 +41,14 @@ assert.equal(exampleManifest.metafac?.apiVersion, 2, "example plugin must declar
 const exampleFiles = inspectPack("examples/plugins/text-tools");
 for (const requiredFile of ["package.json", "index.js", "README.md"]) {
   assert.equal(exampleFiles.has(requiredFile), true, `example plugin artifact is missing '${requiredFile}'`);
+}
+
+const typeCheck = spawnSync(pnpmCommand, ["exec", "attw", "--pack", ".", "--profile", "esm-only", "--entrypoints", ...publicEntrypoints], {
+  encoding: "utf8",
+  shell: process.platform === "win32",
+  maxBuffer: 8 * 1024 * 1024,
+});
+if (typeCheck.error) throw typeCheck.error;
+if (typeCheck.status !== 0) {
+  throw new Error(`Are the Types Wrong failed for the packed ESM artifact:\n${typeCheck.stdout.trim()}\n${typeCheck.stderr.trim()}`);
 }

@@ -26,3 +26,9 @@ A direct integration call is preferable when sequencing adds no useful behavior.
 ## Testing integrations
 
 External operations accept runtime adapters where appropriate. Use injected command/request functions and temporary repositories to test behavior without live credentials or remote services. Run the consumer project's typecheck and tests after composing a workflow.
+
+## Package exports and declarations
+
+Metafac is an ESM-only package. Import its `metafac/integrations/*`, `metafac/workflow/*`, or `metafac/plugins` entrypoints; CommonJS `require()` is not exported. The `types` condition precedes `import`, and wildcard entrypoints resolve to generated `.d.ts` and `.js` files.
+
+`pnpm build` emits runtime files and declarations into `dist/`. `pnpm check:package` validates that every concrete wildcard target and declaration is present in the npm artifact, then runs [Are the Types Wrong](https://github.com/arethetypeswrong/arethetypeswrong.github.io/tree/main/packages/cli) against every packed public entrypoint in its `esm-only` profile. That profile checks ESM and bundler resolution while intentionally excluding CommonJS consumers. See Node's [conditional exports](https://nodejs.org/api/packages.html#conditional-exports) for the package-resolution contract.

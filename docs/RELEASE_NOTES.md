@@ -75,3 +75,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added Rust Cargo package listing and locked crate verification for explicitly selected workspace members, returning manifest and temporary archive digests without provenance claims or publication.
 - Added opt-in native-host Go race tests and bounded coverage-profile collection with explicit package/platform scope, profile hashing, and workload/resource caveats.
 - Extended the project test adapter with Vitest unit/browser projects and explicitly scoped Playwright browser/end-to-end suites; Playwright is not auto-detected.
+- Declared package exports ESM-only, removed misleading CommonJS conditions, and added packed-artifact wildcard/declaration checks plus Are the Types Wrong analysis of every concrete ESM entrypoint.

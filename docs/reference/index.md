@@ -85,6 +85,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Unit tests](../how-to-guides/use-unit-test-steps.md)
 - [Run Gradle tests with bounded output](../how-to-guides/use-gradle-test-step.md)
 - [Verify Gradle dependencies against reviewed metadata](../how-to-guides/use-gradle-dependency-verification.md)
+- [Inspect Gradle Wrapper and JVM requirements](../how-to-guides/inspect-gradle-environment.md)
 - [Run commands with retained output logs](../how-to-guides/run-logged-command.md)
 - [Use secrets for an authorized command](../how-to-guides/use-scoped-secrets.md)
 - [Node package manager scripts with bounded output](../how-to-guides/use-node-package-manager-steps.md)

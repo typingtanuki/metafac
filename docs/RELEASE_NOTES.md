@@ -68,3 +68,5 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added bundletool APK-set generation from an AAB for an explicit device spec, with digest-bound artifacts and independently host-authorized signing and single-device installation.
 - Added explicit cargo-deny license, source, and banned-dependency checks with optional RustSec advisories, bounded execution, locked workspaces, source-stability evidence, and OSV overlap guidance.
 - Added macOS-gated KMP Apple framework/XCFramework builds with explicit Gradle task selection, actual slice/architecture digests, and separate SwiftPM ZIP/manifest packaging with checksum validation.
+- Added JAR signature-integrity verification and native-host `jpackage` installer creation with digest-bound results, source-stability checks, and explicit separation from publisher trust and signing.
+- Added selected KMP Gradle Maven publication planning and host-authorized publishing, with separate destination/credential approval and output-discarded secret execution.

@@ -50,6 +50,8 @@ Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `
 | code | Run .NET validations | Builds and tests a selected solution/project, checks formatting, and records target frameworks and test filters. | [Reference](steps/dotnet.md) |
 | code | Run KMP target tests | Runs caller-selected Gradle test tasks and reports each target as executed, skipped, or unavailable. | [Reference](steps/kmp-target-tests.md) |
 | code | Build KMP Apple artifacts | Builds selected macOS framework/XCFramework Gradle tasks, reports slice hashes, and creates a separate SwiftPM binary package. | [Step contract](steps/kmp-apple.md), [usage guide](../how-to-guides/use-kmp-apple-frameworks.md) |
+| code | Plan and publish KMP Maven artifacts | Dry-runs explicitly selected Gradle publication tasks; actual publication is a separate host-authorized direct operation. | [Step contract](steps/kmp-publications.md), [usage guide](../how-to-guides/publish-kmp-maven.md) |
+| code | Verify and package JVM artifacts | Verifies JAR signature integrity and creates native jpackage installers with digest-bound results. | [Step contract](steps/java-artifacts.md), [usage guide](../how-to-guides/use-java-artifacts.md) |
 | code | Run Android managed-device tests | Runs explicitly selected Gradle tasks for configured local or Test Lab devices and inventories requested HTML reports. | [Reference](steps/android-managed-devices.md) |
 | code | Run Android instrumentation tests | Runs an explicit instrumentation class/method on selected ADB serials with per-device timeouts. | [Reference](steps/android-instrumentation.md) |
 | code | Inspect Android APK artifacts | Reports APK package/version and manifest evidence, verifies the signature, and binds results to the APK SHA-256. | [Step contract](steps/android-apk-inspection.md), [usage guide](../how-to-guides/inspect-android-apk.md) |
@@ -75,6 +77,8 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 | code | Node package manager steps | Create caller-owned test, build, and lint steps for `npm`, `pnpm`, `yarn`, or `bun`. | [Usage guide](../how-to-guides/use-node-package-manager-steps.md); [direct API](../../src/integrations/node-package-manager.ts). |
 | code | Technology command and static-analysis step factories | Create caller-owned steps for explicit build/test commands, arbitrary Gradle tasks, or an analyzer. | [Technology command contract](technology-commands.md), [static analysis](../how-to-guides/use-static-analysis.md). |
 | code | KMP Android APK steps | Build with an explicit Gradle task and push only to selected ADB serials after host authorization; installation is separately requested. | [KMP Android contract](technology-commands.md#kmp-android-apk-steps). |
+| code | JVM artifact workflow steps | Verify selected JARs and create native installers without exposing signer credentials or publication. | [Step contract](steps/java-artifacts.md), [usage guide](../how-to-guides/use-java-artifacts.md). |
+| code | KMP Maven publication plan step | Records explicit Gradle Maven publication tasks and a dry-run plan; publishing is host-side only. | [Step contract](steps/kmp-publications.md), [usage guide](../how-to-guides/publish-kmp-maven.md). |
 | code | Android managed-device test steps | Run device-scoped Gradle test tasks while retaining device, SDK, provisioning, skip, and report evidence. | [Step contract](steps/android-managed-devices.md), [usage guide](../how-to-guides/use-android-managed-devices.md). |
 | code | Android instrumentation test steps | Run a selected class/method on explicit ADB serials with bounded timeouts and required mutation authorization. | [Step contract](steps/android-instrumentation.md), [usage guide](../how-to-guides/use-android-instrumentation.md). |
 | code | Android APK inspection step | Inspect package/version metadata and manifest; verify signature and retain digest-bound tool evidence without asserting publisher trust. | [Step contract](steps/android-apk-inspection.md), [usage guide](../how-to-guides/inspect-android-apk.md). |
@@ -105,6 +109,8 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Run scoped Android instrumentation tests](../how-to-guides/use-android-instrumentation.md)
 - [Inspect Android APK metadata and signatures](../how-to-guides/inspect-android-apk.md)
 - [Generate and install APK sets from Android App Bundles](../how-to-guides/use-android-app-bundles.md)
+- [Verify JAR signatures and create native installers](../how-to-guides/use-java-artifacts.md)
+- [Plan and publish selected KMP Maven publications](../how-to-guides/publish-kmp-maven.md)
 - [Run commands with retained output logs](../how-to-guides/run-logged-command.md)
 - [Use secrets for an authorized command](../how-to-guides/use-scoped-secrets.md)
 - [Node package manager scripts with bounded output](../how-to-guides/use-node-package-manager-steps.md)

@@ -39,6 +39,12 @@ Use `runCargoDenyChecks` or compose `createCargoDenyStep` with explicit categori
 
 For Kotlin Multiplatform Apple binaries, compose `createKmpAppleFrameworkBuildStep` with explicitly selected Gradle tasks and repository-relative `.framework`/`.xcframework` output paths. The operation requires macOS, Xcode Command Line Tools, and Swift; results include actual architecture slices and artifact hashes. Use `createKmpAppleSwiftPmPackageStep` separately to create a checksum-bound SwiftPM ZIP and `Package.swift` for an explicit HTTPS archive URL. It never uploads or publishes and refuses to overwrite outputs. See the [KMP Apple guide](../../../docs/how-to-guides/use-kmp-apple-frameworks.md).
 
+## JVM artifacts and KMP Maven publication
+
+For an existing signed JAR, compose `createJarSignatureVerificationStep` or call `verifyJarSignature`; success checks signature integrity and reports the artifact digest, but signer identity/trust is `not-assessed`. For a desktop application, use `createJpackageInstallerStep` with an explicit input directory, main JAR/class, version, new output directory, and host-native format. jpackage does not cross-compile or sign packages; inspect partial output after failure. See the [Java artifact guide](../../../docs/how-to-guides/use-java-artifacts.md).
+
+For KMP Maven publication, first create a dry-run plan with explicit repository URL and `PublishToMavenRepository` task paths, then invoke the direct host-side publisher only after separate destination and credential authorizations. Dry-run does not sandbox Gradle configuration side effects. The publisher discards child output, never exposes credential values to workflow metadata, and reports timeout/nonzero outcomes without automatic retry; reconcile the exact repository/package/version and digest before retrying. Do not expose actual publication as an agent-callable workflow Action. See the [KMP Maven publication guide](../../../docs/how-to-guides/publish-kmp-maven.md).
+
 ## Maven lifecycle operations
 
 For Maven projects, use `runMavenCommand` or compose `createMavenSteps` rather than invoking Maven ad hoc. Select only the needed lifecycle operation (`build` maps to `compile`; `test`, `verify`, and `package` use their Maven goals). The operation prefers `mvnw`/`mvnw.cmd` and falls back to system Maven. Review the [Maven usage guide](../../../docs/how-to-guides/use-maven-steps.md) for timeout, output, failure, and local-code execution behavior.

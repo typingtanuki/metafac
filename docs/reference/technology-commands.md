@@ -20,4 +20,11 @@
 
 The adapters use a five-minute timeout. Install the selected package manager, Gradle toolchain, project scripts, or Jest dependency in the target repository first. Project scripts and build plugins are executable code and may have side effects; review them before composing these steps.
 
+## KMP Android APK steps
+
+Import `createKmpApkBuildStep(task)` and `createKmpApkPushStep(apkPath)` from `metafac/workflow/steps/code/kmp-android`. The build step runs the supplied Gradle task, for example `:app:assembleDebug`, using the same wrapper, validation, logging, and source fingerprint behavior as `createGradleStep`. It does not infer or verify the APK output path.
+
+The push step resolves `apkPath` against `repositoryPath` (absolute paths are accepted), runs `adb devices`, and copies the file with `adb -s SERIAL push` to `/data/local/tmp/<apk filename>` on every device in the `device` state. It does not install or launch the APK. No authorized devices, discovery failure, or a failed transfer fails the step; earlier transfers are not rolled back. The destination file may be overwritten. ADB must be on PATH and devices must already be authorized. The direct operation `pushApkToDevices(repositoryPath, apkPath)` from `metafac/integrations/kmp-android` returns the targeted serials. Both step factories accept an optional command runtime for testing.
+
+
 Direct operations and runtime types: [`src/integrations/technology-commands.ts`](../../src/integrations/technology-commands.ts). Workflow step factory: [`src/workflow/steps/code/technology-commands.ts`](../../src/workflow/steps/code/technology-commands.ts).

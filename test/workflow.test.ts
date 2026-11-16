@@ -29,6 +29,8 @@ import { getPiModel, selectModelAction, type PiSelection } from "../src/workflow
 import { selectModelStep } from "../src/workflow/steps/triage/select-model.js";
 import { readOnlyReviewSessionOptions } from "../src/workflow/actions/review-session-options.js";
 import { createGradleStep, createTechnologySteps } from "../src/workflow/steps/code/technology-commands.js";
+import { createKmpApkBuildStep, createKmpApkPushStep } from "../src/workflow/steps/code/kmp-android.js";
+import { pushApkToDevices } from "../src/integrations/kmp-android.js";
 import { formatWorkflowGraph, formatWorkflowRunDetail } from "../src/workflow/presentation.js";
 import { runWorkflow } from "../src/workflow/runner.js";
 import { checkpointWorkflowRun, lookupWorkflowRun, persistWorkflowRun, recentWorkflowRuns } from "../src/workflow/run-store.js";
@@ -506,6 +508,30 @@ test("generic Gradle task step runs the requested action through the project wra
   } finally {
     await rm(repositoryPath, { recursive: true, force: true });
   }
+});
+
+test("KMP APK steps build the selected task and push to authorized devices", async () => {
+  const repositoryPath = await makeRepository();
+  try {
+    const calls: [string, string[]][] = [];
+    const runtime = { run: async (file: string, args: string[]) => {
+      calls.push([file, args]);
+      return { exitCode: 0, stdout: args[0] === "devices" ? "List of devices attached\nserial-1\tdevice\nserial-2\tdevice\noffline-1\toffline\n" : "" };
+    } };
+    await invokeAction(createKmpApkBuildStep(":app:assembleDebug", runtime).action!, { repositoryPath }, testContext());
+    await invokeAction(createKmpApkPushStep("app/build/my app.apk", runtime).action!, { repositoryPath }, testContext());
+    assert.deepEqual(calls, [
+      ["gradle", [":app:assembleDebug"]],
+      ["adb", ["devices"]],
+      ["adb", ["-s", "serial-1", "push", join(repositoryPath, "app/build/my app.apk"), "/data/local/tmp/my app.apk"]],
+      ["adb", ["-s", "serial-2", "push", join(repositoryPath, "app/build/my app.apk"), "/data/local/tmp/my app.apk"]],
+    ]);
+  } finally { await rm(repositoryPath, { recursive: true, force: true }); }
+});
+
+test("APK push rejects missing devices and reports transfer failures", async () => {
+  await assert.rejects(pushApkToDevices(".", "app.apk", { run: async () => ({ exitCode: 0, stdout: "List of devices attached\nx\tunauthorized\n" }) }), /No authorized ADB devices/);
+  await assert.rejects(pushApkToDevices(".", "app.apk", { run: async (_file, args) => args[0] === "devices" ? { exitCode: 0, stdout: "x\tdevice\n" } : { exitCode: 1, stderr: "permission denied" } }), /ADB push to x failed.*[\s\S]*permission denied/);
 });
 
 

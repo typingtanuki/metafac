@@ -43,6 +43,7 @@ Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `
 | code | Review request compliance | Checks whether an implementation satisfies its request. | [Reference](steps/review-request-compliance.md) |
 | code | Lighthouse audit | Optionally audits a configured web application. | [Reference](steps/lighthouse-audit.md) |
 | code | Run Gradle tests | Runs Gradle tests with bounded console output and a retained full log. | [Reference](steps/run-gradle-tests.md) |
+| code | Run project tests | Runs detected unit tests or explicitly scoped Vitest browser and Playwright browser/end-to-end suites. | [Usage guide](../how-to-guides/use-unit-test-steps.md) |
 | code | Run Maven lifecycle operations | Runs Maven compile, test, verify, or package goals through the project wrapper when available. | [Step contract](steps/maven.md), [usage guide](../how-to-guides/use-maven-steps.md) |
 | code | Run Rust validations | Runs scoped Cargo check, test, format-check, and Clippy steps with structured results. | [Reference](steps/rust.md) |
 | code | Check Rust dependency policy | Runs explicitly selected cargo-deny license, source, banned-dependency, and optional RustSec advisory checks. | [Step contract](steps/cargo-deny.md), [usage guide](../how-to-guides/use-cargo-deny.md) |

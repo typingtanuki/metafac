@@ -74,3 +74,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added bounded govulncheck integration with explicit Go package/workspace scope, dependency-only versus call-path findings, sanitized advisory evidence, and vulnerability database content-age reporting.
 - Added Rust Cargo package listing and locked crate verification for explicitly selected workspace members, returning manifest and temporary archive digests without provenance claims or publication.
 - Added opt-in native-host Go race tests and bounded coverage-profile collection with explicit package/platform scope, profile hashing, and workload/resource caveats.
+- Extended the project test adapter with Vitest unit/browser projects and explicitly scoped Playwright browser/end-to-end suites; Playwright is not auto-detected.

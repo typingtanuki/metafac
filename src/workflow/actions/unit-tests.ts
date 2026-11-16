@@ -8,9 +8,11 @@ export const UNIT_TEST_RESULT = "unitTestResult";
 
 const inputSchema = z.object({
   projectPath: z.string().optional().describe("Optional path to the project whose tests should run."),
-  framework: z.enum(["jest", "node", "junit"]).optional().describe("Optional test framework override; omitted to detect the project framework."),
+  framework: z.enum(["jest", "node", "junit", "vitest", "playwright"]).optional().describe("Optional test framework override; omitted to detect a unit-test framework."),
+  scope: z.enum(["unit", "browser", "end-to-end"]).optional().describe("Test intent. Browser and end-to-end tests require an explicit scope."),
+  projects: z.array(z.string().min(1).max(64)).max(32).optional().describe("Optional configured Vitest/Playwright project names; required for browser scope."),
   timeoutMs: z.number().optional().describe("Optional test-run timeout in milliseconds."),
-}).describe("Options for running the project's unit tests.");
+}).describe("Options for running project tests; browser/end-to-end scope is explicit and opt-in.");
 const contextSchema = z.object({}).describe("No workflow context values are required.");
 
 export const runUnitTestsAction: Action<UnitTestOptions, typeof inputSchema, typeof contextSchema> = {
@@ -18,13 +20,13 @@ export const runUnitTestsAction: Action<UnitTestOptions, typeof inputSchema, typ
   inputSchema,
   contextSchema,
   describe(): PluginEntryMetadata {
-    return { title: "Run unit tests", summary: "Runs detected project tests.", description: "Detects the configured test framework and runs tests without embedding framework commands in the workflow.", resultSchema: { type: "null" }, effects: ["local-execution"], credentials: [], requiredTools: [] };
+    return { title: "Run project tests", summary: "Runs the selected project test framework and scope.", description: "Detects a supported unit-test framework or runs an explicitly selected Vitest/Playwright suite with caller-declared unit, browser, or end-to-end scope.", resultSchema: { type: "null" }, effects: ["local-execution"], credentials: [], requiredTools: [] };
   },
-  async run({ projectPath, framework, timeoutMs }, _context, runtime) {
-    if (!runtime) throw new Error("Run unit tests requires workflow runtime context");
+  async run({ projectPath, framework, scope, projects, timeoutMs }, _context, runtime) {
+    if (!runtime) throw new Error("Run project tests requires workflow runtime context");
     runtime.workflowContext.metadata.delete(UNIT_TEST_RESULT);
     const root = projectPath ?? "";
-    const { result, sourceFingerprint } = await withStableSource(root, () => runUnitTests({ projectPath: root, framework, timeoutMs }));
+    const { result, sourceFingerprint } = await withStableSource(root, () => runUnitTests({ projectPath: root, framework, scope, projects, timeoutMs }));
     runtime.workflowContext.metadata.set(UNIT_TEST_RESULT, { ...result, sourceFingerprint });
     return null;
   },

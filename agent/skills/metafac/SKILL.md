@@ -17,6 +17,10 @@ For task-oriented API selection, read the [capability index](../../../docs/refer
 
 For work requiring explicit sequencing, compose a caller-owned `Workflow` from reusable steps/actions/checks and run it with `runWorkflow`. Use the [workflow samples](../../../docs/reference/workflows/) as examples, not defaults. Put caller-owned workflow composition under `.metafac/`; `metafac init` does not generate a workflow. Keep composition code out of Metafac's production source.
 
+## TypeScript, browser, and end-to-end tests
+
+Use `runUnitTests` / `runUnitTestsStep` for explicitly selected test scope. Vitest supports unit tests and configured browser projects; select it explicitly because Vitest is not auto-detected. Playwright browser and end-to-end runs also require explicit framework/scope, and browser runs require project names. This prevents generic project validation from silently launching browsers or E2E effects. Review the [test runner guide](../../../docs/how-to-guides/use-unit-test-steps.md) for local app, browser-installation, artifact, and timeout considerations.
+
 ## Android managed-device tests
 
 For Gradle-managed Android device tests, use `runAndroidManagedDeviceTests` or compose `createAndroidManagedDeviceTestStep` instead of invoking the selected Gradle task ad hoc. Inspect the device task, API/image requirements, HTML report paths, provider, side effects, and status contract in the [managed-device guide](../../../docs/how-to-guides/use-android-managed-devices.md) before invocation. Select explicit task paths and authorize local emulator/SDK provisioning or Firebase Test Lab use. The wrapper retains per-device outcomes, log references, and checked report paths; it does not provision SDK packages or configure Android Gradle Plugin/Firebase DSL.

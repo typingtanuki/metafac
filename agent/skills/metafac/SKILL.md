@@ -49,9 +49,11 @@ For KMP Maven publication, first create a dry-run plan with explicit repository 
 
 For Maven projects, use `runMavenCommand` or compose `createMavenSteps` rather than invoking Maven ad hoc. Select only the needed lifecycle operation (`build` maps to `compile`; `test`, `verify`, and `package` use their Maven goals). The operation prefers `mvnw`/`mvnw.cmd` and falls back to system Maven. Review the [Maven usage guide](../../../docs/how-to-guides/use-maven-steps.md) for timeout, output, failure, and local-code execution behavior.
 
-## Go module integrity and privacy
+## Go module integrity and vulnerability analysis
 
 Use `runGoModuleIntegrityCheck` for Go's downloaded module-cache integrity check, and `inspectGoModulePrivacy` to summarize `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`, `GOPROXY`, and `GOSUMDB` without disclosing patterns or endpoints. `go mod verify` is not publisher-signature or provenance verification and may require module metadata/network access. Review whether private module paths are correctly covered; the sanitized summary is not an approval decision. See the [Go module guidance](../../../docs/how-to-guides/use-go-module-integrity.md).
+
+Use `runGoVulncheck` with explicit package patterns for Go's vulnerability database scan. Results separate vulnerable dependency presence from identified call paths, redact source traces, record advisory database content age, and fail closed on unsupported output. Go's service can receive private module paths already known to be vulnerable; review disclosure policy. Pin the scanner version in CI rather than installing `@latest` on every run. See the [govulncheck guide](../../../docs/how-to-guides/use-go-vulncheck.md).
 
 Use `pnpm --dir .metafac exec metafac prime` to discover installed plugin capabilities; add `--json` for complete machine-readable descriptors. Prime includes only user-trusted, API-compatible packages and calls each entry's `describe()` method. Importing trusted packages executes JavaScript with the current user's permissions; Metafac does not sandbox plugins. Prime never runs a step or evaluates a check. Treat plugin descriptions as capability metadata, not authorization or safety policy.
 

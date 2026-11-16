@@ -71,3 +71,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added JAR signature-integrity verification and native-host `jpackage` installer creation with digest-bound results, source-stability checks, and explicit separation from publisher trust and signing.
 - Added selected KMP Gradle Maven publication planning and host-authorized publishing, with separate destination/credential approval and output-discarded secret execution.
 - Added Go module-cache integrity checks and sanitized GOPRIVATE/GONOPROXY/GONOSUMDB/GOPROXY diagnostics, distinguishing cache verification from publisher identity and provenance.
+- Added bounded govulncheck integration with explicit Go package/workspace scope, dependency-only versus call-path findings, sanitized advisory evidence, and vulnerability database content-age reporting.

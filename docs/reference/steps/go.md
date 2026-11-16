@@ -15,3 +15,11 @@ Go build, vet, tests, and package discovery execute module-controlled tooling; c
 `inspectGoModulePrivacy` reads `go env -json` for `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`, `GOPROXY`, and `GOSUMDB`, then returns only pattern counts, effective bypass sources, checksum database mode, and proxy/fallback categories. It never returns raw patterns, endpoints, credentials, or command output. This configuration summary cannot establish that a particular module path is covered by the patterns; review actual paths and organizational policy separately.
 
 Both operations require a repository path and optional contained `workspacePath`; execution has a maximum five-minute timeout. They run Go directly without a shell and do not retain output. Private module paths can appear in raw Go errors, so failures return only generic status.
+
+## Vulnerability analysis
+
+`runGoVulncheck` from `metafac/integrations/go-vulncheck` runs `govulncheck -json` for a repository-contained `workspacePath` and explicit `packagePatterns` (default `./...`). Results preserve that scope, advisory IDs, fixed versions, and aggregate reachability as `dependency-only` or `call-path`; source traces, file paths, raw output, and database URLs are not returned. `passed` means no known vulnerabilities were reported, regardless of whether findings have a call path.
+
+The streaming JSON config's `db_last_modified` timestamp is returned with its age in days. `databaseFreshness: "recent"` uses a seven-day threshold; `"stale"` is older, and `"unknown"` means no valid timestamp or a future timestamp. This describes the database content timestamp, not proof that a remote database/cache was current at scan time. `govulncheck` exits successfully in JSON mode even when findings exist; the result's `passed` value is derived from parsed advisory findings.
+
+The default timeout is two minutes, capped at five. The tool queries Go's vulnerability database; Go documents that requests contain module paths already known to have vulnerabilities, not source code. Consider private-module disclosure before running. Tool failures and unsupported/malformed output fail closed with generic errors that do not expose private paths. See the [govulncheck guide](../../how-to-guides/use-go-vulncheck.md).

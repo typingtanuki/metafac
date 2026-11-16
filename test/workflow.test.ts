@@ -519,7 +519,7 @@ test("KMP APK steps build the selected task and push to authorized devices", asy
       return { exitCode: 0, stdout: args[0] === "devices" ? "List of devices attached\nserial-1\tdevice\nserial-2\tdevice\noffline-1\toffline\n" : "" };
     } };
     await invokeAction(createKmpApkBuildStep(":app:assembleDebug", runtime).action!, { repositoryPath }, testContext());
-    await invokeAction(createKmpApkPushStep("app/build/my app.apk", runtime).action!, { repositoryPath }, testContext());
+    await invokeAction(createKmpApkPushStep("app/build/my app.apk", false, runtime).action!, { repositoryPath }, testContext());
     assert.deepEqual(calls, [
       ["gradle", [":app:assembleDebug"]],
       ["adb", ["devices"]],
@@ -530,8 +530,26 @@ test("KMP APK steps build the selected task and push to authorized devices", asy
 });
 
 test("APK push rejects missing devices and reports transfer failures", async () => {
-  await assert.rejects(pushApkToDevices(".", "app.apk", { run: async () => ({ exitCode: 0, stdout: "List of devices attached\nx\tunauthorized\n" }) }), /No authorized ADB devices/);
-  await assert.rejects(pushApkToDevices(".", "app.apk", { run: async (_file, args) => args[0] === "devices" ? { exitCode: 0, stdout: "x\tdevice\n" } : { exitCode: 1, stderr: "permission denied" } }), /ADB push to x failed.*[\s\S]*permission denied/);
+  await assert.rejects(pushApkToDevices(".", "app.apk", false, { run: async () => ({ exitCode: 0, stdout: "List of devices attached\nx\tunauthorized\n" }) }), /No authorized ADB devices/);
+  await assert.rejects(pushApkToDevices(".", "app.apk", false, { run: async (_file, args) => args[0] === "devices" ? { exitCode: 0, stdout: "x\tdevice\n" } : { exitCode: 1, stderr: "permission denied" } }), /ADB push to x failed.*[\s\S]*permission denied/);
+});
+
+test("KMP APK push optionally installs on each device and reports installation failures", async () => {
+  const calls: string[][] = [];
+  const runtime = { run: async (_file: string, args: string[]) => {
+    calls.push(args);
+    return { exitCode: 0, stdout: args[0] === "devices" ? "one\tdevice\ntwo\tdevice\n" : "" };
+  } };
+  await invokeAction(createKmpApkPushStep("my app.apk", true, runtime).action!, { repositoryPath: process.cwd() }, testContext());
+  const source = join(process.cwd(), "my app.apk");
+  assert.deepEqual(calls, [
+    ["devices"],
+    ["-s", "one", "push", source, "/data/local/tmp/my app.apk"],
+    ["-s", "one", "install", "-r", source],
+    ["-s", "two", "push", source, "/data/local/tmp/my app.apk"],
+    ["-s", "two", "install", "-r", source],
+  ]);
+  await assert.rejects(pushApkToDevices(".", "app.apk", true, { run: async (_file, args) => args[0] === "devices" ? { exitCode: 0, stdout: "one\tdevice\n" } : args[2] === "install" ? { exitCode: 1, stderr: "installation denied" } : { exitCode: 0 } }), /ADB install on one failed[\s\S]*installation denied/);
 });
 
 

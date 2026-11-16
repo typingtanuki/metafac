@@ -31,3 +31,9 @@ No selected devices, ADB discovery failure, authorization denial/error/timeout, 
 
 
 Direct operations and runtime types: [`src/integrations/technology-commands.ts`](../../src/integrations/technology-commands.ts). Workflow step factory: [`src/workflow/steps/code/technology-commands.ts`](../../src/workflow/steps/code/technology-commands.ts).
+
+## KMP Apple framework and SwiftPM steps
+
+Import `createKmpAppleFrameworkBuildStep(targets, runtime?)` and `createKmpAppleSwiftPmPackageStep(options, runtime?)` from `metafac/workflow/steps/code/kmp-apple`. Select each Gradle task and expected repository-relative artifact path explicitly. The build step requires macOS with Xcode Command Line Tools and Swift; it reads XCFramework slice metadata or verifies a standalone framework's architectures, reports per-slice and complete-artifact SHA-256 values, and checks source stability.
+
+The SwiftPM packaging step is separate from building. It creates an XCFramework ZIP and checksum-bound `Package.swift` in an existing repository directory from an explicit HTTPS archive URL, then validates the manifest with SwiftPM. It never uploads or publishes. See the [step contract](steps/kmp-apple.md) and [usage guide](../how-to-guides/use-kmp-apple-frameworks.md).

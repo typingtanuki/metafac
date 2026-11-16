@@ -10,10 +10,13 @@ The built-in system-resource, disk-usage, host-diagnostic, network-diagnostic, a
 - **Host diagnostics:** use `ps -eo pid=,comm=` on Linux/macOS and `tasklist.exe /FO CSV /NH` on Windows. Include only PID and process name, never command-line arguments. Parse and validate each platform's output.
 - **Network diagnostics:** use Node DNS and TCP APIs, with bounded operations and structured error results; do not shell out to `ping` or interpolate a host into a command.
 - **SSH:** use OpenSSH `ssh`/`scp` on Linux/macOS and `ssh.exe`/`scp.exe` on Windows, with `execFile` argument arrays. OpenSSH Client must be installed and on `PATH` (on Windows it is an optional feature). Reuse the user's SSH config, agent, keys, and known-hosts file; require strict host-key checking. Transfers accept absolute POSIX paths and Windows drive paths (for example `C:/Temp/file.txt`); whitespace, shell metacharacters, and traversal segments are rejected. Remote commands run in the remote host's configured shell, so callers must supply trusted commands.
+- **KMP Apple artifacts:** `buildKmpAppleFrameworks` and `packageKmpAppleFrameworkForSwiftPm` are macOS-only and fail before running commands on Linux/Windows; macOS execution requires Xcode Command Line Tools and Swift. This is a deliberately scoped platform capability, not a cross-platform fallback.
 
 ## Verification requirement
 
 CI MUST run `pnpm typecheck` and `pnpm test` on Linux, macOS, and Windows with the minimum supported Node.js release. Tests MUST cover both process-list parsers and executable/argument selection without contacting a remote SSH host. Network tests should use injected DNS results and loopback TCP; they must not require public DNS or internet access.
+
+KMP Apple artifact tests cover structured XCFramework slice parsing and the non-macOS rejection path everywhere; mocked build/package command orchestration runs on macOS CI without requiring real Xcode build output.
 
 The relevant implementation and examples are in `src/integrations/` and `examples/`; `test/` contains the platform-branch and local-probe tests. The GitHub Actions matrix enforces this requirement on each pull request. Windows skips only four legacy Beads tests whose fake CLI is a POSIX shell script; the integration tests and all other workflow tests still run.
 

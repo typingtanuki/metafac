@@ -49,6 +49,7 @@ Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `
 | code | Run Go validations | Runs scoped Go build, test, formatting, and vet with package patterns and build tags. | [Reference](steps/go.md) |
 | code | Run .NET validations | Builds and tests a selected solution/project, checks formatting, and records target frameworks and test filters. | [Reference](steps/dotnet.md) |
 | code | Run KMP target tests | Runs caller-selected Gradle test tasks and reports each target as executed, skipped, or unavailable. | [Reference](steps/kmp-target-tests.md) |
+| code | Build KMP Apple artifacts | Builds selected macOS framework/XCFramework Gradle tasks, reports slice hashes, and creates a separate SwiftPM binary package. | [Step contract](steps/kmp-apple.md), [usage guide](../how-to-guides/use-kmp-apple-frameworks.md) |
 | code | Run Android managed-device tests | Runs explicitly selected Gradle tasks for configured local or Test Lab devices and inventories requested HTML reports. | [Reference](steps/android-managed-devices.md) |
 | code | Run Android instrumentation tests | Runs an explicit instrumentation class/method on selected ADB serials with per-device timeouts. | [Reference](steps/android-instrumentation.md) |
 | code | Inspect Android APK artifacts | Reports APK package/version and manifest evidence, verifies the signature, and binds results to the APK SHA-256. | [Step contract](steps/android-apk-inspection.md), [usage guide](../how-to-guides/inspect-android-apk.md) |

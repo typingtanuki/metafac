@@ -35,6 +35,10 @@ An AAB is not directly installable. Use `buildAndroidApkSet` with an explicit de
 
 Use `runCargoDenyChecks` or compose `createCargoDenyStep` with explicit categories and a reviewed, version-controlled `deny.toml`. License/source/bans checks are separate from vulnerability scanning; enable `advisories` only when RustSec coverage is intentional alongside or instead of overlapping OSV-Scanner coverage. Keep exceptions reasoned and policy updates reviewed. See the [cargo-deny guide](../../../docs/how-to-guides/use-cargo-deny.md).
 
+## KMP Apple frameworks and SwiftPM
+
+For Kotlin Multiplatform Apple binaries, compose `createKmpAppleFrameworkBuildStep` with explicitly selected Gradle tasks and repository-relative `.framework`/`.xcframework` output paths. The operation requires macOS, Xcode Command Line Tools, and Swift; results include actual architecture slices and artifact hashes. Use `createKmpAppleSwiftPmPackageStep` separately to create a checksum-bound SwiftPM ZIP and `Package.swift` for an explicit HTTPS archive URL. It never uploads or publishes and refuses to overwrite outputs. See the [KMP Apple guide](../../../docs/how-to-guides/use-kmp-apple-frameworks.md).
+
 ## Maven lifecycle operations
 
 For Maven projects, use `runMavenCommand` or compose `createMavenSteps` rather than invoking Maven ad hoc. Select only the needed lifecycle operation (`build` maps to `compile`; `test`, `verify`, and `package` use their Maven goals). The operation prefers `mvnw`/`mvnw.cmd` and falls back to system Maven. Review the [Maven usage guide](../../../docs/how-to-guides/use-maven-steps.md) for timeout, output, failure, and local-code execution behavior.

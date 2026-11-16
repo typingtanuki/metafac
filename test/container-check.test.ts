@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { after, test } from "node:test";
@@ -22,6 +22,82 @@ test("container check auto-detects Docker and passes arguments without a shell",
   assert.deepEqual(calls[1]?.args, ["run", "--rm", "--mount", `type=bind,source=${root.replaceAll("\\", "/")},target=/workspace`, "--workdir", "/workspace", "node:22", "npm", "test", "--", "a b"]);
   assert.equal(calls[1]?.cwd, root);
   assert.equal(calls[1]?.timeout, 120_000);
+});
+
+test("opt-in isolation restricts mounts, network, resources, capabilities, and credential forwarding", async () => {
+  const tokenName = "METAFAC_CONTAINER_TEST_TOKEN";
+  const previousToken = process.env[tokenName];
+  process.env[tokenName] = "do-not-put-this-value-on-the-command-line";
+  try {
+    await writeFile(join(root, ".software-factory.json"), JSON.stringify({
+      containerCheck: {
+        image: "node:22",
+        command: ["npm", "test"],
+        isolation: {
+          memoryMb: 1024,
+          cpuCount: 1.5,
+          pidsLimit: 64,
+          mounts: [
+            { source: "build", target: "/workspace/build", readOnly: false },
+            { source: "fixtures", target: "/workspace/fixtures" },
+          ],
+          environmentCredentials: [tokenName],
+        },
+      },
+    }));
+    await writeFile(join(root, "build"), "");
+    await writeFile(join(root, "fixtures"), "");
+    let actualArgs: string[] = [];
+    const result = await runConfiguredContainerCheck(root, { run: async (_file, args) => {
+      actualArgs = args;
+      return { exitCode: 0 };
+    } });
+    assert.equal(result?.passed, true);
+    assert.deepEqual(actualArgs.slice(0, 16), [
+      "run", "--rm", "--network", "none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+      "--pids-limit", "64", "--memory", "1024m", "--cpus", "1.5", "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
+      "--mount",
+    ]);
+    assert.ok(actualArgs.includes(`type=bind,source=${root.replaceAll("\\", "/")},target=/workspace,readonly`));
+    assert.ok(actualArgs.includes(`type=bind,source=${join(root, "build").replaceAll("\\", "/")},target=/workspace/build`));
+    assert.ok(actualArgs.includes(`type=bind,source=${join(root, "fixtures").replaceAll("\\", "/")},target=/workspace/fixtures,readonly`));
+    assert.ok(actualArgs.some((argument, index) => argument === "--env" && actualArgs[index + 1] === tokenName));
+    assert.ok(!actualArgs.includes(process.env[tokenName]!));
+    assert.ok(!actualArgs.includes("--privileged"));
+  } finally {
+    if (previousToken === undefined) delete process.env[tokenName];
+    else process.env[tokenName] = previousToken;
+  }
+});
+
+test("isolated mounts reject paths escaping the repository, including symlink escapes", async () => {
+  const outside = await mkdtemp(join(tmpdir(), "factory-container-outside-"));
+  try {
+    await symlink(outside, join(root, "escape"), "dir");
+    let calls = 0;
+    await assert.rejects(runContainerCheck({
+      repositoryPath: root,
+      provider: "docker",
+      image: "node:22",
+      command: ["npm", "test"],
+      isolation: { mounts: [{ source: "escape", target: "/workspace/escape" }] },
+    }, { run: async () => { calls++; return { exitCode: 0 }; } }), /mount source escapes repository root/);
+    assert.equal(calls, 0);
+  } finally {
+    await rm(join(root, "escape"), { force: true });
+    await rm(outside, { recursive: true, force: true });
+  }
+});
+
+test("isolated container options reject unsafe paths, invalid budgets, and unset credentials", async () => {
+  const base = { repositoryPath: root, provider: "docker" as const, image: "node:22", command: ["npm", "test"], isolation: {} };
+  const run = async (options: typeof base) => runContainerCheck(options, { run: async () => ({ exitCode: 0 }) });
+  await assert.rejects(run({ ...base, isolation: { mounts: [{ source: "../outside", target: "/workspace/outside" }] } }), /mount source escapes repository root/);
+  await assert.rejects(run({ ...base, isolation: { mounts: [{ source: ".", target: "/workspace/copy" }] } }), /repeats its root/);
+  await assert.rejects(run({ ...base, isolation: { mounts: [{ source: "fixtures", target: "/etc" }] } }), /mount target must be a normalized path under/);
+  await assert.rejects(run({ ...base, isolation: { memoryMb: 65_537 } }), /memoryMb must be an integer/);
+  await assert.rejects(run({ ...base, isolation: { network: "host" } }), /network must be/);
+  await assert.rejects(run({ ...base, isolation: { environmentCredentials: ["METAFAC_MISSING_CREDENTIAL"] } }), /is not set/);
 });
 
 test("runtime detection falls back to Podman and command failures remain failed results", async () => {

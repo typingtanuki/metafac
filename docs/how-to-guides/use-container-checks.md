@@ -10,17 +10,33 @@ Add a `containerCheck` section to the target repository's `.software-factory.jso
 {
   "containerCheck": {
     "image": "node:22",
-    "command": ["npm", "test"]
+    "command": ["npm", "test"],
+    "isolation": {
+      "network": "none",
+      "memoryMb": 2048,
+      "cpuCount": 2,
+      "pidsLimit": 256,
+      "mounts": [
+        { "source": "build", "target": "/workspace/build", "readOnly": false }
+      ],
+      "environmentCredentials": []
+    }
   }
 }
 ```
 
-The factory auto-detects Docker first, then Podman. To select one explicitly, set `"provider": "docker"` or `"provider": "podman"`. The configured image is run with the repository mounted at `/workspace`, which is also the working directory. The command is passed as an argument array directly to the container runtime; no host shell is used.
+The example expects the repository-relative `build` directory to exist. Isolated mount sources are resolved before execution and must remain inside the repository, including after symlink resolution.
 
-When `containerCheck` is composed through the project-validation action, a successful command passes and a non-zero result fails validation with bounded evidence. Command output is streamed to a retained temporary log; direct results include `outputFile` and `lineCount`, while workflow context includes a concise summary and log path. This check runs only when a caller explicitly includes and configures it. Runtime detection and execution are timeout-bounded (two minutes by default, five-minute maximum). If `containerCheck` is omitted, no container runtime is required.
+Docker is detected before Podman unless `"provider"` selects one. Without `isolation`, behavior is unchanged: the whole repository is mounted writable at `/workspace` and the container has network access. Adding an `isolation` object opts into the restricted mode: `/workspace` is read-only, the container root filesystem is read-only, all Linux capabilities are dropped, privilege escalation is disabled, and `/tmp` is a bounded temporary filesystem. Network defaults to `none`; `bridge` enables container networking.
+
+The isolated mode defaults to 2 GiB memory, 2 CPUs, and 256 processes. Configure `memoryMb` (64–65536), `cpuCount` (0.1–16), and `pidsLimit` (16–4096) to fit the task. Additional bind mounts require an existing repository-relative source and a normalized target under `/workspace`; sources that escape through `..` or symlinks are rejected. Mounts are read-only unless `"readOnly": false` is explicit. Use a nested writable build directory for generated files.
+
+Only names listed in `environmentCredentials` are forwarded from the factory process environment; no values are stored in `.software-factory.json` or added to the command arguments. The named variables must be set before execution. Keep this list empty unless the selected command and image are authorized to receive each credential.
+
+Project validation runs this check only when it is explicitly included and `.software-factory.json` contains `containerCheck`; omitting the section requires no container runtime. The command's output is streamed to a retained temporary log and summaries include a bounded diagnostic and log reference. Runtime detection and execution use a two-minute default timeout with a five-minute maximum.
 
 ## Trust and side effects
 
-Treat this configuration and the selected image as trusted code: the container gets a writable mount of the target repository and network access. The factory does not pass host environment variables into the container, but the configured command can modify repository files. In project validation, source fingerprint checks detect changes during checks and prevent approval until the tree is reviewed and validated again. The factory does not install Docker/Podman or pull/pin images for you; pin image tags or digests according to your supply-chain policy.
+These controls are defense in depth, not a security boundary or authorization decision. Containers share the host kernel; a privileged/rootful daemon, runtime vulnerability, untrusted image/command, or explicitly writable mount can still affect the host or expose mounted data. Review the image, command, mounts, network access, resource budget, and credential names as code/configuration before running. The legacy non-isolated mode remains writable and network-enabled. Pin image tags or digests according to supply-chain policy.
 
 Use `ContainerRuntime` injection in tests instead of requiring a local daemon or downloading images.

@@ -43,6 +43,7 @@ Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `
 | code | Review request compliance | Checks whether an implementation satisfies its request. | [Reference](steps/review-request-compliance.md) |
 | code | Lighthouse audit | Optionally audits a configured web application. | [Reference](steps/lighthouse-audit.md) |
 | code | Run Gradle tests | Runs Gradle tests with bounded console output and a retained full log. | [Reference](steps/run-gradle-tests.md) |
+| code | Run Rust validations | Runs scoped Cargo check, test, format-check, and Clippy steps with structured results. | [Reference](steps/rust.md) |
 | code | Run Node package scripts | Runs test, build, and lint with a selected package manager and bounded output. | [Reference](../how-to-guides/use-node-package-manager-steps.md) |
 | release | Commit feature | Commits target-repository changes. | [Reference](steps/commit-feature.md) |
 | triage | Close feature task | Closes a task after a commit. | [Reference](steps/close-feature-task.md) |

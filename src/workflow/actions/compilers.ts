@@ -2,6 +2,7 @@ import { z } from "zod";
 import { runCompiler, type CompilerOptions } from "../../integrations/compilers.js";
 import type { PluginEntryMetadata } from "../../plugins/types.js";
 import type { Action } from "../types.js";
+import { withStableSource } from "./stable-source.js";
 
 export const COMPILER_RESULT = "compilerResult";
 
@@ -21,7 +22,10 @@ export const compileProjectAction: Action<CompilerOptions, typeof inputSchema, t
   },
   async run({ projectPath, compiler, timeoutMs }, _context, runtime) {
     if (!runtime) throw new Error("Compile project requires workflow runtime context");
-    runtime.workflowContext.metadata.set(COMPILER_RESULT, await runCompiler({ projectPath: projectPath ?? "", compiler, timeoutMs }));
+    runtime.workflowContext.metadata.delete(COMPILER_RESULT);
+    const root = projectPath ?? "";
+    const { result, sourceFingerprint } = await withStableSource(root, () => runCompiler({ projectPath: root, compiler, timeoutMs }));
+    runtime.workflowContext.metadata.set(COMPILER_RESULT, { ...result, sourceFingerprint });
     return null;
   },
 };

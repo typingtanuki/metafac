@@ -11,6 +11,7 @@ Detection prefers Gradle files (`build.gradle` or `build.gradle.kts`), then `tsc
 Compiler commands stream combined output to a retained temporary log instead of buffering up to a fixed output limit. `runCompiler` returns `outputFile` and `lineCount`; its summary remains concise and includes the log path. The workflow adapter prints the path/status, and failure diagnostics are bounded and sanitized. Inspect the log only when more detail is needed.
 
 For workflow composition, import `compileProjectStep` from `metafac/workflow/steps/code/compilers`. Standalone callers can invoke `runCompiler` without creating a graph.
+The workflow adapter requires a Git repository with a HEAD commit and rejects results when Git-addable source changes during compilation. The direct integration does not perform this comparison.
 
 ## Before using it
 

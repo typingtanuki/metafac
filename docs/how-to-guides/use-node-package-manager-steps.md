@@ -18,5 +18,6 @@ const workflow: Workflow<NodePackageManagerOptions> = {
 ```
 
 Supported managers: `npm`, `pnpm`, `yarn`, and `bun`. Each step runs `run <script>` in the supplied `projectPath`, shows the final 30 combined stdout/stderr lines by default, and reports the retained full-log path and exit code. Set `tailLines` in the step input to change the displayed tail. Any nonzero exit fails the workflow action. The runner does not install dependencies or select package scripts; required tools and scripts must already exist. Project scripts are executable code and may have side effects.
+Workflow actions require a Git repository with a HEAD commit and reject a result if Git-addable source changes while the script runs. The direct integration does not impose this source-stability check.
 
 The direct `runNodePackageScript(manager, script, options, runtime?)` integration returns `CommandOutput` for CLI callers that do not use workflow Steps. See [the command logging guide](run-logged-command.md) for output-file behavior.

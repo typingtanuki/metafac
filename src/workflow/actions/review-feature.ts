@@ -57,15 +57,16 @@ export const reviewFeatureAction = (
     const metadata = runtime.workflowContext.metadata;
     const feedbackKey = scope === "quality" ? QUALITY_REVIEW_FEEDBACK : REQUEST_REVIEW_FEEDBACK;
     const sourceKey = scope === "quality" ? QUALITY_REVIEW_SOURCE : REQUEST_REVIEW_SOURCE;
+    metadata.delete(sourceKey);
     const reviewedSource = await fingerprint(repositoryPath);
     const previousFeedback = scope === "quality" ? context[QUALITY_REVIEW_FEEDBACK] : context[REQUEST_REVIEW_FEEDBACK];
     const priorFeedback = Array.isArray(previousFeedback) ? previousFeedback : [];
     const result = await reviewer(featurePrompt, repositoryPath, model, priorFeedback, scope);
     const sourceUnchanged = reviewedSource === await fingerprint(repositoryPath);
-    metadata.set(sourceKey, reviewedSource);
     const feedback = sourceUnchanged ? result.trim() : "CHANGES_REQUIRED: The source tree changed during review; rerun the review against a stable snapshot.";
     if (!feedback) throw new Error("Reviewer returned an empty response");
     const approved = feedback === "OK";
+    if (approved) metadata.set(sourceKey, reviewedSource);
     metadata.set(REVIEW_APPROVED, approved);
     const priorOutcomes = context[REVIEW_OUTCOMES];
     const outcomes = priorOutcomes?.filter((item) => item.scope === scope) ?? [];

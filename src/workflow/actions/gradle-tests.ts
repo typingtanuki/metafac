@@ -2,6 +2,7 @@ import { z } from "zod";
 import { runGradleTests, type GradleTestOptions, type GradleTestRuntime } from "../../integrations/gradle-tests.js";
 import type { PluginEntryMetadata } from "../../plugins/types.js";
 import type { Action } from "../types.js";
+import { withStableSource } from "./stable-source.js";
 
 
 const inputSchema = z.object({
@@ -27,7 +28,7 @@ export function createRunGradleTestsAction(commandRuntime: GradleTestRuntime = {
       };
     },
     async run(options) {
-      const result = await runGradleTests(options, commandRuntime);
+      const { result } = await withStableSource(options.projectPath, () => runGradleTests(options, commandRuntime));
       if (result.exitCode !== 0) {
         throw new Error(`Gradle tests failed (exit code ${result.exitCode}). Full output: ${result.outputFile} (${result.lineCount} lines).`);
       }

@@ -32,7 +32,7 @@ test("development check runs pnpm tests before lint and omits build", async () =
     },
   });
 
-  await runWithTemporaryHistory(() => runWorkflow(workflow, { projectPath: "/repo" }, { output: "silent" }));
+  await runWithTemporaryHistory(() => runWorkflow(workflow, { projectPath: process.cwd() }, { output: "silent" }));
   assert.deepEqual(commands, ["test", "lint"]);
   assert.equal(workflow.steps.length, 2);
 });
@@ -46,6 +46,6 @@ test("development check skips lint when tests fail", async () => {
     },
   });
 
-  await assert.rejects(runWithTemporaryHistory(() => runWorkflow(workflow, { projectPath: "/repo" }, { output: "silent" })), /pnpm test failed/);
+  await assert.rejects(runWithTemporaryHistory(() => runWorkflow(workflow, { projectPath: process.cwd() }, { output: "silent" })), /pnpm test failed/);
   assert.deepEqual(commands, ["test"]);
 });

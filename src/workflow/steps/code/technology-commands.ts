@@ -30,12 +30,14 @@ function commandStep(command: TechnologyCommand, runtime: TechnologyCommandRunti
       if (!workflowRuntime) throw new Error("Workflow action runtime is required to record command evidence");
       const root = resolve(options.repositoryPath);
       const { file, args } = await command.create(root);
+      const sourceFingerprint = await workingTreeFingerprint(root);
       const result = await runTechnologyCommand(file, args, root, runtime);
       if (result.exitCode !== 0) throw new Error(`${name} failed (exit ${result.exitCode})${processDiagnostics(result)}${fullOutputReference(result)}`);
       const metadata = workflowRuntime.workflowContext.metadata;
       const previous = metadata.get(TECHNOLOGY_COMMAND_EVIDENCE);
       const evidence = Array.isArray(previous) ? previous : [];
-      metadata.set(TECHNOLOGY_COMMAND_EVIDENCE, [...evidence, { name, file, args, exitCode: result.exitCode, sourceFingerprint: await workingTreeFingerprint(root) }]);
+      if (sourceFingerprint !== await workingTreeFingerprint(root)) throw new Error(`${name} changed the source tree during execution; no command evidence was recorded`);
+      metadata.set(TECHNOLOGY_COMMAND_EVIDENCE, [...evidence, { name, file, args, exitCode: result.exitCode, sourceFingerprint }]);
       console.log(`${name} passed`);
       return null;
     },

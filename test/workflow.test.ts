@@ -204,7 +204,7 @@ test("review records its source and cannot approve a tree that changed during re
   await invokeAction(reviewFeatureAction("quality", async () => "OK", async () => (++calls === 1 ? "before-review" : "after-review")), {
     prompt: "Add feature", repositoryPath: "/tmp",
   }, context);
-  assert.equal(context.metadata.get(QUALITY_REVIEW_SOURCE), "before-review");
+  assert.equal(context.metadata.has(QUALITY_REVIEW_SOURCE), false);
   assert.equal(context.metadata.get(REVIEW_APPROVED), false);
   assert.match(String(context.metadata.get(QUALITY_REVIEW_FEEDBACK)), /changed during review/);
 });
@@ -477,6 +477,19 @@ test("technology command utilities invoke explicit technology commands without p
     const failedContext = testContext();
     await assert.rejects(async () => invokeAction(createTechnologySteps("npm", { run: async () => ({ exitCode: 1, stderr: "build broke" }) })[0]!.action!, { repositoryPath }, failedContext), /npm build failed/);
     assert.equal(failedContext.metadata.has(VALIDATED_SOURCE), false);
+  } finally { await rm(repositoryPath, { recursive: true, force: true }); }
+});
+
+test("technology command rejects evidence when source changes during a successful build", async () => {
+  const repositoryPath = await makeRepository();
+  try {
+    const context = testContext();
+    const step = createGradleStep(":app:assembleDebug", { run: async () => {
+      await writeFile(join(repositoryPath, "README.md"), "changed during build\n");
+      return { exitCode: 0 };
+    } });
+    await assert.rejects(async () => invokeAction(step.action!, { repositoryPath }, context), /changed the source tree/);
+    assert.equal(context.metadata.has(TECHNOLOGY_COMMAND_EVIDENCE), false);
   } finally { await rm(repositoryPath, { recursive: true, force: true }); }
 });
 

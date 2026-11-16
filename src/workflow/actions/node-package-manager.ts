@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { PluginEntryMetadata } from "../../plugins/types.js";
 import { runNodePackageScript, type NodePackageManager, type NodePackageManagerOptions, type NodePackageManagerRuntime, type NodePackageScript } from "../../integrations/node-package-manager.js";
 import type { Action } from "../types.js";
+import { withStableSource } from "./stable-source.js";
 
 const inputSchema = z.object({
   projectPath: z.string().min(1).describe("Filesystem path to the Node project whose package script should run."),
@@ -33,7 +34,7 @@ export function createNodePackageManagerAction(
       };
     },
     async run(options) {
-      const result = await runNodePackageScript(packageManager, script, options, runtime);
+      const { result } = await withStableSource(options.projectPath, () => runNodePackageScript(packageManager, script, options, runtime));
       if (result.exitCode !== 0) {
         throw new Error(`${packageManager} ${script} failed (exit code ${result.exitCode}). Full output: ${result.outputFile} (${result.lineCount} lines).`);
       }

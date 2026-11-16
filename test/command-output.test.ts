@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { test } from "node:test";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -8,6 +10,11 @@ import { runGradleTests } from "../src/integrations/gradle-tests.js";
 import { createRunGradleTestsAction } from "../src/workflow/actions/gradle-tests.js";
 
 async function project(): Promise<string> { return mkdtemp(join(tmpdir(), "metafac-command-output-")); }
+async function initializeRepository(root: string): Promise<void> {
+  const git = promisify(execFile);
+  await git("git", ["init", "-q"], { cwd: root });
+  await git("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--allow-empty", "-qm", "initialize"], { cwd: root });
+}
 async function captureStdout<T>(action: () => Promise<T>): Promise<{ value: T; output: string }> {
   let output = "";
   const originalWrite = process.stdout.write;
@@ -140,6 +147,7 @@ test("Gradle tests prefer the project wrapper and retain the requested output li
 
 test("Gradle workflow action fails on nonzero exit and points to the full log", async () => {
   const root = await project();
+  await initializeRepository(root);
   const action = createRunGradleTestsAction({ run: async () => ({ exitCode: 9, outputFile: join(root, "output.log"), lineCount: 12, tail: ["failed"] }) });
 
   try {
@@ -148,8 +156,21 @@ test("Gradle workflow action fails on nonzero exit and points to the full log", 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("Gradle action rejects a successful test run that changes source", async () => {
+  const root = await project();
+  await initializeRepository(root);
+  try {
+    const action = createRunGradleTestsAction({ run: async () => {
+      await writeFile(join(root, "modified.kt"), "changed\n");
+      return { exitCode: 0, outputFile: join(root, "output.log"), lineCount: 0, tail: [] };
+    } });
+    await assert.rejects(Promise.resolve(action.run({ projectPath: root }, {})), /Source tree changed during execution/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
 test("Gradle step logs a bounded summary and fails when its wrapper exits nonzero", { skip: process.platform === "win32" }, async () => {
   const root = await project();
+  await initializeRepository(root);
   const wrapper = join(root, "gradlew");
   let printed = "";
   try {

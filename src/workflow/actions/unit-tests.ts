@@ -2,6 +2,7 @@ import { z } from "zod";
 import { runUnitTests, type UnitTestOptions } from "../../integrations/unit-tests.js";
 import type { PluginEntryMetadata } from "../../plugins/types.js";
 import type { Action } from "../types.js";
+import { withStableSource } from "./stable-source.js";
 
 export const UNIT_TEST_RESULT = "unitTestResult";
 
@@ -21,7 +22,10 @@ export const runUnitTestsAction: Action<UnitTestOptions, typeof inputSchema, typ
   },
   async run({ projectPath, framework, timeoutMs }, _context, runtime) {
     if (!runtime) throw new Error("Run unit tests requires workflow runtime context");
-    runtime.workflowContext.metadata.set(UNIT_TEST_RESULT, await runUnitTests({ projectPath: projectPath ?? "", framework, timeoutMs }));
+    runtime.workflowContext.metadata.delete(UNIT_TEST_RESULT);
+    const root = projectPath ?? "";
+    const { result, sourceFingerprint } = await withStableSource(root, () => runUnitTests({ projectPath: root, framework, timeoutMs }));
+    runtime.workflowContext.metadata.set(UNIT_TEST_RESULT, { ...result, sourceFingerprint });
     return null;
   },
 };

@@ -40,7 +40,7 @@ test("package manager steps expose test, build, and lint and fail on nonzero exi
   assert.equal(steps[0]?.action?.inputSchema.safeParse({ projectPath: "/repo", tailLines: 30 }).success, true);
   assert.equal(steps[0]?.action?.inputSchema.safeParse({ projectPath: "/repo", tailLines: -1 }).success, false);
   await assert.rejects(
-    Promise.resolve(steps[2]!.action!.run({ projectPath: "/repo" }, {})),
+    Promise.resolve(steps[2]!.action!.run({ projectPath: "." }, {})),
     /pnpm lint failed \(exit code 12\).*pnpm\.log \(18 lines\)/,
   );
 });

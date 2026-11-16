@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -15,6 +17,9 @@ import { runWorkflow } from "../src/workflow/runner.js";
 import type { Workflow } from "../src/workflow/types.js";
 
 const root = await mkdtemp(join(tmpdir(), "metafac-validation-output-"));
+const git = promisify(execFile);
+await git("git", ["init", "-q"], { cwd: root });
+await git("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--allow-empty", "-qm", "initialize"], { cwd: root });
 const outputDirectories = new Set<string>();
 type ValidationResult = { passed: boolean; exitCode: number; summary: string; outputFile?: string; lineCount?: number };
 type ValidationIntegration = { name: string; invoke: () => Promise<ValidationResult> };

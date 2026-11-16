@@ -78,3 +78,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Declared package exports ESM-only, removed misleading CommonJS conditions, and added packed-artifact wildcard/declaration checks plus Are the Types Wrong analysis of every concrete ESM entrypoint.
 - Added locked NuGet restore with mandatory package source mappings and explicit audit sources; restore results distinguish unavailable advisory data from clean audits and report vulnerability diagnostic codes.
 - Expanded package artifact validation to reuse one packed tarball for ATTW checks and isolated offline consumer installation, CLI/runtime export smoke tests, and NodeNext declaration compilation.
+- Added SLSA v1 provenance generation and Cosign verification with artifact SHA-256 subjects, clean Git source commits, exact builder/build-parameter checks, pinned signer trust, and fail-closed workflow steps.

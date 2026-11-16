@@ -31,6 +31,10 @@ For APK metadata and signature evidence, use `inspectAndroidApk` or compose `cre
 
 An AAB is not directly installable. Use `buildAndroidApkSet` with an explicit device specification and host-owned signing authorizer; use `installAndroidApkSet` separately with one connected serial and the Android device-mutation authorizer. Approve exact artifact digests and signing mode before each mutation. Keystore passwords are provided only by protected file paths, never inline values. Review the [App Bundle guide](../../../docs/how-to-guides/use-android-app-bundles.md) for output collision, timeout, and partial-failure behavior.
 
+## Rust dependency policy
+
+Use `runCargoDenyChecks` or compose `createCargoDenyStep` with explicit categories and a reviewed, version-controlled `deny.toml`. License/source/bans checks are separate from vulnerability scanning; enable `advisories` only when RustSec coverage is intentional alongside or instead of overlapping OSV-Scanner coverage. Keep exceptions reasoned and policy updates reviewed. See the [cargo-deny guide](../../../docs/how-to-guides/use-cargo-deny.md).
+
 ## Maven lifecycle operations
 
 For Maven projects, use `runMavenCommand` or compose `createMavenSteps` rather than invoking Maven ad hoc. Select only the needed lifecycle operation (`build` maps to `compile`; `test`, `verify`, and `package` use their Maven goals). The operation prefers `mvnw`/`mvnw.cmd` and falls back to system Maven. Review the [Maven usage guide](../../../docs/how-to-guides/use-maven-steps.md) for timeout, output, failure, and local-code execution behavior.

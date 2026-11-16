@@ -66,3 +66,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added wrapper-aware Maven lifecycle operations for compile, test, verify, and package, with bounded execution, retained logs, caller-owned workflow steps, and Maven Wrapper use for JUnit test runs.
 - Added Android APK inspection with package/version and manifest evidence, `apksigner` verification, signer certificate fingerprints, and digest checks that reject artifacts changed during inspection; signature validity is explicitly separate from publisher trust.
 - Added bundletool APK-set generation from an AAB for an explicit device spec, with digest-bound artifacts and independently host-authorized signing and single-device installation.
+- Added explicit cargo-deny license, source, and banned-dependency checks with optional RustSec advisories, bounded execution, locked workspaces, source-stability evidence, and OSV overlap guidance.

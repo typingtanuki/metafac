@@ -35,6 +35,10 @@ An AAB is not directly installable. Use `buildAndroidApkSet` with an explicit de
 
 Use `runCargoDenyChecks` or compose `createCargoDenyStep` with explicit categories and a reviewed, version-controlled `deny.toml`. License/source/bans checks are separate from vulnerability scanning; enable `advisories` only when RustSec coverage is intentional alongside or instead of overlapping OSV-Scanner coverage. Keep exceptions reasoned and policy updates reviewed. See the [cargo-deny guide](../../../docs/how-to-guides/use-cargo-deny.md).
 
+## Rust package inspection
+
+Use `listRustPackageFiles` to inspect Cargo's `package --list` output for explicit workspace crates, and `verifyRustPackages` to run normal `cargo package --locked` verification. Review file lists, manifest digests, and artifact digests; temporary `.crate` files are deleted after hashing, and provenance is `not-assessed`. These operations require an existing lockfile, may access registries, and execute package build scripts. They never publish. See the [Rust package guide](../../../docs/how-to-guides/use-rust-packages.md).
+
 ## KMP Apple frameworks and SwiftPM
 
 For Kotlin Multiplatform Apple binaries, compose `createKmpAppleFrameworkBuildStep` with explicitly selected Gradle tasks and repository-relative `.framework`/`.xcframework` output paths. The operation requires macOS, Xcode Command Line Tools, and Swift; results include actual architecture slices and artifact hashes. Use `createKmpAppleSwiftPmPackageStep` separately to create a checksum-bound SwiftPM ZIP and `Package.swift` for an explicit HTTPS archive URL. It never uploads or publishes and refuses to overwrite outputs. See the [KMP Apple guide](../../../docs/how-to-guides/use-kmp-apple-frameworks.md).

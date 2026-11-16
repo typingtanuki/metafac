@@ -72,3 +72,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added selected KMP Gradle Maven publication planning and host-authorized publishing, with separate destination/credential approval and output-discarded secret execution.
 - Added Go module-cache integrity checks and sanitized GOPRIVATE/GONOPROXY/GONOSUMDB/GOPROXY diagnostics, distinguishing cache verification from publisher identity and provenance.
 - Added bounded govulncheck integration with explicit Go package/workspace scope, dependency-only versus call-path findings, sanitized advisory evidence, and vulnerability database content-age reporting.
+- Added Rust Cargo package listing and locked crate verification for explicitly selected workspace members, returning manifest and temporary archive digests without provenance claims or publication.

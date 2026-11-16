@@ -79,3 +79,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added locked NuGet restore with mandatory package source mappings and explicit audit sources; restore results distinguish unavailable advisory data from clean audits and report vulnerability diagnostic codes.
 - Expanded package artifact validation to reuse one packed tarball for ATTW checks and isolated offline consumer installation, CLI/runtime export smoke tests, and NodeNext declaration compilation.
 - Added SLSA v1 provenance generation and Cosign verification with artifact SHA-256 subjects, clean Git source commits, exact builder/build-parameter checks, pinned signer trust, and fail-closed workflow steps.
+- Added bounded .NET project pack/publish operations with `.nupkg` inspection, framework/RID and file-digest evidence, plus separately host-authorized NuGet pushes that keep API keys out of arguments and output.

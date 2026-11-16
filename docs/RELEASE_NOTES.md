@@ -81,3 +81,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added SLSA v1 provenance generation and Cosign verification with artifact SHA-256 subjects, clean Git source commits, exact builder/build-parameter checks, pinned signer trust, and fail-closed workflow steps.
 - Added bounded .NET project pack/publish operations with `.nupkg` inspection, framework/RID and file-digest evidence, plus separately host-authorized NuGet pushes that keep API keys out of arguments and output.
 - Added Syft-backed SPDX and CycloneDX SBOM generation for explicit source directories, packages, binaries, and immutable container images, with generator version, scope, and digest evidence.
+- Added a caller-owned GitHub Actions release sample with immutable action pins, least-privilege job permissions, and an explicitly approved protected-environment promotion gate.

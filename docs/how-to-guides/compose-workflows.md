@@ -77,7 +77,7 @@ The stored value is a bounded diagnostic snapshot, not an audit ledger or resuma
 
 ## Adapt a documented sample
 
-The [feature workflow sample](../reference/workflows/feature-workflows.md) composes model-backed implementation, review, validation, and release steps. The [closed-bead review sample](../reference/workflows/review-closed-bead.md) composes repository review and approval steps. They are documentation examples, not registered production workflows. Adapt them in the agent's task context and use only the stages and side effects the task requires.
+The [feature workflow sample](../reference/workflows/feature-workflows.md) composes model-backed implementation, review, validation, and release steps. The [closed-bead review sample](../reference/workflows/review-closed-bead.md) composes repository review and approval steps. The [protected release sample](../reference/workflows/release-approval.md) demonstrates a caller-owned GitHub Actions release workflow with pinned actions and a protected approval environment. These are documentation examples, not registered production workflows. Adapt them in the agent's task context and use only the stages and side effects the task requires.
 
 ## Verify
 

@@ -48,6 +48,7 @@ Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `
 | code | Run .NET validations | Builds and tests a selected solution/project, checks formatting, and records target frameworks and test filters. | [Reference](steps/dotnet.md) |
 | code | Run KMP target tests | Runs caller-selected Gradle test tasks and reports each target as executed, skipped, or unavailable. | [Reference](steps/kmp-target-tests.md) |
 | code | Run Android managed-device tests | Runs explicitly selected Gradle tasks for configured local or Test Lab devices and inventories requested HTML reports. | [Reference](steps/android-managed-devices.md) |
+| code | Run Android instrumentation tests | Runs an explicit instrumentation class/method on selected ADB serials with per-device timeouts. | [Reference](steps/android-instrumentation.md) |
 | code | Run Node package scripts | Runs test, build, and lint with a selected package manager and bounded output. | [Reference](../how-to-guides/use-node-package-manager-steps.md) |
 | release | Commit feature | Commits target-repository changes. | [Reference](steps/commit-feature.md) |
 | triage | Close feature task | Closes a task after a commit. | [Reference](steps/close-feature-task.md) |
@@ -66,8 +67,9 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 | code | Gradle-test, compiler, linter, unit-test, project-validation steps | Run Gradle tests with bounded console output and a retained full log; compose direct verification operations. | [Gradle tests](steps/run-gradle-tests.md), [compiler](../how-to-guides/use-compiler-steps.md), [linter](../how-to-guides/use-linter-steps.md), [unit test](../how-to-guides/use-unit-test-steps.md); [project validation adapter](../../src/workflow/steps/code/project-validation.ts). |
 | code | Node package manager steps | Create caller-owned test, build, and lint steps for `npm`, `pnpm`, `yarn`, or `bun`. | [Usage guide](../how-to-guides/use-node-package-manager-steps.md); [direct API](../../src/integrations/node-package-manager.ts). |
 | code | Technology command and static-analysis step factories | Create caller-owned steps for explicit build/test commands, arbitrary Gradle tasks, or an analyzer. | [Technology command contract](technology-commands.md), [static analysis](../how-to-guides/use-static-analysis.md). |
-| code | KMP Android APK steps | Build an APK with an explicit Gradle task, push it to authorized ADB devices, and optionally install it. | [KMP Android contract](technology-commands.md#kmp-android-apk-steps). |
+| code | KMP Android APK steps | Build with an explicit Gradle task and push only to selected ADB serials after host authorization; installation is separately requested. | [KMP Android contract](technology-commands.md#kmp-android-apk-steps). |
 | code | Android managed-device test steps | Run device-scoped Gradle test tasks while retaining device, SDK, provisioning, skip, and report evidence. | [Step contract](steps/android-managed-devices.md), [usage guide](../how-to-guides/use-android-managed-devices.md). |
+| code | Android instrumentation test steps | Run a selected class/method on explicit ADB serials with bounded timeouts and required mutation authorization. | [Step contract](steps/android-instrumentation.md), [usage guide](../how-to-guides/use-android-instrumentation.md). |
 | signal | Host, network, and system-resource actions, checks, and steps | Collect local diagnostics and gate on structured results. | [Host adapters](../../src/workflow/actions/host-diagnostics.ts), [network adapters](../../src/workflow/actions/network-diagnostics.ts), [resource adapters](../../src/workflow/actions/system-resources.ts); [direct capability contracts](capabilities.md). |
 | triage | Task-tracker actions and steps | Create, read, or close provider-neutral work items. | [Task tracker guide](../how-to-guides/use-task-tracker-steps.md). |
 | release | Git workflow actions and steps | Change/create branches, merge a base branch, or push explicitly. | [Git workflow guide](../how-to-guides/use-git-workflow-steps.md). |
@@ -90,6 +92,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Inspect Gradle Wrapper and JVM requirements](../how-to-guides/inspect-gradle-environment.md)
 - [Run Kotlin static analysis with structured findings](../how-to-guides/use-kotlin-analysis.md)
 - [Run Android Gradle managed-device tests](../how-to-guides/use-android-managed-devices.md)
+- [Run scoped Android instrumentation tests](../how-to-guides/use-android-instrumentation.md)
 - [Run commands with retained output logs](../how-to-guides/run-logged-command.md)
 - [Use secrets for an authorized command](../how-to-guides/use-scoped-secrets.md)
 - [Node package manager scripts with bounded output](../how-to-guides/use-node-package-manager-steps.md)

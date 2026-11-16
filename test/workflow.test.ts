@@ -527,56 +527,75 @@ test("generic Gradle task step runs the requested action through the project wra
   }
 });
 
-test("KMP APK steps build the selected task and push to authorized devices", async () => {
+test("KMP APK steps build the selected task and mutate only explicitly authorized serials", async () => {
   const repositoryPath = await makeRepository();
   try {
     const calls: [string, string[]][] = [];
+    let authorized: readonly { operation: string; serial: string }[] = [];
     const runtime = { run: async (file: string, args: string[]) => {
       calls.push([file, args]);
       return { exitCode: 0, stdout: args[0] === "devices" ? "List of devices attached\nserial-1\tdevice\nserial-2\tdevice\noffline-1\toffline\n" : "" };
     } };
+    const authorize = async (requests: readonly { operation: string; serial: string }[]) => {
+      authorized = requests;
+      return "allow" as const;
+    };
     await invokeAction(createKmpApkBuildStep(":app:assembleDebug", runtime).action!, { repositoryPath }, testContext());
-    await invokeAction(createKmpApkPushStep("app/build/my app.apk", false, runtime).action!, { repositoryPath }, testContext());
+    await invokeAction(createKmpApkPushStep("app/build/my app.apk", ["serial-2"], authorize, false, runtime).action!, { repositoryPath }, testContext());
     assert.deepEqual(calls, [
       ["gradle", [":app:assembleDebug"]],
       ["adb", ["devices"]],
-      ["adb", ["-s", "serial-1", "push", join(repositoryPath, "app/build/my app.apk"), "/data/local/tmp/my app.apk"]],
       ["adb", ["-s", "serial-2", "push", join(repositoryPath, "app/build/my app.apk"), "/data/local/tmp/my app.apk"]],
     ]);
+    assert.deepEqual(authorized, [{ operation: "push-apk", serial: "serial-2", apkPath: join(repositoryPath, "app/build/my app.apk"), destination: "/data/local/tmp/my app.apk" }]);
   } finally { await rm(repositoryPath, { recursive: true, force: true }); }
 });
 
-test("APK push rejects missing devices and reports transfer failures", async () => {
-  await assert.rejects(pushApkToDevices(".", "app.apk", false, { run: async () => ({ exitCode: 0, stdout: "List of devices attached\nx\tunauthorized\n" }) }), /No authorized ADB devices/);
-  await assert.rejects(pushApkToDevices(".", "app.apk", false, { run: async (_file, args) => args[0] === "devices" ? { exitCode: 0, stdout: "x\tdevice\n" } : { exitCode: 1, stderr: "permission denied" } }), /ADB push to x failed.*[\s\S]*permission denied/);
+test("APK push rejects unselected devices and reports transfer failures", async () => {
+  const authorize = async () => "allow" as const;
+  await assert.rejects(pushApkToDevices(".", "app.apk", ["x"], authorize, false, { run: async () => ({ exitCode: 0, stdout: "List of devices attached\nx\tunauthorized\n" }) }), /not connected and authorized/u);
+  await assert.rejects(pushApkToDevices(".", "app.apk", ["x"], authorize, false, { run: async (_file, args) => args[0] === "devices" ? { exitCode: 0, stdout: "x\tdevice\n" } : { exitCode: 1, stderr: "permission denied" } }), /ADB push to x failed.*[\s\S]*permission denied/u);
 });
 
-test("KMP APK push optionally installs on each device and reports installation failures", async () => {
+test("KMP APK installation is authorized separately and reports installation failures", async () => {
   const calls: string[][] = [];
+  let authorized: readonly { operation: string; serial: string }[] = [];
   const runtime = { run: async (_file: string, args: string[]) => {
     calls.push(args);
     return { exitCode: 0, stdout: args[0] === "devices" ? "one\tdevice\ntwo\tdevice\n" : "" };
   } };
-  await invokeAction(createKmpApkPushStep("my app.apk", true, runtime).action!, { repositoryPath: process.cwd() }, testContext());
+  const authorize = async (requests: readonly { operation: string; serial: string }[]) => {
+    authorized = requests;
+    return "allow" as const;
+  };
+  await invokeAction(createKmpApkPushStep("my app.apk", ["one"], authorize, true, runtime).action!, { repositoryPath: process.cwd() }, testContext());
   const source = join(process.cwd(), "my app.apk");
   assert.deepEqual(calls, [
     ["devices"],
     ["-s", "one", "push", source, "/data/local/tmp/my app.apk"],
     ["-s", "one", "install", "-r", source],
-    ["-s", "two", "push", source, "/data/local/tmp/my app.apk"],
-    ["-s", "two", "install", "-r", source],
   ]);
-  await assert.rejects(pushApkToDevices(".", "app.apk", true, { run: async (_file, args) => args[0] === "devices" ? { exitCode: 0, stdout: "one\tdevice\n" } : args[2] === "install" ? { exitCode: 1, stderr: "installation denied" } : { exitCode: 0 } }), /ADB install on one failed[\s\S]*installation denied/);
+  assert.deepEqual(authorized.map(({ operation, serial }) => [operation, serial]), [["push-apk", "one"], ["install-apk", "one"]]);
+  await assert.rejects(pushApkToDevices(".", "app.apk", ["one"], authorize, true, { run: async (_file, args) => args[0] === "devices" ? { exitCode: 0, stdout: "one\tdevice\n" } : args[2] === "install" ? { exitCode: 1, stderr: "installation denied" } : { exitCode: 0 } }), /ADB install on one failed[\s\S]*installation denied/u);
 });
 
-test("APK installation failure leaves prior device changes and does not retry", async () => {
+test("APK mutations require authorization for all selected devices before changing any device", async () => {
   const calls: string[][] = [];
-  await assert.rejects(pushApkToDevices(".", "app.apk", true, { run: async (_file, args) => {
+  await assert.rejects(pushApkToDevices(".", "app.apk", ["first", "second"], async (requests) => {
+    assert.equal(requests.length, 4);
+    return "deny";
+  }, true, { run: async (_file, args) => { calls.push(args); return { exitCode: 0, stdout: args[0] === "devices" ? "first\tdevice\nsecond\tdevice\n" : "" }; } }), /not authorized/u);
+  assert.deepEqual(calls, [["devices"]]);
+});
+
+test("APK installation failure leaves earlier authorized device changes and does not retry", async () => {
+  const calls: string[][] = [];
+  await assert.rejects(pushApkToDevices(".", "app.apk", ["first", "second"], async () => "allow", true, { run: async (_file, args) => {
     calls.push(args);
     if (args[0] === "devices") return { exitCode: 0, stdout: "first\tdevice\nsecond\tdevice\n" };
     if (args[1] === "second" && args[2] === "install") return { exitCode: 1, stderr: "connection lost" };
     return { exitCode: 0 };
-  } }), /ADB install on second failed[\s\S]*connection lost/);
+  } }), /ADB install on second failed[\s\S]*connection lost/u);
   assert.deepEqual(calls.map((args) => args[0] === "devices" ? "devices" : `${args[1]}:${args[2]}`), [
     "devices", "first:push", "first:install", "second:push", "second:install",
   ]);

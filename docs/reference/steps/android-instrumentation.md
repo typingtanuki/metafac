@@ -1,0 +1,9 @@
+# Android instrumentation test step
+
+`createAndroidInstrumentationTestStep(selection, authorize, runtime?)` from `metafac/workflow/steps/code/android-instrumentation` returns one caller-owned code step. The selection must name 1–16 unique ADB serials, test package, runner class, and exactly one fully qualified test class or `class#method` filter. `timeoutMs` defaults to 300,000 ms and is limited to 1,000–1,800,000 ms per serial. See the [usage guide](../../how-to-guides/use-android-instrumentation.md).
+
+The step runs `adb -s SERIAL shell am instrument -w -r -e class FILTER PACKAGE/RUNNER` sequentially and records per-device arguments, exit status, started-test count, instrumentation completion code, and retained output log under workflow metadata key `ANDROID_INSTRUMENTATION_RESULTS`. It rejects wildcard and whole-package test filters. The app and test APKs must already be installed. The operation does not build, install, or provision them.
+
+A host-owned authorization callback is required. It receives the entire exact request set and must return `"allow"` before the first instrumentation command; denial, an unknown result, callback error, or policy timeout fails closed. ADB discovery is read-only and checks that every selected serial is currently in the `device` state. The step fails on command/runner errors, timeout, missing completion evidence, or no test-start statuses; it continues collecting results for remaining serials after per-device failures.
+
+Instrumentation executes project-controlled test code on connected devices and may change app/device state. Workflow effects include local execution and remote write. The authorization callback must be trusted host policy; the workflow step does not itself prompt or independently establish user consent. See Android's [instrumentation CLI contract](https://developer.android.com/studio/test/command-line#run-tests-with-adb).

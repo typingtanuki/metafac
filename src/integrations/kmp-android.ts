@@ -1,30 +1,43 @@
-import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
-import { fullOutputReference, processDiagnostics } from "./process-diagnostics.js";
-import { runTechnologyCommand, type TechnologyCommandRuntime } from "./technology-commands.js";
+import {
+  ADB_MUTATION_TIMEOUT_MS,
+  adbCommandFailure,
+  authorizeAndroidDeviceMutations,
+  runAdbCommand,
+  selectConnectedAndroidSerials,
+  type AndroidDeviceMutation,
+  type AndroidDeviceMutationAuthorizer,
+  type AndroidDeviceRuntime,
+} from "./android-adb.js";
 
-/** Copies an APK to each authorized ADB device and optionally installs it. */
-export async function pushApkToDevices(repositoryPath: string, apkPath: string, install = false, runtime: TechnologyCommandRuntime = {}): Promise<string[]> {
+/** Copies an APK only to selected devices after host authorization. */
+export async function pushApkToDevices(
+  repositoryPath: string,
+  apkPath: string,
+  serials: readonly string[],
+  authorize: AndroidDeviceMutationAuthorizer,
+  install = false,
+  runtime: AndroidDeviceRuntime = {},
+): Promise<string[]> {
   if (!repositoryPath?.trim()) throw new Error("Repository path is required");
   if (!apkPath?.trim() || apkPath.includes("\0")) throw new Error("APK path is required");
+  if (typeof install !== "boolean") throw new Error("APK installation selection must be boolean");
   const root = resolve(repositoryPath);
   const source = resolve(root, apkPath);
-  const devices = await runTechnologyCommand("adb", ["devices"], root, runtime);
-  if (devices.exitCode !== 0) throw new Error(`ADB device discovery failed (exit ${devices.exitCode})${processDiagnostics(devices)}${fullOutputReference(devices)}`);
-  const output = devices.stdout ?? (devices.outputFile ? await readFile(devices.outputFile, "utf8") : devices.tail?.join("\n") ?? "");
-  const serials = output.split(/\r?\n/u).flatMap((line) => {
-    const match = /^(\S+)\s+device\s*$/u.exec(line.trim());
-    return match ? [match[1]!] : [];
-  });
-  if (serials.length === 0) throw new Error("No authorized ADB devices connected");
+  const selected = await selectConnectedAndroidSerials(root, serials, runtime);
   const destination = `/data/local/tmp/${basename(source)}`;
-  for (const serial of serials) {
-    const result = await runTechnologyCommand("adb", ["-s", serial, "push", source, destination], root, runtime);
-    if (result.exitCode !== 0) throw new Error(`ADB push to ${serial} failed (exit ${result.exitCode})${processDiagnostics(result)}${fullOutputReference(result)}`);
+  const requests: AndroidDeviceMutation[] = selected.flatMap((serial) => [
+    { operation: "push-apk", serial, apkPath: source, destination },
+    ...(install ? [{ operation: "install-apk" as const, serial, apkPath: source }] : []),
+  ]);
+  await authorizeAndroidDeviceMutations(requests, authorize);
+  for (const serial of selected) {
+    const pushed = await runAdbCommand(["-s", serial, "push", source, destination], root, ADB_MUTATION_TIMEOUT_MS, runtime);
+    if (pushed.exitCode !== 0) throw new Error(adbCommandFailure(`ADB push to ${serial}`, pushed));
     if (install) {
-      const installed = await runTechnologyCommand("adb", ["-s", serial, "install", "-r", source], root, runtime);
-      if (installed.exitCode !== 0) throw new Error(`ADB install on ${serial} failed (exit ${installed.exitCode})${processDiagnostics(installed)}${fullOutputReference(installed)}`);
+      const installed = await runAdbCommand(["-s", serial, "install", "-r", source], root, ADB_MUTATION_TIMEOUT_MS, runtime);
+      if (installed.exitCode !== 0) throw new Error(adbCommandFailure(`ADB install on ${serial}`, installed));
     }
   }
-  return serials;
+  return selected;
 }

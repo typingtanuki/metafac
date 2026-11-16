@@ -64,3 +64,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added Android managed-device Gradle test execution with explicit local/Test Lab device tasks, SDK and provisioning evidence, per-device skip outcomes, and checked HTML report paths.
 - Changed KMP APK transfers to require explicit ADB serials and host authorization; added class/method-scoped Android instrumentation with bounded timeouts and per-device results.
 - Added wrapper-aware Maven lifecycle operations for compile, test, verify, and package, with bounded execution, retained logs, caller-owned workflow steps, and Maven Wrapper use for JUnit test runs.
+- Added Android APK inspection with package/version and manifest evidence, `apksigner` verification, signer certificate fingerprints, and digest checks that reject artifacts changed during inspection; signature validity is explicitly separate from publisher trust.

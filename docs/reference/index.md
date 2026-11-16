@@ -15,6 +15,7 @@ See the [plugin API](plugin-api.md), [authoring guide](../how-to-guides/publish-
 | Sample | Composition |
 | --- | --- |
 | [Feature implementation](workflows/feature-workflows.md) | Reuses model-backed implementation/review steps, technology commands, and task lifecycle utilities. |
+| [Artifact acceptance](workflows/artifact-uat.md) | Builds once, runs caller-owned black-box checks against a copied artifact, and records its digest. |
 | [Closed-bead review](workflows/review-closed-bead.md) | Reuses repository review and explicit finding-approval steps. |
 
 These compositions are documentation samples, not package defaults. Adapt them in the caller's repository; do not expect the package to select or execute one automatically.

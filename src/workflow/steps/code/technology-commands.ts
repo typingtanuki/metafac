@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createGradleTaskCommand, runTechnologyCommand, technologyCommandFactories, type TechnologyCommand, type TechnologyCommandRuntime } from "../../../integrations/technology-commands.js";
 import { workingTreeFingerprint } from "../../../integrations/source-snapshot.js";
 import { fullOutputReference, processDiagnostics } from "../../../integrations/process-diagnostics.js";
-import { VALIDATED_SOURCE } from "../../metadata.js";
+import { TECHNOLOGY_COMMAND_EVIDENCE } from "../../metadata.js";
 import type { Action, Step } from "../../types.js";
 import type { FactoryOptions } from "../types.js";
 
@@ -27,12 +27,15 @@ function commandStep(command: TechnologyCommand, runtime: TechnologyCommandRunti
     }),
     async run(options, _context, workflowRuntime) {
       if (!options.repositoryPath?.trim()) throw new Error("Repository path is required");
+      if (!workflowRuntime) throw new Error("Workflow action runtime is required to record command evidence");
       const root = resolve(options.repositoryPath);
       const { file, args } = await command.create(root);
       const result = await runTechnologyCommand(file, args, root, runtime);
       if (result.exitCode !== 0) throw new Error(`${name} failed (exit ${result.exitCode})${processDiagnostics(result)}${fullOutputReference(result)}`);
-      if (!workflowRuntime) throw new Error("Workflow action runtime is required to record validation metadata");
-      workflowRuntime.workflowContext.metadata.set(VALIDATED_SOURCE, await workingTreeFingerprint(root));
+      const metadata = workflowRuntime.workflowContext.metadata;
+      const previous = metadata.get(TECHNOLOGY_COMMAND_EVIDENCE);
+      const evidence = Array.isArray(previous) ? previous : [];
+      metadata.set(TECHNOLOGY_COMMAND_EVIDENCE, [...evidence, { name, file, args, exitCode: result.exitCode, sourceFingerprint: await workingTreeFingerprint(root) }]);
       console.log(`${name} passed`);
       return null;
     },

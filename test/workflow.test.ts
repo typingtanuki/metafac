@@ -24,7 +24,7 @@ import { workingTreeFingerprint } from "../src/integrations/source-snapshot.js";
 import { reviewRepositoryCheck } from "../src/workflow/checks/review-repository.js";
 import { reviewApprovedCheck } from "../src/workflow/checks/review-approved.js";
 import { reviewRetryLimitCheck } from "../src/workflow/checks/review-retry-limit.js";
-import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDING_BEAD_IDS, getReviewFeedback, LAST_REVIEW_FEEDBACK, piModelKey, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, PROJECT_VALIDATION_EVIDENCE, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_SOURCE, REVIEW_APPROVED, REVIEWER_MODEL, REVIEW_RETRIES, VALIDATED_SOURCE } from "../src/workflow/metadata.js";
+import { BEAD_CLOSED, BEAD_ID, BEADS_ENABLED, COMMIT_ID, DEVELOPER_MODEL, FINDING_BEAD_IDS, getReviewFeedback, LAST_REVIEW_FEEDBACK, piModelKey, QUALITY_REVIEW_FEEDBACK, REQUEST_REVIEW_FEEDBACK, PROJECT_VALIDATION_EVIDENCE, QUALITY_REVIEW_SOURCE, REQUEST_REVIEW_SOURCE, REVIEW_APPROVED, REVIEWER_MODEL, REVIEW_RETRIES, TECHNOLOGY_COMMAND_EVIDENCE, VALIDATED_SOURCE } from "../src/workflow/metadata.js";
 import { getPiModel, selectModelAction, type PiSelection } from "../src/workflow/actions/select-model.js";
 import { selectModelStep } from "../src/workflow/steps/triage/select-model.js";
 import { readOnlyReviewSessionOptions } from "../src/workflow/actions/review-session-options.js";
@@ -471,12 +471,13 @@ test("technology command utilities invoke explicit technology commands without p
         await invokeAction(step.action!, { repositoryPath }, context);
       }
       assert.deepEqual(called, commands, technology);
-      assert.equal(typeof context.metadata.get(VALIDATED_SOURCE), "string", technology);
+      assert.equal(context.metadata.has(VALIDATED_SOURCE), false, technology);
+      assert.deepEqual((context.metadata.get(TECHNOLOGY_COMMAND_EVIDENCE) as { exitCode: number }[]).map((entry) => entry.exitCode), commands.map(() => 0));
     }
+    const failedContext = testContext();
+    await assert.rejects(async () => invokeAction(createTechnologySteps("npm", { run: async () => ({ exitCode: 1, stderr: "build broke" }) })[0]!.action!, { repositoryPath }, failedContext), /npm build failed/);
+    assert.equal(failedContext.metadata.has(VALIDATED_SOURCE), false);
   } finally { await rm(repositoryPath, { recursive: true, force: true }); }
-  const failedContext = testContext();
-  await assert.rejects(async () => invokeAction(createTechnologySteps("npm", { run: async () => ({ exitCode: 1, stderr: "build broke" }) })[0]!.action!, { repositoryPath }, failedContext), /npm build failed/);
-  assert.equal(failedContext.metadata.has(VALIDATED_SOURCE), false);
 });
 
 test("generic Gradle task step runs the requested action through the project wrapper", async () => {
@@ -495,7 +496,11 @@ test("generic Gradle task step runs the requested action through the project wra
     await invokeAction(step.action!, { repositoryPath }, context);
     assert.equal(step.name, "Gradle :app:assembleDebug");
     assert.deepEqual(called, [[process.platform === "win32" ? "gradlew.bat" : "./gradlew", [":app:assembleDebug"], repositoryPath]]);
-    assert.equal(typeof context.metadata.get(VALIDATED_SOURCE), "string");
+    assert.equal(context.metadata.has(VALIDATED_SOURCE), false);
+    const fingerprint = await workingTreeFingerprint(repositoryPath);
+    context.metadata.set(QUALITY_REVIEW_SOURCE, fingerprint);
+    context.metadata.set(REQUEST_REVIEW_SOURCE, fingerprint);
+    assert.notEqual(await invokeCheck(sourceSnapshotCurrentCheck, { repositoryPath }, context), true);
 
     const invalidStep = createGradleStep("assemble && echo unsafe", {
       run: async (file, args, cwd) => {

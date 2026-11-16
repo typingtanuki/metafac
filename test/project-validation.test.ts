@@ -9,7 +9,7 @@ import { checkProjectValidations, runProjectValidations } from "../src/integrati
 import { createProjectValidationAction } from "../src/workflow/actions/project-validation.js";
 import { checkProjectValidationRetryLimit, projectValidationsPassedCheck, projectValidationRetryLimitCheck } from "../src/workflow/checks/project-validation.js";
 import { createProjectValidationStep } from "../src/workflow/steps/code/project-validation.js";
-import { PROJECT_VALIDATION_EVIDENCE, PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RETRIES, PROJECT_VALIDATION_RESULTS } from "../src/workflow/metadata.js";
+import { PROJECT_VALIDATION_EVIDENCE, PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RETRIES, PROJECT_VALIDATION_RESULTS, VALIDATED_SOURCE } from "../src/workflow/metadata.js";
 import { runWorkflow } from "../src/workflow/runner.js";
 import type { Workflow, WorkflowContext } from "../src/workflow/types.js";
 import { createTestAction, invokeAction, invokeCheck } from "./workflow-contract-helpers.js";
@@ -68,8 +68,10 @@ test("no configured checks are an explicit failure and verification policies req
     assert.match(String(invokeCheck(projectValidationsPassedCheck, { repositoryPath: root }, emptyValidationContext)), /No project validation checks were executed/);
     const noCheckContext = context();
     noCheckContext.id = "no-checks-validation-test";
+    noCheckContext.metadata.set(VALIDATED_SOURCE, "old-validation");
     await invokeAction(createProjectValidationAction(), { repositoryPath: root }, noCheckContext);
     assert.match(String(noCheckContext.metadata.get(PROJECT_VALIDATION_FEEDBACK)), /No project validation checks were executed/);
+    assert.equal(noCheckContext.metadata.has(VALIDATED_SOURCE), false);
     const noCheckEvidence = noCheckContext.metadata.get(PROJECT_VALIDATION_EVIDENCE) as { outcome: string; checksRun: string[]; policy: { requiredChecks: string[] } }[];
     assert.equal(noCheckEvidence[0]?.outcome, "no-checks");
     assert.deepEqual(noCheckEvidence[0]?.checksRun, []);

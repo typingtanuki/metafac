@@ -65,15 +65,17 @@ export function createProjectValidationAction(runtime: ProjectValidationRuntime 
       const repositoryPath = input.repositoryPath ?? context.repositoryPath;
       if (!repositoryPath?.trim()) throw new Error("Repository path is missing");
       const workflowContext = actionRuntime.workflowContext;
+      workflowContext.metadata.delete(VALIDATED_SOURCE);
       const results = await runProjectValidations(repositoryPath, runtime, policy);
       workflowContext.metadata.set(PROJECT_VALIDATION_RESULTS, results);
-      workflowContext.metadata.set(VALIDATED_SOURCE, results.sourceFingerprint);
       const attempt = workflowContext.steps.filter((step) => step.name === "Validate project").length ||
         Number(context[PROJECT_VALIDATION_RETRIES] ?? 0) + 1;
       const failures = failedProjectValidationChecks(results, {
         qualityReviewSource: context[QUALITY_REVIEW_SOURCE],
         requestReviewSource: context[REQUEST_REVIEW_SOURCE],
       });
+      if (failures.length) workflowContext.metadata.delete(VALIDATED_SOURCE);
+      else workflowContext.metadata.set(VALIDATED_SOURCE, results.sourceFingerprint);
       if (failures.length) {
         workflowContext.metadata.set(PROJECT_VALIDATION_FEEDBACK, failures.join("; "));
         workflowContext.metadata.set(PROJECT_VALIDATION_RETRIES, Number(context[PROJECT_VALIDATION_RETRIES] ?? 0) + 1);

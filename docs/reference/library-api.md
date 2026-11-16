@@ -15,7 +15,7 @@ import { getDiskUsage } from "metafac/integrations/system-resources";
 const usage = await getDiskUsage(process.cwd());
 ```
 
-Integrations return typed data and own process/API details. Review each module's options and error behavior before invoking effects. Credential-bearing integrations use operator-controlled environment variables and documented trust boundaries.
+Integrations return typed data and own process/API details. Review each module's options and error behavior before invoking effects. Credential-bearing integrations use operator-controlled environment variables and documented trust boundaries. `runSecretCommand` injects only host-authorized, explicitly named secrets into a child environment and discards child output; it is not an agent tool or workflow Action.
 
 Workflow types, steps, actions, checks, and `runWorkflow` support caller-owned graphs when operations require explicit ordering, state, or conditional transitions. See [Compose workflows from utilities](../how-to-guides/compose-workflows.md) for a runnable graph sample and the [feature](workflows/feature-workflows.md) and [closed-bead review](workflows/review-closed-bead.md) composition samples.
 

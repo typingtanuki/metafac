@@ -11,6 +11,7 @@ export const ANDROID_MUTATION_POLICY_TIMEOUT_MS = 15_000;
 export type AndroidDeviceMutation =
   | { operation: "push-apk"; serial: string; apkPath: string; destination: string }
   | { operation: "install-apk"; serial: string; apkPath: string }
+  | { operation: "install-apks"; serial: string; apksPath: string; apksSha256: string }
   | { operation: "run-instrumentation"; serial: string; testPackage: string; runnerClass: string; testClass: string };
 export type AndroidDeviceMutationAuthorizer = (requests: readonly AndroidDeviceMutation[]) => Promise<"allow" | "deny">;
 export type AndroidDeviceRuntime = {

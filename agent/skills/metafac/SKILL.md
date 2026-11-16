@@ -27,6 +27,10 @@ For connected-device APK pushes and instrumentation tests, select exact ADB seri
 
 For APK metadata and signature evidence, use `inspectAndroidApk` or compose `createAndroidApkInspectionStep`. Select an APK inside the repository and retain the SHA-256 and manifest/signature log references. A valid `apksigner` result does not establish publisher identity; `publisherIdentity` is `not-assessed`, and signer fingerprints require an independent trust policy. Use the [APK inspection guide](../../../docs/how-to-guides/inspect-android-apk.md).
 
+## Android App Bundle operations
+
+An AAB is not directly installable. Use `buildAndroidApkSet` with an explicit device specification and host-owned signing authorizer; use `installAndroidApkSet` separately with one connected serial and the Android device-mutation authorizer. Approve exact artifact digests and signing mode before each mutation. Keystore passwords are provided only by protected file paths, never inline values. Review the [App Bundle guide](../../../docs/how-to-guides/use-android-app-bundles.md) for output collision, timeout, and partial-failure behavior.
+
 ## Maven lifecycle operations
 
 For Maven projects, use `runMavenCommand` or compose `createMavenSteps` rather than invoking Maven ad hoc. Select only the needed lifecycle operation (`build` maps to `compile`; `test`, `verify`, and `package` use their Maven goals). The operation prefers `mvnw`/`mvnw.cmd` and falls back to system Maven. Review the [Maven usage guide](../../../docs/how-to-guides/use-maven-steps.md) for timeout, output, failure, and local-code execution behavior.

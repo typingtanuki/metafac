@@ -70,3 +70,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added macOS-gated KMP Apple framework/XCFramework builds with explicit Gradle task selection, actual slice/architecture digests, and separate SwiftPM ZIP/manifest packaging with checksum validation.
 - Added JAR signature-integrity verification and native-host `jpackage` installer creation with digest-bound results, source-stability checks, and explicit separation from publisher trust and signing.
 - Added selected KMP Gradle Maven publication planning and host-authorized publishing, with separate destination/credential approval and output-discarded secret execution.
+- Added Go module-cache integrity checks and sanitized GOPRIVATE/GONOPROXY/GONOSUMDB/GOPROXY diagnostics, distinguishing cache verification from publisher identity and provenance.

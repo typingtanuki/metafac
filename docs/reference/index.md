@@ -47,6 +47,7 @@ Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `
 | code | Run Rust validations | Runs scoped Cargo check, test, format-check, and Clippy steps with structured results. | [Reference](steps/rust.md) |
 | code | Check Rust dependency policy | Runs explicitly selected cargo-deny license, source, banned-dependency, and optional RustSec advisory checks. | [Step contract](steps/cargo-deny.md), [usage guide](../how-to-guides/use-cargo-deny.md) |
 | code | Run Go validations | Runs scoped Go build, test, formatting, and vet with package patterns and build tags. | [Reference](steps/go.md) |
+| code | Check Go module integrity and privacy | Checks downloaded module-cache integrity and summarizes Go private-module/proxy configuration without exposing raw settings. | [Contract](steps/go.md#module-cache-integrity-and-privacy), [usage guide](../how-to-guides/use-go-module-integrity.md) |
 | code | Run .NET validations | Builds and tests a selected solution/project, checks formatting, and records target frameworks and test filters. | [Reference](steps/dotnet.md) |
 | code | Run KMP target tests | Runs caller-selected Gradle test tasks and reports each target as executed, skipped, or unavailable. | [Reference](steps/kmp-target-tests.md) |
 | code | Build KMP Apple artifacts | Builds selected macOS framework/XCFramework Gradle tasks, reports slice hashes, and creates a separate SwiftPM binary package. | [Step contract](steps/kmp-apple.md), [usage guide](../how-to-guides/use-kmp-apple-frameworks.md) |

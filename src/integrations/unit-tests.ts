@@ -1,5 +1,6 @@
 import { access, readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { createMavenCommand } from "./maven-commands.js";
 import { runLoggedCommand, type CommandRunResult } from "./command-output.js";
 import { fullOutputReference, processDiagnostics } from "./process-diagnostics.js";
 const MAX_TIMEOUT_MS = 300_000;
@@ -60,7 +61,11 @@ export async function runUnitTests(options: UnitTestOptions, runtime: UnitTestRu
     else { file = "node"; args = ["--test"]; }
   }
   else if (await exists(join(root, "gradlew")) || await exists(join(root, "gradlew.bat"))) { file = process.platform === "win32" ? "gradlew.bat" : "./gradlew"; args = ["test"]; }
-  else if (await exists(join(root, "pom.xml"))) { file = "mvn"; args = ["-B", "test"]; }
+  else if (await exists(join(root, "pom.xml"))) {
+    const command = await createMavenCommand("test", root);
+    file = command.file;
+    args = command.args;
+  }
   else throw new Error("JUnit tests require a Gradle wrapper or Maven project");
   const result = await (runtime.run ?? run)(file, args, root, timeout);
   if (result.timedOut) throw new Error(`Unit tests timed out${fullOutputReference(result)}`);

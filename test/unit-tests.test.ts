@@ -44,3 +44,24 @@ test("JUnit uses Gradle wrapper and invalid options fail before launching a proc
     await assert.rejects(runUnitTests({ projectPath: root, framework: "node", timeoutMs: 500 }), /timeout/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("JUnit Maven runner prefers the Maven Wrapper", async () => {
+  const root = await project();
+  try {
+    await writeFile(join(root, "pom.xml"), "<project><dependency>junit-jupiter</dependency></project>");
+    await writeFile(join(root, "mvnw"), "");
+    await writeFile(join(root, "mvnw.cmd"), "");
+    await runUnitTests({ projectPath: root, framework: "junit" }, { run: async (file, args, cwd, timeout) => {
+      assert.equal(cwd, root);
+      assert.equal(timeout, 60_000);
+      if (process.platform === "win32") {
+        assert.equal(file, process.env.ComSpec ?? "cmd.exe");
+        assert.deepEqual(args, ["/d", "/s", "/c", '"mvnw.cmd --batch-mode test"']);
+      } else {
+        assert.equal(file, "./mvnw");
+        assert.deepEqual(args, ["--batch-mode", "test"]);
+      }
+      return { exitCode: 0 };
+    } });
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

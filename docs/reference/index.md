@@ -43,6 +43,7 @@ Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `
 | code | Review request compliance | Checks whether an implementation satisfies its request. | [Reference](steps/review-request-compliance.md) |
 | code | Lighthouse audit | Optionally audits a configured web application. | [Reference](steps/lighthouse-audit.md) |
 | code | Run Gradle tests | Runs Gradle tests with bounded console output and a retained full log. | [Reference](steps/run-gradle-tests.md) |
+| code | Run Maven lifecycle operations | Runs Maven compile, test, verify, or package goals through the project wrapper when available. | [Step contract](steps/maven.md), [usage guide](../how-to-guides/use-maven-steps.md) |
 | code | Run Rust validations | Runs scoped Cargo check, test, format-check, and Clippy steps with structured results. | [Reference](steps/rust.md) |
 | code | Run Go validations | Runs scoped Go build, test, formatting, and vet with package patterns and build tags. | [Reference](steps/go.md) |
 | code | Run .NET validations | Builds and tests a selected solution/project, checks formatting, and records target frameworks and test filters. | [Reference](steps/dotnet.md) |
@@ -65,6 +66,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 | Category | Adapters | Purpose | Reference |
 | --- | --- | --- | --- |
 | code | Gradle-test, compiler, linter, unit-test, project-validation steps | Run Gradle tests with bounded console output and a retained full log; compose direct verification operations. | [Gradle tests](steps/run-gradle-tests.md), [compiler](../how-to-guides/use-compiler-steps.md), [linter](../how-to-guides/use-linter-steps.md), [unit test](../how-to-guides/use-unit-test-steps.md); [project validation adapter](../../src/workflow/steps/code/project-validation.ts). |
+| code | Maven lifecycle steps | Compose Maven compile, test, verify, and package operations with bounded logs and workflow results. | [Step contract](steps/maven.md), [usage guide](../how-to-guides/use-maven-steps.md). |
 | code | Node package manager steps | Create caller-owned test, build, and lint steps for `npm`, `pnpm`, `yarn`, or `bun`. | [Usage guide](../how-to-guides/use-node-package-manager-steps.md); [direct API](../../src/integrations/node-package-manager.ts). |
 | code | Technology command and static-analysis step factories | Create caller-owned steps for explicit build/test commands, arbitrary Gradle tasks, or an analyzer. | [Technology command contract](technology-commands.md), [static analysis](../how-to-guides/use-static-analysis.md). |
 | code | KMP Android APK steps | Build with an explicit Gradle task and push only to selected ADB serials after host authorization; installation is separately requested. | [KMP Android contract](technology-commands.md#kmp-android-apk-steps). |
@@ -88,6 +90,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Linters](../how-to-guides/use-linter-steps.md)
 - [Unit tests](../how-to-guides/use-unit-test-steps.md)
 - [Run Gradle tests with bounded output](../how-to-guides/use-gradle-test-step.md)
+- [Run Maven lifecycle operations](../how-to-guides/use-maven-steps.md)
 - [Verify Gradle dependencies against reviewed metadata](../how-to-guides/use-gradle-dependency-verification.md)
 - [Inspect Gradle Wrapper and JVM requirements](../how-to-guides/inspect-gradle-environment.md)
 - [Run Kotlin static analysis with structured findings](../how-to-guides/use-kotlin-analysis.md)

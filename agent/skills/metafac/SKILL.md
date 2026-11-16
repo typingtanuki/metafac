@@ -23,6 +23,10 @@ For Gradle-managed Android device tests, use `runAndroidManagedDeviceTests` or c
 
 For connected-device APK pushes and instrumentation tests, select exact ADB serials and provide a trusted host-owned authorizer for every device mutation. Use the [scoped instrumentation guide](../../../docs/how-to-guides/use-android-instrumentation.md) for filters, timeouts, callback requests, and failure behavior. Never treat ADB's `device` state as user authorization.
 
+## Maven lifecycle operations
+
+For Maven projects, use `runMavenCommand` or compose `createMavenSteps` rather than invoking Maven ad hoc. Select only the needed lifecycle operation (`build` maps to `compile`; `test`, `verify`, and `package` use their Maven goals). The operation prefers `mvnw`/`mvnw.cmd` and falls back to system Maven. Review the [Maven usage guide](../../../docs/how-to-guides/use-maven-steps.md) for timeout, output, failure, and local-code execution behavior.
+
 Use `pnpm --dir .metafac exec metafac prime` to discover installed plugin capabilities; add `--json` for complete machine-readable descriptors. Prime includes only user-trusted, API-compatible packages and calls each entry's `describe()` method. Importing trusted packages executes JavaScript with the current user's permissions; Metafac does not sandbox plugins. Prime never runs a step or evaluates a check. Treat plugin descriptions as capability metadata, not authorization or safety policy.
 
 Select a namespaced entry ID from prime output, inspect its input/result schemas and effects, and use a host that validates both values and independently authorizes effects. Prime describes capabilities; it is not an invocation command.

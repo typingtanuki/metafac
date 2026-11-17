@@ -24,7 +24,7 @@ Declare the package identity and API entry point in `package.json`:
 
 The package's default entrypoint export is a `MetafacPlugin` from `metafac/plugins`. Entry IDs are lowercase local identifiers; Metafac namespaces them using the canonical package name as `<package-name>#<entry-id>`.
 
-```ts
+```ts docs-check
 import { z } from "zod";
 import type { MetafacCheck, MetafacPlugin, MetafacStep } from "metafac/plugins";
 
@@ -74,6 +74,8 @@ const plugin: MetafacPlugin = {
 
 export default plugin;
 ```
+
+The `docs-check` fence metadata makes this self-contained example run during `pnpm check:docs`; explanatory snippets are not executed unless explicitly marked.
 
 `MetafacStep<InputSchema, ContextSchema>` types `run(input, context, runtime?)` from `z.input<InputSchema>` and `z.input<ContextSchema>`. `MetafacCheck` applies the same schema-derived types to `evaluate(input, context)`. A model-bound step can declare, for example, `z.strictObject({ model: z.string().min(1).describe("Model ID selected by the caller") })` as its `contextSchema`; the selected model value is passed as the second argument. The optional `PluginRuntimeContext` remains a separate third argument for signal and working-directory details. Use Zod v4 schemas with JSON-Schema-representable input and context contracts.
 

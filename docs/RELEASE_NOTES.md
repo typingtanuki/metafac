@@ -86,3 +86,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added Syft-backed SPDX and CycloneDX SBOM generation for explicit source directories, packages, binaries, and immutable container images, with generator version, scope, and digest evidence.
 - Added a caller-owned GitHub Actions release sample with immutable action pins, least-privilege job permissions, and an explicitly approved protected-environment promotion gate.
 - Added host-authorized Cosign signing and verification for package/blob files and digest-pinned container images, with exact keyless identity/issuer checks and bounded failure handling.
+- Added host-authorized Kubernetes Deployment updates for explicit digest-pinned images, with resource-version preconditions and read-after-write readiness inspection.

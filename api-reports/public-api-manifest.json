@@ -122,6 +122,10 @@
       "alias": "api_integrations_kotlin_analysis_777a9ca0"
     },
     {
+      "subpath": "./integrations/kubernetes-deployment",
+      "alias": "api_integrations_kubernetes_deployment_f4099285"
+    },
+    {
       "subpath": "./integrations/lighthouse",
       "alias": "api_integrations_lighthouse_c5ede3c5"
     },

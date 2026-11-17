@@ -981,6 +981,24 @@ declare namespace api_integrations_kotlin_analysis_777a9ca0 {
     }
 }
 
+declare namespace api_integrations_kubernetes_deployment_f4099285 {
+    export {
+        inspectKubernetesDeployment,
+        deployKubernetesImage,
+        DEFAULT_KUBERNETES_DEPLOYMENT_TIMEOUT_MS,
+        MAX_KUBERNETES_DEPLOYMENT_TIMEOUT_MS,
+        KubernetesDeploymentTarget,
+        KubernetesDeploymentOptions,
+        KubernetesDeploymentState,
+        KubernetesDeploymentCommandResult,
+        KubernetesDeploymentRuntime,
+        KubernetesDeploymentAuthorizationRequest,
+        KubernetesDeploymentAuthorizationDecision,
+        KubernetesDeploymentAuthorizer,
+        KubernetesDeploymentResult
+    }
+}
+
 declare namespace api_integrations_lighthouse_c5ede3c5 {
     export {
         runConfiguredLighthouse,
@@ -3365,7 +3383,13 @@ const DEFAULT_INSTRUMENTATION_TIMEOUT_MS = 300000;
 const DEFAULT_JAVA_ARTIFACT_TIMEOUT_MS = 300000;
 
 // @public (undocumented)
+const DEFAULT_KUBERNETES_DEPLOYMENT_TIMEOUT_MS = 300000;
+
+// @public (undocumented)
 const DEFAULT_SLSA_PROVENANCE_TIMEOUT_MS = 300000;
+
+// @public
+function deployKubernetesImage(options: KubernetesDeploymentOptions, authorize: KubernetesDeploymentAuthorizer, runtime?: KubernetesDeploymentRuntime): Promise<KubernetesDeploymentResult>;
 
 // @public (undocumented)
 function detectCompiler(projectPath: string): Promise<CompilerTool>;
@@ -4563,6 +4587,9 @@ function inspectGradleEnvironment(projectPath: string, options?: {
 }): Promise<GradleEnvironmentReport>;
 
 // @public
+function inspectKubernetesDeployment(options: Pick<KubernetesDeploymentOptions, "kubeconfigPath" | "target" | "timeoutMs">, runtime?: KubernetesDeploymentRuntime): Promise<KubernetesDeploymentState>;
+
+// @public
 function installAndroidApkSet(options: AndroidApkSetInstallOptions, authorize: AndroidDeviceMutationAuthorizer, runtime?: AndroidApkSetRuntime, deviceRuntime?: AndroidDeviceRuntime): Promise<AndroidApkSetInstallResult>;
 
 // @public (undocumented)
@@ -4867,6 +4894,86 @@ type KotlinAnalysisRuntime = {
 type KotlinAnalysisTool = "detekt" | "ktlint" | "gradle-task";
 
 // @public (undocumented)
+type KubernetesDeploymentAuthorizationDecision = Readonly<{
+    decision: "denied";
+}> | Readonly<{
+    decision: "approved";
+    candidateSha256: string;
+    approvalId: string;
+    approvedBy: string;
+    approvedAt: string;
+}>;
+
+// @public (undocumented)
+type KubernetesDeploymentAuthorizationRequest = Readonly<{
+    operation: "deploy-kubernetes-image";
+    target: KubernetesDeploymentTarget;
+    image: string;
+    artifactDigest: string;
+    currentImage: string;
+    currentGeneration: number;
+    candidateSha256: string;
+}>;
+
+// @public (undocumented)
+type KubernetesDeploymentAuthorizer = (request: KubernetesDeploymentAuthorizationRequest) => Promise<KubernetesDeploymentAuthorizationDecision>;
+
+// @public (undocumented)
+type KubernetesDeploymentCommandResult = Readonly<{
+    exitCode: number | null;
+    stdout?: string;
+    timedOut?: boolean;
+    launchErrorCode?: string;
+    commandError?: boolean;
+}>;
+
+// @public (undocumented)
+type KubernetesDeploymentOptions = Readonly<{
+    kubeconfigPath: string;
+    target: KubernetesDeploymentTarget;
+    image: string;
+    timeoutMs?: number;
+}>;
+
+// @public (undocumented)
+type KubernetesDeploymentResult = Readonly<{
+    outcome: "deployed" | "already-current" | "denied" | "failed" | "unknown";
+    target: KubernetesDeploymentTarget;
+    image: string;
+    artifactDigest: string;
+    state?: KubernetesDeploymentState;
+    approvalId?: string;
+    summary: string;
+}>;
+
+// @public (undocumented)
+type KubernetesDeploymentRuntime = Readonly<{
+    run?: (args: readonly string[], timeoutMs: number) => Promise<KubernetesDeploymentCommandResult>;
+}>;
+
+// @public (undocumented)
+type KubernetesDeploymentState = Readonly<{
+    target: KubernetesDeploymentTarget;
+    image: string;
+    resourceVersion: string;
+    generation: number;
+    observedGeneration: number;
+    replicas: number;
+    updatedReplicas: number;
+    readyReplicas: number;
+    availableReplicas: number;
+    ready: boolean;
+}>;
+
+// @public (undocumented)
+type KubernetesDeploymentTarget = Readonly<{
+    context: string;
+    namespace: string;
+    deployment: string;
+    container: string;
+}>;
+
+// @public (undocumented)
 const LAST_REVIEW_FEEDBACK = "lastReviewFeedback";
 
 // @public (undocumented)
@@ -5044,6 +5151,9 @@ const MAX_JAVA_ARTIFACT_TIMEOUT_MS = 300000;
 
 // @public (undocumented)
 const MAX_KMP_PUBLICATION_TIMEOUT_MS = 300000;
+
+// @public (undocumented)
+const MAX_KUBERNETES_DEPLOYMENT_TIMEOUT_MS = 300000;
 
 // @public (undocumented)
 const MAX_MAVEN_TIMEOUT_MS = 300000;

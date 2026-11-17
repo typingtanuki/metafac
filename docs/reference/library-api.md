@@ -18,6 +18,7 @@ const usage = await getDiskUsage(process.cwd());
 Integrations return typed data and own process/API details. Review each module's options and error behavior before invoking effects. Credential-bearing integrations use operator-controlled environment variables and documented trust boundaries. `runSecretCommand` injects only host-authorized, explicitly named secrets into a child environment and discards child output; it is not an agent tool or workflow Action.
 
 Workflow types, steps, actions, checks, and `runWorkflow` support caller-owned graphs when operations require explicit ordering, state, or conditional transitions. See [Compose workflows from utilities](../how-to-guides/compose-workflows.md) for a runnable graph sample and the [feature](workflows/feature-workflows.md) and [closed-bead review](workflows/review-closed-bead.md) composition samples.
+Action failures may use `AgentFailureError` from `metafac/integrations/process-diagnostics` with `test-failure`, `tool-not-found`, `timeout`, `malformed-output`, or `authorization-denied`. The workflow runner preserves that classification on `step.failed` events and persisted step records; command diagnostics retain their bounded, redacted excerpt and full-log reference.
 
 Plugin steps/checks are regular TypeScript operations with serializable inputs and structured results; their optional workflow adapters do not own the underlying behavior. See the [plugin API reference](plugin-api.md).
 

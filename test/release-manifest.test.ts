@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
+import { AgentFailureError } from "../src/integrations/process-diagnostics.js";
 import {
 	createReleaseManifest,
 	promoteReleaseManifest,
@@ -290,6 +291,37 @@ test("release promotion step records a digest-mismatch outcome and fails closed"
 			outcome: string;
 		}[];
 		assert.equal(results[0]?.outcome, "unknown");
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
+test("release approval denial carries a typed authorization failure", async () => {
+	const { root, input } = await fixture();
+	try {
+		let promotions = 0;
+		const step = createReleasePromotionStep(
+			async () => ({ decision: "denied" }),
+			async () => {
+				promotions++;
+				return { outcome: "failed" };
+			},
+			signatureRuntime,
+		);
+		const workflowContext = context();
+		const action = step.action;
+		assert.ok(action);
+		await assert.rejects(
+			Promise.resolve(invokeAction(action, input, workflowContext)),
+			(error) =>
+				error instanceof AgentFailureError &&
+				error.failureKind === "authorization-denied",
+		);
+		assert.equal(promotions, 0);
+		const results = workflowContext.metadata.get(RELEASE_PROMOTION_RESULTS) as {
+			outcome: string;
+		}[];
+		assert.equal(results[0]?.outcome, "denied");
 	} finally {
 		await rm(root, { recursive: true, force: true });
 	}

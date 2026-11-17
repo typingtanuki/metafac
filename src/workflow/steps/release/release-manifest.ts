@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ArtifactSignatureRuntime } from "../../../integrations/artifact-signatures.js";
+import { AgentFailureError } from "../../../integrations/process-diagnostics.js";
 import {
 	createReleaseManifest,
 	promoteReleaseManifest,
@@ -149,10 +150,12 @@ export function createReleasePromotionStep(
 				...(Array.isArray(previous) ? previous : []),
 				result,
 			]);
-			if (result.outcome !== "succeeded")
-				throw new Error(
-					`Release promotion ${result.outcome}: ${result.summary}`,
-				);
+			if (result.outcome !== "succeeded") {
+				const message = `Release promotion ${result.outcome}: ${result.summary}`;
+				throw result.outcome === "denied"
+					? new AgentFailureError("authorization-denied", message)
+					: new Error(message);
+			}
 			return null;
 		},
 	};

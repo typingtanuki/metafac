@@ -888,6 +888,18 @@ declare namespace api_integrations_go_vulncheck_2d7c86ef {
     }
 }
 
+declare namespace api_integrations_gradle_build_diagnostics_1403df02 {
+    export {
+        inspectGradleBuildDiagnostics,
+        GradleBuildDiagnosticsGitRunner,
+        GradleLockfileState,
+        GradleBuildCacheHintKind,
+        GradleBuildCacheHint,
+        GradleBuildDiagnostics,
+        GradleBuildDiagnosticsOptions
+    }
+}
+
 declare namespace api_integrations_gradle_dependency_verification_97c4bc73 {
     export {
         runGradleDependencyVerification,
@@ -3987,6 +3999,12 @@ type GitHubReviewComments = {
 };
 
 // @public (undocumented)
+type GitRunnerOptions = Readonly<{
+    timeoutMs: number;
+    maxOutputBytes: number;
+}>;
+
+// @public (undocumented)
 type GitWorkflowOperations = ReturnType<typeof createGitWorkflowOperations>;
 
 // @public (undocumented)
@@ -4217,6 +4235,42 @@ type GoVulnerabilityFinding = {
 };
 
 // @public (undocumented)
+type GradleBuildCacheHint = Readonly<{
+    kind: GradleBuildCacheHintKind;
+    path: string;
+    line: number;
+}>;
+
+// @public (undocumented)
+type GradleBuildCacheHintKind = "dependency-locking-enabled" | "dependency-locking-without-lockfiles" | "gradle-caching-enabled" | "gradle-caching-disabled" | "build-cache-block" | "remote-cache-block" | "remote-cache-push-enabled" | "remote-cache-push-disabled" | "remote-cache-untrusted-tls-enabled" | "remote-cache-credentials-block";
+
+// @public (undocumented)
+type GradleBuildDiagnostics = Readonly<{
+    projectPath: string;
+    lockfiles: Readonly<{
+        drift: "detected" | "not-detected";
+        files: readonly GradleLockfileState[];
+        scanComplete: boolean;
+    }>;
+    buildCache: Readonly<{
+        hints: readonly GradleBuildCacheHint[];
+        scanComplete: boolean;
+        configuration: "static-hints-only";
+        trust: "not-assessed";
+        writeAuthorization: "not-assessed";
+        cacheHitCorrectness: "not-assessed";
+    }>;
+}>;
+
+// @public (undocumented)
+type GradleBuildDiagnosticsGitRunner = (repositoryPath: string, args: readonly string[], options: GitRunnerOptions) => Promise<string>;
+
+// @public (undocumented)
+type GradleBuildDiagnosticsOptions = Readonly<{
+    runGit?: GradleBuildDiagnosticsGitRunner;
+}>;
+
+// @public (undocumented)
 type GradleDependencyVerificationOptions = {
     projectPath: string;
     task: string;
@@ -4285,6 +4339,13 @@ type GradleEnvironmentReport = {
 type GradleEnvironmentRunner = (file: string, args: string[], options: HostCommandOptions) => Promise<{
     stdout: string;
     stderr?: string;
+}>;
+
+// @public (undocumented)
+type GradleLockfileState = Readonly<{
+    path: string;
+    state: "clean" | "modified" | "untracked" | "ignored" | "deleted";
+    gitStatus?: string;
 }>;
 
 // @public (undocumented)
@@ -4626,6 +4687,9 @@ function inspectGoModulePrivacy(options: {
     workspacePath?: string;
     timeoutMs?: number;
 }, runtime?: GoModuleRuntime): Promise<GoModulePrivacyResult>;
+
+// @public
+function inspectGradleBuildDiagnostics(projectPath: string, options?: GradleBuildDiagnosticsOptions): Promise<GradleBuildDiagnostics>;
 
 // @public (undocumented)
 function inspectGradleEnvironment(projectPath: string, options?: {

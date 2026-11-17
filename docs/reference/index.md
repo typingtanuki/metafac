@@ -125,6 +125,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Run Maven lifecycle operations](../how-to-guides/use-maven-steps.md)
 - [Verify Gradle dependencies against reviewed metadata](../how-to-guides/use-gradle-dependency-verification.md)
 - [Inspect Gradle Wrapper and JVM requirements](../how-to-guides/inspect-gradle-environment.md)
+- [Inspect Gradle lockfile drift and build-cache configuration](../how-to-guides/inspect-gradle-build-diagnostics.md)
 - [Run Kotlin static analysis with structured findings](../how-to-guides/use-kotlin-analysis.md)
 - [Run Android Gradle managed-device tests](../how-to-guides/use-android-managed-devices.md)
 - [Run scoped Android instrumentation tests](../how-to-guides/use-android-instrumentation.md)

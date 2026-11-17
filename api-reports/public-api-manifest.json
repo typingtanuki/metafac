@@ -86,6 +86,10 @@
       "alias": "api_integrations_go_vulncheck_2d7c86ef"
     },
     {
+      "subpath": "./integrations/gradle-build-diagnostics",
+      "alias": "api_integrations_gradle_build_diagnostics_1403df02"
+    },
+    {
       "subpath": "./integrations/gradle-dependency-verification",
       "alias": "api_integrations_gradle_dependency_verification_97c4bc73"
     },

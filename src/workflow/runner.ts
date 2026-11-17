@@ -18,6 +18,7 @@ import type {
 	WorkflowContext,
 	WorkflowRunEvent,
 	WorkflowRunOptions,
+	WorkflowRunEventContext,
 } from "./types.js";
 
 function renderWorkflowEvent(event: WorkflowRunEvent): void {
@@ -79,6 +80,147 @@ function throwIfCancelled(signal?: AbortSignal): void {
 
 function metadataValues(context: WorkflowContext): Record<string, unknown> {
 	return Object.fromEntries(context.metadata);
+}
+
+const MAX_EVENT_CONTEXT_ITEMS = 20;
+const MAX_EVENT_CONTEXT_TEXT_LENGTH = 200;
+
+function snapshotWorkflowRunEventContext(
+	eventContext: WorkflowRunEventContext | undefined,
+): WorkflowRunEventContext | undefined {
+	if (eventContext === undefined) return undefined;
+	if (
+		!eventContext ||
+		typeof eventContext !== "object" ||
+		Array.isArray(eventContext)
+	) {
+		throw new Error("Workflow event context must be an object");
+	}
+
+	const text = (value: unknown, label: string): string => {
+		if (
+			typeof value !== "string" ||
+			!value.trim() ||
+			value.length > MAX_EVENT_CONTEXT_TEXT_LENGTH
+		) {
+			throw new Error(`Workflow event context ${label} is invalid`);
+		}
+		return value;
+	};
+	const textList = (
+		value: unknown,
+		label: string,
+	): readonly string[] | undefined => {
+		if (value === undefined) return undefined;
+		if (
+			!Array.isArray(value) ||
+			value.length > MAX_EVENT_CONTEXT_ITEMS
+		) {
+			throw new Error(`Workflow event context ${label} is invalid`);
+		}
+		return Object.freeze(value.map((item) => text(item, label)));
+	};
+
+	let toolVersions: Readonly<Record<string, string>> | undefined;
+	if (eventContext.toolVersions !== undefined) {
+		if (
+			!eventContext.toolVersions ||
+			typeof eventContext.toolVersions !== "object" ||
+			Array.isArray(eventContext.toolVersions)
+		) {
+			throw new Error("Workflow event context toolVersions is invalid");
+		}
+		const entries = Object.entries(eventContext.toolVersions);
+		if (entries.length > MAX_EVENT_CONTEXT_ITEMS) {
+			throw new Error("Workflow event context toolVersions is invalid");
+		}
+		toolVersions = Object.freeze(
+			Object.fromEntries(
+				entries.map(([tool, version]) => [
+					text(tool, "toolVersions key"),
+					text(version, "toolVersions value"),
+				]),
+			),
+		);
+	}
+
+	let authorizationDecisions:
+		| WorkflowRunEventContext["authorizationDecisions"]
+		| undefined;
+	if (eventContext.authorizationDecisions !== undefined) {
+		if (
+			!Array.isArray(eventContext.authorizationDecisions) ||
+			eventContext.authorizationDecisions.length >
+				MAX_EVENT_CONTEXT_ITEMS
+		) {
+			throw new Error(
+				"Workflow event context authorizationDecisions is invalid",
+			);
+		}
+		authorizationDecisions = Object.freeze(
+			eventContext.authorizationDecisions.map((decision) => {
+				if (!decision || typeof decision !== "object") {
+					throw new Error(
+						"Workflow event context authorization decision is invalid",
+					);
+				}
+				if (
+					decision.decision !== "allow" &&
+					decision.decision !== "deny" &&
+					decision.decision !== "unknown"
+				) {
+					throw new Error(
+						"Workflow event context authorization decision is invalid",
+					);
+				}
+				return Object.freeze({
+					operation: text(
+						decision.operation,
+						"authorization operation",
+					),
+					decision: decision.decision,
+					...(decision.referenceId !== undefined
+						? {
+								referenceId: text(
+									decision.referenceId,
+									"authorization referenceId",
+								),
+							}
+						: {}),
+				});
+			}),
+		);
+	}
+
+	const correlationId =
+		eventContext.correlationId === undefined
+			? undefined
+			: text(eventContext.correlationId, "correlationId");
+	const origin =
+		eventContext.origin === undefined
+			? undefined
+			: text(eventContext.origin, "origin");
+	const artifactIds = textList(eventContext.artifactIds, "artifactIds");
+	const redactedFields = textList(
+		eventContext.redactedFields,
+		"redactedFields",
+	);
+	const redactionPolicy =
+		eventContext.redactionPolicy === undefined
+			? undefined
+			: text(eventContext.redactionPolicy, "redactionPolicy");
+
+	return Object.freeze({
+		...(correlationId ? { correlationId } : {}),
+		...(origin ? { origin } : {}),
+		...(toolVersions ? { toolVersions } : {}),
+		...(authorizationDecisions
+			? { authorizationDecisions }
+			: {}),
+		...(artifactIds ? { artifactIds } : {}),
+		...(redactedFields ? { redactedFields } : {}),
+		...(redactionPolicy ? { redactionPolicy } : {}),
+	});
 }
 
 function validateOperationSchema(
@@ -271,9 +413,16 @@ export async function runWorkflow<T extends object>(
 	let currentStepName: string | undefined;
 	let lastStepName: string | undefined;
 	let previousToLastStep: string | undefined;
+	const eventContext = snapshotWorkflowRunEventContext(
+		runOptions.eventContext,
+	);
 	const emit = (event: WorkflowRunEvent) => {
-		runOptions.onEvent?.(event);
-		if (runOptions.output !== "silent") renderWorkflowEvent(event);
+		const emittedEvent = eventContext
+			? Object.freeze({ ...event, eventContext })
+			: event;
+		runOptions.onEvent?.(emittedEvent);
+		if (runOptions.output !== "silent")
+			renderWorkflowEvent(emittedEvent);
 	};
 
 	const persist = async () => {

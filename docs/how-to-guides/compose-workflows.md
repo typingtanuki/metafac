@@ -45,6 +45,17 @@ Workflow `Action` and `Check` declarations use the self-describing executable co
 ```ts
 await runWorkflow(workflow, { diskPath: process.cwd(), minimumAvailableBytes: 1 }, {
   output: "silent",
+  eventContext: {
+    correlationId: "trace-123",
+    origin: "ci",
+    toolVersions: { gradle: "8.14" },
+    authorizationDecisions: [
+      { operation: "deploy staging", decision: "allow", referenceId: "approval-9" },
+    ],
+    artifactIds: ["sha256:abc123"],
+    redactedFields: ["authorization.token"],
+    redactionPolicy: "ci-log-v1",
+  },
   onEvent(event) {
     process.stdout.write(`${JSON.stringify(event)}\n`);
   },
@@ -52,6 +63,8 @@ await runWorkflow(workflow, { diskPath: process.cwd(), minimumAvailableBytes: 1 
 ```
 
 The default `output: "console"` preserves the existing human-readable progress display. Action code may still write to the console independently. Event callback exceptions propagate through the runner, and failure text may contain subprocess diagnostics; redact it before sending events to external systems.
+
+`eventContext` is optional run-scoped caller metadata copied onto each emitted event. It supports a correlation ID, origin label, tool-version map, scoped authorization-decision records, artifact IDs, and redaction field/policy labels. Values are bounded and snapshotted; they are not validated against external systems. A recorded `allow` is a caller claim, not a permission grant. Context is not persisted in workflow history, signed, or made tamper-evident; never put secrets or personal data in it.
 
 To reduce retained events to diagnostic status and evidence without treating them as permission, use [`projectWorkflowStatus`](project-workflow-status.md).
 

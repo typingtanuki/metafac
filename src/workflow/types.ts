@@ -18,7 +18,21 @@ export type WorkflowRunStatus =
 	| "succeeded"
 	| "failed"
 	| "cancelled";
-export type WorkflowRunEvent =
+export type WorkflowRunEventContext = Readonly<{
+	correlationId?: string;
+	origin?: string;
+	toolVersions?: Readonly<Record<string, string>>;
+	authorizationDecisions?: readonly Readonly<{
+		operation: string;
+		decision: "allow" | "deny" | "unknown";
+		referenceId?: string;
+	}>[];
+	artifactIds?: readonly string[];
+	redactedFields?: readonly string[];
+	redactionPolicy?: string;
+}>;
+
+type WorkflowRunEventDetails =
 	| { type: "workflow.started"; runId: string; workflowName: string }
 	| {
 			type: "workflow.progress";
@@ -96,11 +110,16 @@ export type WorkflowRunEvent =
 			error: string;
 	  };
 
+export type WorkflowRunEvent = WorkflowRunEventDetails & {
+	eventContext?: WorkflowRunEventContext;
+};
+
 export type WorkflowPersistenceFailurePolicy = "best-effort" | "required";
 
 export type WorkflowRunOptions = {
 	output?: "console" | "silent";
 	onEvent?: (event: WorkflowRunEvent) => void;
+	eventContext?: WorkflowRunEventContext;
 	signal?: AbortSignal;
 	persistenceFailurePolicy?: WorkflowPersistenceFailurePolicy;
 };

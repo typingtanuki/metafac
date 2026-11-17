@@ -2137,6 +2137,7 @@ declare namespace api_workflow_types_14023905 {
         WorkflowMetadata,
         StepRunStatus,
         WorkflowRunStatus,
+        WorkflowRunEventContext,
         WorkflowRunEvent,
         WorkflowPersistenceFailurePolicy,
         WorkflowRunOptions,
@@ -7107,7 +7108,27 @@ type WorkflowMetadata = Map<string, unknown>;
 type WorkflowPersistenceFailurePolicy = "best-effort" | "required";
 
 // @public (undocumented)
-type WorkflowRunEvent = {
+type WorkflowRunEvent = WorkflowRunEventDetails & {
+    eventContext?: WorkflowRunEventContext;
+};
+
+// @public (undocumented)
+type WorkflowRunEventContext = Readonly<{
+    correlationId?: string;
+    origin?: string;
+    toolVersions?: Readonly<Record<string, string>>;
+    authorizationDecisions?: readonly Readonly<{
+        operation: string;
+        decision: "allow" | "deny" | "unknown";
+        referenceId?: string;
+    }>[];
+    artifactIds?: readonly string[];
+    redactedFields?: readonly string[];
+    redactionPolicy?: string;
+}>;
+
+// @public (undocumented)
+type WorkflowRunEventDetails = {
     type: "workflow.started";
     runId: string;
     workflowName: string;
@@ -7195,6 +7216,7 @@ type WorkflowRunLookup = {
 type WorkflowRunOptions = {
     output?: "console" | "silent";
     onEvent?: (event: WorkflowRunEvent) => void;
+    eventContext?: WorkflowRunEventContext;
     signal?: AbortSignal;
     persistenceFailurePolicy?: WorkflowPersistenceFailurePolicy;
 };

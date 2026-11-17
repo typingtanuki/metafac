@@ -22,7 +22,9 @@ The runner now creates a persistent `WorkflowContext` with run identity, timesta
 
 Run files are bounded, per-user diagnostic snapshots, not an audit ledger, event log, artifact store, or resumable execution record. `PersistedWorkflowRun` is the JSON record contract. It retains run identity and outcome, timestamps, step attempt statuses/errors, the workflow-definition fingerprint, the selected persistence policy, and an allowlisted metadata subset.
 
-- **Workflow/source identity:** the workflow fingerprint identifies the graph shape. Review and validation actions may record source fingerprints and whether the source remained stable; they do not pin every dependency, tool version, or external system state.
+`runWorkflow` may attach caller-supplied `eventContext` to transient `WorkflowRunEvent` values. This context is not written to run files and does not add audit-ledger, signature, or tamper-evidence guarantees.
+
+- **Workflow/source identity:** the fingerprint identifies graph shape. Persisted snapshots do not pin dependencies, tool versions, or external system state; callers may report tool versions on transient events.
 - **Inputs and outputs:** raw workflow inputs and arbitrary step outputs are not persisted. Only explicitly allowlisted metadata survives, including selected Beads/task-tracker/commit references, model provider/model identifiers, review outcomes, and validation evidence.
 - **Authorization and outcome:** recorded review decisions describe the supported review stages, not a general operator authorization. Workflow and step statuses describe the latest observed result, not proof that every external side effect completed exactly once.
 - **Secrets and retention:** prompts, model runtime objects, reviewer feedback, arbitrary metadata, and credentials are excluded; diagnostic errors are redacted and truncated. The local store retains at most 100 runs.

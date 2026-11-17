@@ -22,6 +22,8 @@ Action failures may use `AgentFailureError` from `metafac/integrations/process-d
 
 `projectWorkflowStatus` in `metafac/workflow/presentation` reduces one event stream to diagnostic state and evidence. It never grants permission to retry or mutate; see the [workflow status projection guide](../how-to-guides/project-workflow-status.md).
 
+`runWorkflow` accepts an optional `eventContext` in `WorkflowRunOptions`; the immutable context is copied onto emitted `WorkflowRunEvent` values. It can carry correlation/origin labels, tool versions, authorization-decision records, artifact IDs, and redaction labels. These are caller-provided context only, not proof, authorization, or persisted audit history.
+
 Plugin steps/checks are regular TypeScript operations with serializable inputs and structured results; their optional workflow adapters do not own the underlying behavior. See the [plugin API reference](plugin-api.md).
 
 A direct integration call is preferable when sequencing adds no useful behavior. Graphs are never selected or executed automatically.

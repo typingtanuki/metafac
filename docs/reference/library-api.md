@@ -24,6 +24,8 @@ Action failures may use `AgentFailureError` from `metafac/integrations/process-d
 
 `runWorkflow` accepts an optional `eventContext` in `WorkflowRunOptions`; the immutable context is copied onto emitted `WorkflowRunEvent` values. It can carry correlation/origin labels, tool versions, authorization-decision records, artifact IDs, and redaction labels. These are caller-provided context only, not proof, authorization, or persisted audit history.
 
+`metafac/integrations/performance-budgets` compares explicit benchmark/resource metrics and measures repository-contained artifact sizes. Android Macrobenchmark reports are parsed by explicit benchmark and metric selectors; host, toolchain, and device variance is returned for caller policy. The API does not run benchmarks or make environment differences pass/fail decisions; see the [budget guide](../how-to-guides/use-performance-budgets.md).
+
 Plugin steps/checks are regular TypeScript operations with serializable inputs and structured results; their optional workflow adapters do not own the underlying behavior. See the [plugin API reference](plugin-api.md).
 
 A direct integration call is preferable when sequencing adds no useful behavior. Graphs are never selected or executed automatically.

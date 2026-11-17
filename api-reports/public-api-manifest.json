@@ -154,6 +154,10 @@
       "alias": "api_integrations_nuget_restore_2ac7b9ef"
     },
     {
+      "subpath": "./integrations/performance-budgets",
+      "alias": "api_integrations_performance_budgets_9a417cc1"
+    },
+    {
       "subpath": "./integrations/process-diagnostics",
       "alias": "api_integrations_process_diagnostics_33635b79"
     },

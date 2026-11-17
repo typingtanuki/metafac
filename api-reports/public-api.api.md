@@ -587,6 +587,16 @@ type AndroidInstrumentationResult = {
 };
 
 // @public (undocumented)
+type AndroidMacrobenchmarkBudgetOptions = Readonly<{
+    repositoryPath: string;
+    reportPath: string;
+    benchmarkName: string;
+    benchmarkClass?: string;
+    baseline: PerformanceBudgetBaseline;
+    toolVersions?: Readonly<Record<string, string>>;
+}>;
+
+// @public (undocumented)
 type AndroidManagedDeviceOptions = {
     repositoryPath: string;
     devices: readonly ManagedAndroidDevice[];
@@ -1074,6 +1084,20 @@ declare namespace api_integrations_nuget_restore_2ac7b9ef {
         NugetRestoreOptions,
         NugetRestoreRuntime,
         NugetRestoreResult
+    }
+}
+
+declare namespace api_integrations_performance_budgets_9a417cc1 {
+    export {
+        comparePerformanceBudget,
+        checkArtifactSizeBudget,
+        checkAndroidMacrobenchmarkBudget,
+        PerformanceBudgetBaseline,
+        PerformanceBudgetMeasurement,
+        PerformanceBudgetSource,
+        PerformanceBudgetResult,
+        ArtifactSizeBudgetOptions,
+        AndroidMacrobenchmarkBudgetOptions
     }
 }
 
@@ -2232,6 +2256,14 @@ type ArtifactSigningResult = {
 };
 
 // @public (undocumented)
+type ArtifactSizeBudgetOptions = Readonly<{
+    repositoryPath: string;
+    artifactPath: string;
+    baseline: PerformanceBudgetBaseline;
+    toolVersions?: Readonly<Record<string, string>>;
+}>;
+
+// @public (undocumented)
 type AtLeastOneStage<T extends object> = {
     preExecutionGate: Check<T, any, any>;
 } | {
@@ -2383,6 +2415,12 @@ const CHECK_RESULT_SCHEMA: {
         type: string;
     })[];
 };
+
+// @public
+function checkAndroidMacrobenchmarkBudget(options: AndroidMacrobenchmarkBudgetOptions): Promise<PerformanceBudgetResult>;
+
+// @public
+function checkArtifactSizeBudget(options: ArtifactSizeBudgetOptions): Promise<PerformanceBudgetResult>;
 
 // @public (undocumented)
 function checkDnsResolution(result: unknown): true | string;
@@ -2581,6 +2619,9 @@ function commitReviewedChanges(options: ReviewedCommitOptions): Promise<Reviewed
 
 // @public (undocumented)
 const commitStep: Step<FactoryOptions>;
+
+// @public
+function comparePerformanceBudget(measurement: PerformanceBudgetMeasurement, baseline: PerformanceBudgetBaseline): PerformanceBudgetResult;
 
 // @public (undocumented)
 const compileProjectAction: Action<CompilerOptions, typeof inputSchema_4, typeof contextSchema_3>;
@@ -5367,6 +5408,58 @@ function parseReviewFindings(output: string): ReviewFinding[];
 
 // @public (undocumented)
 function parseTestReports(options: TestReportOptions): Promise<TestReportResult>;
+
+// @public (undocumented)
+type PerformanceBudgetBaseline = Readonly<{
+    id: string;
+    metricName: string;
+    unit: string;
+    value: number;
+    direction: "lower-is-better" | "higher-is-better";
+    maximumRegressionPercent: number;
+    environment: Readonly<Record<string, string>>;
+}>;
+
+// @public (undocumented)
+type PerformanceBudgetMeasurement = Readonly<{
+    metricName: string;
+    unit: string;
+    value: number;
+    toolVersions?: Readonly<Record<string, string>>;
+    environment?: Readonly<Record<string, string>>;
+}>;
+
+// @public (undocumented)
+type PerformanceBudgetResult = Readonly<{
+    passed: boolean;
+    baselineId: string;
+    metricName: string;
+    unit: string;
+    measuredValue: number;
+    baselineValue: number;
+    maximumRegressionPercent: number;
+    regressionPercent: number | null;
+    environment: Readonly<Record<string, string>>;
+    environmentDifferences: readonly string[];
+    source: PerformanceBudgetSource;
+}>;
+
+// @public (undocumented)
+type PerformanceBudgetSource = Readonly<{
+    kind: "caller-measurement";
+}> | Readonly<{
+    kind: "artifact-size";
+    artifactPath: string;
+    artifactSha256: string;
+    sizeBytes: number;
+}> | Readonly<{
+    kind: "android-macrobenchmark";
+    reportPath: string;
+    reportSha256: string;
+    benchmarkName: string;
+    benchmarkClass?: string;
+    sampleCount: number;
+}>;
 
 // @public (undocumented)
 type PersistedWorkflowRun = {

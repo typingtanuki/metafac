@@ -22,6 +22,8 @@ See the [plugin API](plugin-api.md), [authoring guide](../how-to-guides/publish-
 
 These compositions are documentation samples, not package defaults. Adapt them in the caller's repository; do not expect the package to select or execute one automatically.
 
+The [npm publication plan](workflows/npm-publication-plan.md) is evaluation only; no npm publishing workflow is enabled.
+
 ## Reusable workflow steps
 
 Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `description`, executable references, and transitions. Workflow Actions and Checks are the schema-driven executable contracts attached to those graph nodes; a graph `Step<T>` is not a composite plugin step. Compose them with `Workflow<T>` and `runWorkflow`; check their documented requirements before use.

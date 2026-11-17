@@ -3,7 +3,15 @@ import { mkdir, mkdtemp, readFile, rm, truncate, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { runGoCoverage, runGoRaceTests, type GoTestOperationRuntime, type GoTestPlatform } from "../src/integrations/go-test-operations.js";
+import {
+	type GoTestOperationResult,
+	type GoTestOperationRuntime,
+	type GoTestPlatform,
+	parseGoMutationSummary,
+	runGoCoverage,
+	runGoRaceTests,
+	summarizeGoCoverage,
+} from "../src/integrations/go-test-operations.js";
 
 const platform: GoTestPlatform = { goos: "linux", goarch: "amd64" };
 const testEvents = '{"Action":"pass","Package":"example.test/sample/pkg","Test":"TestValue"}\n';
@@ -150,4 +158,98 @@ test("Go race failures distinguish missing tools, timeout, malformed output, and
     assert.equal(malformed.failure, "invalid-output");
     await assert.rejects(runGoRaceTests({ ...options(root), packagePatterns: ["--race"] }, runtimeFor(async () => ({ exitCode: 0 }))), /packagePatterns/);
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+test("Go coverage summaries retain module/target scope without merging runs", () => {
+  const run = (
+    workspacePath: string,
+    target: GoTestPlatform,
+    packagePatterns: string[],
+    blockCount: number,
+    coveredBlockCount: number,
+  ): GoTestOperationResult => ({
+    operation: "coverage",
+    scope: { workspacePath, packagePatterns, buildTags: [], platform: target },
+    passed: true,
+    executedTestCount: 1,
+    failedTestCount: 0,
+    summary: "coverage collected",
+    coverageProfile: {
+      path: `${workspacePath}/coverage.out`,
+      sha256: "a".repeat(64),
+      byteLength: 10,
+      blockCount,
+      coveredBlockCount,
+    },
+  });
+  const summaries = summarizeGoCoverage([
+    run("services/api", platform, ["./pkg/..."], 3, 2),
+    run("services/api", platform, ["./cmd/..."], 2, 1),
+    run("services/api", { goos: "windows", goarch: "amd64" }, ["./..."], 4, 3),
+    run("tools/cli", platform, ["./..."], 1, 1),
+    { ...run("services/api", platform, ["./..."], 1, 1), operation: "race" },
+  ]);
+
+  assert.deepEqual(
+    summaries.map(({ workspacePath, platform: target, runs }) => ({
+      workspacePath,
+      target: `${target.goos}/${target.goarch}`,
+      runs: runs.map(({ packagePatterns, coverageProfile }) => ({
+        packagePatterns,
+        blockCount: coverageProfile?.blockCount,
+        coveredBlockCount: coverageProfile?.coveredBlockCount,
+      })),
+    })),
+    [
+      {
+        workspacePath: "services/api",
+        target: "linux/amd64",
+        runs: [
+          { packagePatterns: ["./pkg/..."], blockCount: 3, coveredBlockCount: 2 },
+          { packagePatterns: ["./cmd/..."], blockCount: 2, coveredBlockCount: 1 },
+        ],
+      },
+      {
+        workspacePath: "services/api",
+        target: "windows/amd64",
+        runs: [
+          { packagePatterns: ["./..."], blockCount: 4, coveredBlockCount: 3 },
+        ],
+      },
+      {
+        workspacePath: "tools/cli",
+        target: "linux/amd64",
+        runs: [
+          { packagePatterns: ["./..."], blockCount: 1, coveredBlockCount: 1 },
+        ],
+      },
+    ],
+  );
+});
+test("Go mutation summaries retain killed/survived evidence without thresholds", () => {
+  assert.deepEqual(
+    parseGoMutationSummary(
+      "The mutation score is 0.750000 (6 passed, 2 failed, 0 skipped, total is 8)",
+    ),
+    { killed: 6, survived: 2, skipped: 0, total: 8, score: 0.75 },
+  );
+  assert.deepEqual(
+    parseGoMutationSummary(
+      "The mutation score is 0.000000 (0 passed, 0 failed, 0 skipped, total is 0)",
+    ),
+    { killed: 0, survived: 0, skipped: 0, total: 0, score: null },
+  );
+  assert.throws(
+    () =>
+      parseGoMutationSummary(
+        "The mutation score is 0.900000 (6 passed, 2 failed, 0 skipped, total is 8)",
+      ),
+    /does not match its counts/u,
+  );
+  assert.throws(
+    () =>
+      parseGoMutationSummary(
+        "The mutation score is 0.750000 (6 passed, 2 failed, 1 skipped, total is 8)",
+      ),
+    /counts are inconsistent/u,
+  );
 });

@@ -1,9 +1,9 @@
-import { createHash } from "node:crypto";
 import { execFile as nodeExecFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { open, lstat, realpath, rm } from "node:fs/promises";
-import { createInterface } from "node:readline";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { createInterface } from "node:readline";
 import { promisify } from "node:util";
 import { createGoCommand, resolveGoWorkspace } from "./go-commands.js";
 
@@ -33,6 +33,29 @@ export type GoTestOperationResult = {
   summary: string;
   coverageProfile?: { path: string; sha256: string; byteLength: number; blockCount: number; coveredBlockCount: number };
 };
+export type GoCoverageRunSummary = {
+	packagePatterns: string[];
+	buildTags: string[];
+	passed: boolean;
+	failure?: GoTestOperationResult["failure"];
+	coverageProfile?: NonNullable<
+		GoTestOperationResult["coverageProfile"]
+	>;
+};
+
+export type GoCoverageTargetSummary = {
+	workspacePath: string;
+	platform: GoTestPlatform;
+	runs: GoCoverageRunSummary[];
+};
+export type GoMutationSummary = {
+	killed: number;
+	survived: number;
+	skipped: number;
+	total: number;
+	score: number | null;
+};
+
 export type GoTestOperationRuntime = {
   run?: (file: string, args: string[], cwd: string, timeoutMs: number, env: { GOOS: string; GOARCH: string }) => Promise<{
     exitCode: number | null;
@@ -244,4 +267,79 @@ export async function runGoCoverage(options: GoTestOperationOptions & { coverage
   catch (error) { await rm(absolutePath, { force: true }); throw error; }
   if (!result.coverageProfile || result.coverageProfile.byteLength === 0) await rm(absolutePath, { force: true });
   return result;
+}
+/**
+ * Groups coverage runs by selected workspace and native target without merging
+ * profile counts from potentially overlapping package or build-tag scopes.
+ * Coverage thresholds remain caller policy.
+ */
+export function summarizeGoCoverage(
+	results: readonly GoTestOperationResult[],
+): GoCoverageTargetSummary[] {
+	const targets = new Map<string, GoCoverageTargetSummary>();
+	for (const result of results) {
+		if (result.operation !== "coverage") continue;
+		const { workspacePath, platform } = result.scope;
+		const key = JSON.stringify([
+			workspacePath,
+			platform.goos,
+			platform.goarch,
+		]);
+		let summary = targets.get(key);
+		if (!summary) {
+			summary = {
+				workspacePath,
+				platform: { ...platform },
+				runs: [],
+			};
+			targets.set(key, summary);
+		}
+		summary.runs.push({
+			packagePatterns: [...result.scope.packagePatterns],
+			buildTags: [...result.scope.buildTags],
+			passed: result.passed,
+			...(result.failure ? { failure: result.failure } : {}),
+			...(result.coverageProfile
+				? { coverageProfile: { ...result.coverageProfile } }
+				: {}),
+		});
+	}
+	return [...targets.values()].sort(
+		(left, right) =>
+			left.workspacePath.localeCompare(right.workspacePath) ||
+			left.platform.goos.localeCompare(right.platform.goos) ||
+			left.platform.goarch.localeCompare(right.platform.goarch),
+	);
+}
+/**
+ * Parses the aggregate summary emitted by go-mutesting without imposing a
+ * mutation-score threshold. Source mutation must run separately in isolation.
+ */
+export function parseGoMutationSummary(output: string): GoMutationSummary {
+	const matches = [
+		...output.matchAll(
+			/The mutation score is ([0-9]+(?:\.[0-9]+)?) \((\d+) passed, (\d+) failed, (\d+) skipped, total is (\d+)\)/gu,
+		),
+	];
+	if (matches.length !== 1)
+		throw new Error("Go mutation output did not contain one valid summary");
+	const [, reportedScore, killedText, survivedText, skippedText, totalText] =
+		matches[0]!;
+	const killed = Number(killedText);
+	const survived = Number(survivedText);
+	const skipped = Number(skippedText);
+	const total = Number(totalText);
+	if (
+		![killed, survived, skipped, total].every(Number.isSafeInteger) ||
+		killed + survived + skipped !== total
+	)
+		throw new Error("Go mutation summary counts are inconsistent");
+	const score = total === 0 ? null : killed / total;
+	const expectedScore = score ?? 0;
+	if (
+		reportedScore === undefined ||
+		Math.abs(Number(reportedScore) - expectedScore) > 0.000001
+	)
+		throw new Error("Go mutation summary score does not match its counts");
+	return { killed, survived, skipped, total, score };
 }

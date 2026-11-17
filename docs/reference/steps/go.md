@@ -16,6 +16,10 @@ The race operation adds `-race`; support requires cgo and an installed C compile
 
 Coverage requires a new repository-relative `coverageProfilePath` under an existing directory. A valid text profile is retained up to 64 MiB and summarized by relative path, SHA-256, byte length, block count, and covered-block count. Existing outputs are never overwritten; empty or invalid outputs are removed. Profiles may contain source filenames. Coverage reflects only the selected tests, packages, and build tags; use `go tool cover` to create HTML or function summaries. See [Go coverage profiling](https://go.dev/doc/build-cover).
 
+`summarizeGoCoverage(results)` groups coverage results by `scope.workspacePath` and native target. It preserves separate package-pattern/build-tag runs; overlapping runs are not summed, and no threshold is imposed. In a multi-module Go workspace, select each intended module/workspace explicitly. Coverage is evidence about the selected execution, not acceptance-test approval.
+
+Mutation testing is a separate, caller-owned operation. High-risk packages can be selected for an optional mutation-testing action in a disposable worktree. `parseGoMutationSummary(output)` parses go-mutesting's aggregate killed/survived/skipped counts and score but does not execute the source-mutating engine or impose a threshold. See the [usage guide](../../how-to-guides/use-go-test-profiles.md) for the isolation and acceptance-test boundary.
+
 Both commands can resolve/download modules and execute module-controlled code. The direct API returns bounded structured results without raw command output or source paths; the coverage file itself remains an artifact that must be handled as potentially sensitive. See the [usage guide](../../how-to-guides/use-go-test-profiles.md).
 
 ## Module cache integrity and privacy

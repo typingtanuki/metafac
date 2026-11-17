@@ -1,0 +1,657 @@
+{
+  "formatVersion": 1,
+  "entrypoints": [
+    {
+      "subpath": "./integrations/android-adb",
+      "alias": "api_integrations_android_adb_cd42d0aa"
+    },
+    {
+      "subpath": "./integrations/android-apk-inspection",
+      "alias": "api_integrations_android_apk_inspection_33026f46"
+    },
+    {
+      "subpath": "./integrations/android-app-bundle",
+      "alias": "api_integrations_android_app_bundle_0bed2597"
+    },
+    {
+      "subpath": "./integrations/android-instrumentation",
+      "alias": "api_integrations_android_instrumentation_5f127816"
+    },
+    {
+      "subpath": "./integrations/android-managed-devices",
+      "alias": "api_integrations_android_managed_devices_0139571f"
+    },
+    {
+      "subpath": "./integrations/artifact-signatures",
+      "alias": "api_integrations_artifact_signatures_18bb4bd7"
+    },
+    {
+      "subpath": "./integrations/beads-cli",
+      "alias": "api_integrations_beads_cli_6898e9dd"
+    },
+    {
+      "subpath": "./integrations/cargo-deny",
+      "alias": "api_integrations_cargo_deny_1e47d052"
+    },
+    {
+      "subpath": "./integrations/command-output",
+      "alias": "api_integrations_command_output_621f625e"
+    },
+    {
+      "subpath": "./integrations/compilers",
+      "alias": "api_integrations_compilers_237ccad1"
+    },
+    {
+      "subpath": "./integrations/container-check",
+      "alias": "api_integrations_container_check_b51b29ed"
+    },
+    {
+      "subpath": "./integrations/dotnet-artifacts",
+      "alias": "api_integrations_dotnet_artifacts_fa3c594a"
+    },
+    {
+      "subpath": "./integrations/dotnet-commands",
+      "alias": "api_integrations_dotnet_commands_c1981d8d"
+    },
+    {
+      "subpath": "./integrations/evidence-manifest",
+      "alias": "api_integrations_evidence_manifest_fd4b12b4"
+    },
+    {
+      "subpath": "./integrations/git-repository",
+      "alias": "api_integrations_git_repository_66f566bf"
+    },
+    {
+      "subpath": "./integrations/git-workflow",
+      "alias": "api_integrations_git_workflow_47fa063e"
+    },
+    {
+      "subpath": "./integrations/github-context",
+      "alias": "api_integrations_github_context_705e1059"
+    },
+    {
+      "subpath": "./integrations/go-commands",
+      "alias": "api_integrations_go_commands_2fdee0dc"
+    },
+    {
+      "subpath": "./integrations/go-modules",
+      "alias": "api_integrations_go_modules_0a1f5ed1"
+    },
+    {
+      "subpath": "./integrations/go-test-operations",
+      "alias": "api_integrations_go_test_operations_f467a8cc"
+    },
+    {
+      "subpath": "./integrations/go-vulncheck",
+      "alias": "api_integrations_go_vulncheck_2d7c86ef"
+    },
+    {
+      "subpath": "./integrations/gradle-dependency-verification",
+      "alias": "api_integrations_gradle_dependency_verification_97c4bc73"
+    },
+    {
+      "subpath": "./integrations/gradle-environment",
+      "alias": "api_integrations_gradle_environment_3b9d8168"
+    },
+    {
+      "subpath": "./integrations/gradle-tests",
+      "alias": "api_integrations_gradle_tests_3099ccba"
+    },
+    {
+      "subpath": "./integrations/host-diagnostics",
+      "alias": "api_integrations_host_diagnostics_424e1b01"
+    },
+    {
+      "subpath": "./integrations/java-artifacts",
+      "alias": "api_integrations_java_artifacts_90e6723f"
+    },
+    {
+      "subpath": "./integrations/kmp-android",
+      "alias": "api_integrations_kmp_android_7eeb30fa"
+    },
+    {
+      "subpath": "./integrations/kmp-apple",
+      "alias": "api_integrations_kmp_apple_da8177ca"
+    },
+    {
+      "subpath": "./integrations/kmp-publications",
+      "alias": "api_integrations_kmp_publications_d962f270"
+    },
+    {
+      "subpath": "./integrations/kotlin-analysis",
+      "alias": "api_integrations_kotlin_analysis_777a9ca0"
+    },
+    {
+      "subpath": "./integrations/lighthouse",
+      "alias": "api_integrations_lighthouse_c5ede3c5"
+    },
+    {
+      "subpath": "./integrations/linters",
+      "alias": "api_integrations_linters_ca0d68d3"
+    },
+    {
+      "subpath": "./integrations/maven-commands",
+      "alias": "api_integrations_maven_commands_afaae7ab"
+    },
+    {
+      "subpath": "./integrations/network-diagnostics",
+      "alias": "api_integrations_network_diagnostics_552845d9"
+    },
+    {
+      "subpath": "./integrations/node-package-manager",
+      "alias": "api_integrations_node_package_manager_2fbccb2e"
+    },
+    {
+      "subpath": "./integrations/npm-audit-signatures",
+      "alias": "api_integrations_npm_audit_signatures_f89ba4d2"
+    },
+    {
+      "subpath": "./integrations/nuget-restore",
+      "alias": "api_integrations_nuget_restore_2ac7b9ef"
+    },
+    {
+      "subpath": "./integrations/process-diagnostics",
+      "alias": "api_integrations_process_diagnostics_33635b79"
+    },
+    {
+      "subpath": "./integrations/project-validation",
+      "alias": "api_integrations_project_validation_21406abf"
+    },
+    {
+      "subpath": "./integrations/pull-requests",
+      "alias": "api_integrations_pull_requests_049b5fa1"
+    },
+    {
+      "subpath": "./integrations/release-manifest",
+      "alias": "api_integrations_release_manifest_dd709ed6"
+    },
+    {
+      "subpath": "./integrations/rust-commands",
+      "alias": "api_integrations_rust_commands_06aae717"
+    },
+    {
+      "subpath": "./integrations/rust-packages",
+      "alias": "api_integrations_rust_packages_fa0a08ab"
+    },
+    {
+      "subpath": "./integrations/sbom",
+      "alias": "api_integrations_sbom_577987bc"
+    },
+    {
+      "subpath": "./integrations/secret-command",
+      "alias": "api_integrations_secret_command_063b5096"
+    },
+    {
+      "subpath": "./integrations/security-scan",
+      "alias": "api_integrations_security_scan_915d81d5"
+    },
+    {
+      "subpath": "./integrations/slsa-provenance",
+      "alias": "api_integrations_slsa_provenance_ae8af5af"
+    },
+    {
+      "subpath": "./integrations/source-snapshot",
+      "alias": "api_integrations_source_snapshot_740e74a1"
+    },
+    {
+      "subpath": "./integrations/ssh",
+      "alias": "api_integrations_ssh_8359c19a"
+    },
+    {
+      "subpath": "./integrations/static-analysis",
+      "alias": "api_integrations_static_analysis_41d10ce7"
+    },
+    {
+      "subpath": "./integrations/system-resources",
+      "alias": "api_integrations_system_resources_260113b5"
+    },
+    {
+      "subpath": "./integrations/task-tracker",
+      "alias": "api_integrations_task_tracker_f49ef1a0"
+    },
+    {
+      "subpath": "./integrations/technology-commands",
+      "alias": "api_integrations_technology_commands_04e92e2a"
+    },
+    {
+      "subpath": "./integrations/test-reports",
+      "alias": "api_integrations_test_reports_3c0a92ae"
+    },
+    {
+      "subpath": "./integrations/tool-contracts",
+      "alias": "api_integrations_tool_contracts_ef12bbd4"
+    },
+    {
+      "subpath": "./integrations/unit-tests",
+      "alias": "api_integrations_unit_tests_63578d67"
+    },
+    {
+      "subpath": "./plugins",
+      "alias": "api_plugins_ac7f8ac2"
+    },
+    {
+      "subpath": "./workflow/actions/approve-review-findings",
+      "alias": "api_workflow_actions_approve_review_findings_71d5e314"
+    },
+    {
+      "subpath": "./workflow/actions/close-bead",
+      "alias": "api_workflow_actions_close_bead_17565d48"
+    },
+    {
+      "subpath": "./workflow/actions/commit",
+      "alias": "api_workflow_actions_commit_78d3563c"
+    },
+    {
+      "subpath": "./workflow/actions/compilers",
+      "alias": "api_workflow_actions_compilers_3f0beb73"
+    },
+    {
+      "subpath": "./workflow/actions/create-bead",
+      "alias": "api_workflow_actions_create_bead_25395b86"
+    },
+    {
+      "subpath": "./workflow/actions/create-finding-beads",
+      "alias": "api_workflow_actions_create_finding_beads_1e2de96f"
+    },
+    {
+      "subpath": "./workflow/actions/develop-feature",
+      "alias": "api_workflow_actions_develop_feature_0301c778"
+    },
+    {
+      "subpath": "./workflow/actions/feature-task-tracker",
+      "alias": "api_workflow_actions_feature_task_tracker_f34a461a"
+    },
+    {
+      "subpath": "./workflow/actions/git-workflow",
+      "alias": "api_workflow_actions_git_workflow_f4cba997"
+    },
+    {
+      "subpath": "./workflow/actions/gradle-tests",
+      "alias": "api_workflow_actions_gradle_tests_d6cd89cb"
+    },
+    {
+      "subpath": "./workflow/actions/host-diagnostics",
+      "alias": "api_workflow_actions_host_diagnostics_f610cf47"
+    },
+    {
+      "subpath": "./workflow/actions/implement-feature",
+      "alias": "api_workflow_actions_implement_feature_8589a62e"
+    },
+    {
+      "subpath": "./workflow/actions/linters",
+      "alias": "api_workflow_actions_linters_e8d2387c"
+    },
+    {
+      "subpath": "./workflow/actions/network-diagnostics",
+      "alias": "api_workflow_actions_network_diagnostics_efe22abf"
+    },
+    {
+      "subpath": "./workflow/actions/node-package-manager",
+      "alias": "api_workflow_actions_node_package_manager_789e83d8"
+    },
+    {
+      "subpath": "./workflow/actions/npm-audit-signatures",
+      "alias": "api_workflow_actions_npm_audit_signatures_13b98e4c"
+    },
+    {
+      "subpath": "./workflow/actions/pi-progress",
+      "alias": "api_workflow_actions_pi_progress_94572964"
+    },
+    {
+      "subpath": "./workflow/actions/project-validation",
+      "alias": "api_workflow_actions_project_validation_5b6ea416"
+    },
+    {
+      "subpath": "./workflow/actions/prompt-for-feature",
+      "alias": "api_workflow_actions_prompt_for_feature_69bedbb3"
+    },
+    {
+      "subpath": "./workflow/actions/prompt-for-repository",
+      "alias": "api_workflow_actions_prompt_for_repository_bf4134b7"
+    },
+    {
+      "subpath": "./workflow/actions/prompt-for-review-repository",
+      "alias": "api_workflow_actions_prompt_for_review_repository_5523e726"
+    },
+    {
+      "subpath": "./workflow/actions/pull-requests",
+      "alias": "api_workflow_actions_pull_requests_72139d29"
+    },
+    {
+      "subpath": "./workflow/actions/record-beads-enabled",
+      "alias": "api_workflow_actions_record_beads_enabled_24d87272"
+    },
+    {
+      "subpath": "./workflow/actions/review-closed-bead",
+      "alias": "api_workflow_actions_review_closed_bead_2f8edaa6"
+    },
+    {
+      "subpath": "./workflow/actions/review-feature",
+      "alias": "api_workflow_actions_review_feature_75362c91"
+    },
+    {
+      "subpath": "./workflow/actions/review-session-options",
+      "alias": "api_workflow_actions_review_session_options_a347bdec"
+    },
+    {
+      "subpath": "./workflow/actions/select-closed-bead",
+      "alias": "api_workflow_actions_select_closed_bead_f5c6f4b7"
+    },
+    {
+      "subpath": "./workflow/actions/select-model",
+      "alias": "api_workflow_actions_select_model_fcba23fd"
+    },
+    {
+      "subpath": "./workflow/actions/ssh",
+      "alias": "api_workflow_actions_ssh_a9283e1d"
+    },
+    {
+      "subpath": "./workflow/actions/stable-source",
+      "alias": "api_workflow_actions_stable_source_587d5131"
+    },
+    {
+      "subpath": "./workflow/actions/system-resources",
+      "alias": "api_workflow_actions_system_resources_4d193e64"
+    },
+    {
+      "subpath": "./workflow/actions/task-tracker",
+      "alias": "api_workflow_actions_task_tracker_5b64dfc1"
+    },
+    {
+      "subpath": "./workflow/actions/unit-tests",
+      "alias": "api_workflow_actions_unit_tests_ae82abb7"
+    },
+    {
+      "subpath": "./workflow/actions/update-documentation",
+      "alias": "api_workflow_actions_update_documentation_0e2cef36"
+    },
+    {
+      "subpath": "./workflow/checks/beads-enabled",
+      "alias": "api_workflow_checks_beads_enabled_75b946fd"
+    },
+    {
+      "subpath": "./workflow/checks/clean-repository",
+      "alias": "api_workflow_checks_clean_repository_48b2b029"
+    },
+    {
+      "subpath": "./workflow/checks/contract",
+      "alias": "api_workflow_checks_contract_3ee23c3b"
+    },
+    {
+      "subpath": "./workflow/checks/host-diagnostics",
+      "alias": "api_workflow_checks_host_diagnostics_2b695dc8"
+    },
+    {
+      "subpath": "./workflow/checks/network-diagnostics",
+      "alias": "api_workflow_checks_network_diagnostics_e2693d3b"
+    },
+    {
+      "subpath": "./workflow/checks/project-validation",
+      "alias": "api_workflow_checks_project_validation_d95010e8"
+    },
+    {
+      "subpath": "./workflow/checks/pull-requests",
+      "alias": "api_workflow_checks_pull_requests_d1f85d64"
+    },
+    {
+      "subpath": "./workflow/checks/review-approved",
+      "alias": "api_workflow_checks_review_approved_cf801862"
+    },
+    {
+      "subpath": "./workflow/checks/review-repository",
+      "alias": "api_workflow_checks_review_repository_2ecca69c"
+    },
+    {
+      "subpath": "./workflow/checks/review-retry-limit",
+      "alias": "api_workflow_checks_review_retry_limit_518d9b2a"
+    },
+    {
+      "subpath": "./workflow/checks/source-snapshot-current",
+      "alias": "api_workflow_checks_source_snapshot_current_c4081881"
+    },
+    {
+      "subpath": "./workflow/checks/ssh",
+      "alias": "api_workflow_checks_ssh_63184cfa"
+    },
+    {
+      "subpath": "./workflow/checks/system-resources",
+      "alias": "api_workflow_checks_system_resources_d0adbc48"
+    },
+    {
+      "subpath": "./workflow/definition-fingerprint",
+      "alias": "api_workflow_definition_fingerprint_4365b4a6"
+    },
+    {
+      "subpath": "./workflow/metadata",
+      "alias": "api_workflow_metadata_b9fa35a0"
+    },
+    {
+      "subpath": "./workflow/metrics",
+      "alias": "api_workflow_metrics_15ff22ca"
+    },
+    {
+      "subpath": "./workflow/presentation",
+      "alias": "api_workflow_presentation_6ed0d252"
+    },
+    {
+      "subpath": "./workflow/review-bead-types",
+      "alias": "api_workflow_review_bead_types_fa7cad05"
+    },
+    {
+      "subpath": "./workflow/run-store",
+      "alias": "api_workflow_run_store_d2852ba4"
+    },
+    {
+      "subpath": "./workflow/runner",
+      "alias": "api_workflow_runner_b9f03a70"
+    },
+    {
+      "subpath": "./workflow/steps/code/android-apk-inspection",
+      "alias": "api_workflow_steps_code_android_apk_inspection_6e7ececa"
+    },
+    {
+      "subpath": "./workflow/steps/code/android-app-bundle",
+      "alias": "api_workflow_steps_code_android_app_bundle_d1a32346"
+    },
+    {
+      "subpath": "./workflow/steps/code/android-instrumentation",
+      "alias": "api_workflow_steps_code_android_instrumentation_f21620b7"
+    },
+    {
+      "subpath": "./workflow/steps/code/android-managed-devices",
+      "alias": "api_workflow_steps_code_android_managed_devices_9ad84af5"
+    },
+    {
+      "subpath": "./workflow/steps/code/cargo-deny",
+      "alias": "api_workflow_steps_code_cargo_deny_9629a86c"
+    },
+    {
+      "subpath": "./workflow/steps/code/compilers",
+      "alias": "api_workflow_steps_code_compilers_eaa26ea2"
+    },
+    {
+      "subpath": "./workflow/steps/code/develop-feature",
+      "alias": "api_workflow_steps_code_develop_feature_8a655897"
+    },
+    {
+      "subpath": "./workflow/steps/code/dotnet",
+      "alias": "api_workflow_steps_code_dotnet_b6575c73"
+    },
+    {
+      "subpath": "./workflow/steps/code/dotnet-artifacts",
+      "alias": "api_workflow_steps_code_dotnet_artifacts_b0e2c870"
+    },
+    {
+      "subpath": "./workflow/steps/code/go",
+      "alias": "api_workflow_steps_code_go_bfdd1693"
+    },
+    {
+      "subpath": "./workflow/steps/code/gradle-tests",
+      "alias": "api_workflow_steps_code_gradle_tests_8cba3cf6"
+    },
+    {
+      "subpath": "./workflow/steps/code/java-artifacts",
+      "alias": "api_workflow_steps_code_java_artifacts_b1f88810"
+    },
+    {
+      "subpath": "./workflow/steps/code/kmp-android",
+      "alias": "api_workflow_steps_code_kmp_android_a354a4c5"
+    },
+    {
+      "subpath": "./workflow/steps/code/kmp-apple",
+      "alias": "api_workflow_steps_code_kmp_apple_419375db"
+    },
+    {
+      "subpath": "./workflow/steps/code/kmp-publications",
+      "alias": "api_workflow_steps_code_kmp_publications_9981c3f6"
+    },
+    {
+      "subpath": "./workflow/steps/code/kmp-tests",
+      "alias": "api_workflow_steps_code_kmp_tests_d27d4a30"
+    },
+    {
+      "subpath": "./workflow/steps/code/lighthouse-audit",
+      "alias": "api_workflow_steps_code_lighthouse_audit_ebbb99da"
+    },
+    {
+      "subpath": "./workflow/steps/code/linters",
+      "alias": "api_workflow_steps_code_linters_ac0192c3"
+    },
+    {
+      "subpath": "./workflow/steps/code/maven",
+      "alias": "api_workflow_steps_code_maven_a775639c"
+    },
+    {
+      "subpath": "./workflow/steps/code/node-package-manager",
+      "alias": "api_workflow_steps_code_node_package_manager_e13ebda2"
+    },
+    {
+      "subpath": "./workflow/steps/code/npm-audit-signatures",
+      "alias": "api_workflow_steps_code_npm_audit_signatures_20fc1eec"
+    },
+    {
+      "subpath": "./workflow/steps/code/nuget-restore",
+      "alias": "api_workflow_steps_code_nuget_restore_acf27020"
+    },
+    {
+      "subpath": "./workflow/steps/code/project-validation",
+      "alias": "api_workflow_steps_code_project_validation_bfc9131d"
+    },
+    {
+      "subpath": "./workflow/steps/code/review-closed-bead",
+      "alias": "api_workflow_steps_code_review_closed_bead_03182cf2"
+    },
+    {
+      "subpath": "./workflow/steps/code/review-feature",
+      "alias": "api_workflow_steps_code_review_feature_4104e786"
+    },
+    {
+      "subpath": "./workflow/steps/code/rust",
+      "alias": "api_workflow_steps_code_rust_41e3115f"
+    },
+    {
+      "subpath": "./workflow/steps/code/sbom",
+      "alias": "api_workflow_steps_code_sbom_73cc5995"
+    },
+    {
+      "subpath": "./workflow/steps/code/static-analysis",
+      "alias": "api_workflow_steps_code_static_analysis_bd8afb18"
+    },
+    {
+      "subpath": "./workflow/steps/code/technology-commands",
+      "alias": "api_workflow_steps_code_technology_commands_806a62bc"
+    },
+    {
+      "subpath": "./workflow/steps/code/unit-tests",
+      "alias": "api_workflow_steps_code_unit_tests_f9bdfbcf"
+    },
+    {
+      "subpath": "./workflow/steps/code/update-documentation",
+      "alias": "api_workflow_steps_code_update_documentation_0e56f9f5"
+    },
+    {
+      "subpath": "./workflow/steps/release/artifact-signatures",
+      "alias": "api_workflow_steps_release_artifact_signatures_14765878"
+    },
+    {
+      "subpath": "./workflow/steps/release/close-bead",
+      "alias": "api_workflow_steps_release_close_bead_bbff9d91"
+    },
+    {
+      "subpath": "./workflow/steps/release/commit",
+      "alias": "api_workflow_steps_release_commit_b890baff"
+    },
+    {
+      "subpath": "./workflow/steps/release/git-workflow",
+      "alias": "api_workflow_steps_release_git_workflow_00d50a3f"
+    },
+    {
+      "subpath": "./workflow/steps/release/pull-requests",
+      "alias": "api_workflow_steps_release_pull_requests_4cc163c1"
+    },
+    {
+      "subpath": "./workflow/steps/release/release-manifest",
+      "alias": "api_workflow_steps_release_release_manifest_21ea90dd"
+    },
+    {
+      "subpath": "./workflow/steps/release/slsa-provenance",
+      "alias": "api_workflow_steps_release_slsa_provenance_e1dafe18"
+    },
+    {
+      "subpath": "./workflow/steps/signal/beads-detection",
+      "alias": "api_workflow_steps_signal_beads_detection_36361917"
+    },
+    {
+      "subpath": "./workflow/steps/signal/host-diagnostics",
+      "alias": "api_workflow_steps_signal_host_diagnostics_1c776886"
+    },
+    {
+      "subpath": "./workflow/steps/signal/network-diagnostics",
+      "alias": "api_workflow_steps_signal_network_diagnostics_ef4ea730"
+    },
+    {
+      "subpath": "./workflow/steps/signal/prompt-for-feature",
+      "alias": "api_workflow_steps_signal_prompt_for_feature_4688e3f1"
+    },
+    {
+      "subpath": "./workflow/steps/signal/prompt-for-repository",
+      "alias": "api_workflow_steps_signal_prompt_for_repository_5cb480ee"
+    },
+    {
+      "subpath": "./workflow/steps/signal/system-resources",
+      "alias": "api_workflow_steps_signal_system_resources_1cd9d690"
+    },
+    {
+      "subpath": "./workflow/steps/signal/task-tracker-detection",
+      "alias": "api_workflow_steps_signal_task_tracker_detection_000200d6"
+    },
+    {
+      "subpath": "./workflow/steps/triage/clean-repository",
+      "alias": "api_workflow_steps_triage_clean_repository_3386a9f5"
+    },
+    {
+      "subpath": "./workflow/steps/triage/create-bead",
+      "alias": "api_workflow_steps_triage_create_bead_bb49e0c2"
+    },
+    {
+      "subpath": "./workflow/steps/triage/feature-task-tracker",
+      "alias": "api_workflow_steps_triage_feature_task_tracker_fde9ce48"
+    },
+    {
+      "subpath": "./workflow/steps/triage/select-model",
+      "alias": "api_workflow_steps_triage_select_model_ea11aa6d"
+    },
+    {
+      "subpath": "./workflow/steps/triage/task-tracker",
+      "alias": "api_workflow_steps_triage_task_tracker_20cf76b6"
+    },
+    {
+      "subpath": "./workflow/steps/types",
+      "alias": "api_workflow_steps_types_aa545f2a"
+    },
+    {
+      "subpath": "./workflow/types",
+      "alias": "api_workflow_types_14023905"
+    }
+  ]
+}

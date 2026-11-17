@@ -101,6 +101,7 @@ try {
   if (!artifact.filename) throw new Error("npm pack did not return a tarball filename");
   const tarballPath = join(tempDirectory, artifact.filename);
   const publicEntrypoints = assertPackageExports(packageManifest.exports, artifact.files);
+  run(process.execPath, [join(root, "scripts/api-compatibility.mjs"), "--check"], root, "public API compatibility");
   for (const [name, target] of Object.entries(packageManifest.bin ?? {})) {
     const packagedPath = target.replace(/^\.\//u, "");
     assert.equal(artifact.files.has(packagedPath), true, `package bin '${name}' is missing from the npm artifact`);

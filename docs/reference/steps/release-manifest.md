@@ -1,0 +1,11 @@
+# Release manifest promotion step
+
+`metafac/workflow/steps/release/release-manifest` exports `createReleasePromotionStep(authorize, promote, runtime?)`.
+
+The action creates a manifest over the clean source, selected repository-contained artifact, unique passing check evidence, an artifact-bound acceptance check, a deployed-artifact SBOM, a Cosign bundle, and a canonical HTTPS destination. It then revalidates the evidence, asks the injected host authorizer to approve the exact candidate manifest digest and destination, and invokes the injected promoter once with the original artifact path and digest. The authorizer receives the manifest contents so the host can review all recorded claims.
+
+Input includes `repositoryPath`, `sourceUri`, `sourceFingerprint`, `artifactPath`, `checks`, `sbom`, `signatureBundlePath`, `signatureTrust`, and `destinationUrl`. `timeoutMs` for the promotion callback is optional (1,000–300,000 ms; default five minutes). Keyless signatures require both exact certificate identity and OIDC issuer. Public-key trust records the public key SHA-256. A passing `acceptance` check must reference the exact artifact digest; SBOM evidence must describe that same deployed artifact.
+
+The action requires `cosign` and workflow runtime context. It declares `local-execution` and `operation-dependent` effects, records the `ReleasePromotionResult` in workflow metadata under `releasePromotionResults`, and returns null only when the destination acknowledges the exact digest. Denied, failed, and unknown outcomes are recorded before the action throws. Malformed host decisions or acknowledgements fail closed. The authorizer has a bounded 30-second wait; promotion is bounded and abort-signaled, but cancellation cannot guarantee a remote request was undone. Never retry a timed-out or ambiguous publication without inspecting the destination.
+
+The direct API and caller-owned callback contracts are covered in the [release manifest guide](../../how-to-guides/use-release-manifest.md). Host callbacks are trusted adapters, not a sandbox; the host must authorize the exact destination and independently confirm the remote digest. The package does not publish on its own, persist a manifest file, or rebuild artifacts.

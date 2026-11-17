@@ -68,6 +68,7 @@ Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `
 | code | Verify npm registry package signatures | Runs `npm audit signatures` for registry signatures and provenance attestations; separate from vulnerability scanning and organization-specific trust policy. | [Step contract](steps/npm-audit-signatures.md), [usage guide](../how-to-guides/use-npm-audit-signatures.md) |
 | release | Generate and verify SLSA provenance | Creates an unsigned SLSA v1 statement and verifies a Cosign-signed bundle against pinned signer, artifact, source, builder, build type, and exact parameters. | [Step contract](steps/slsa-provenance.md), [usage guide](../how-to-guides/use-slsa-provenance.md) |
 | release | Sign and verify artifact signatures | Authorizes keyless Cosign signatures for package/blob files and digest-pinned containers; verifies against pinned public keys or exact keyless identity and issuer. | [Step contract](steps/artifact-signatures.md), [usage guide](../how-to-guides/use-artifact-signatures.md) |
+| release | Create release manifest and promote artifact | Binds checks, SBOM, signature, approval, and destination to one digest, then gates promotion on an exact-digest acknowledgement. | [Reference](steps/release-manifest.md), [usage guide](../how-to-guides/use-release-manifest.md) |
 | release | Commit feature | Commits target-repository changes. | [Reference](steps/commit-feature.md) |
 | triage | Close feature task | Closes a task after a commit. | [Reference](steps/close-feature-task.md) |
 | code | Choose repository | Selects a repository for a review. | [Reference](steps/choose-review-repository.md) |
@@ -96,6 +97,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 | code | Android APK inspection step | Inspect package/version metadata and manifest; verify signature and retain digest-bound tool evidence without asserting publisher trust. | [Step contract](steps/android-apk-inspection.md), [usage guide](../how-to-guides/inspect-android-apk.md). |
 | release | SLSA provenance workflow steps | Generate unsigned provenance and fail closed on invalid signature or mismatched subject/source/builder/build claims. | [Step contract](steps/slsa-provenance.md), [usage guide](../how-to-guides/use-slsa-provenance.md); [direct API](../../src/integrations/slsa-provenance.ts). |
 | release | Artifact signature workflow steps | Record signing and verification evidence, require host authorization before signing, and fail closed on invalid signatures. | [Step contract](steps/artifact-signatures.md), [usage guide](../how-to-guides/use-artifact-signatures.md); [direct API](../../src/integrations/artifact-signatures.ts). |
+| release | Release manifest promotion step | Revalidates source, checks, deployed-artifact SBOM, signature, and exact artifact digest before authorized promotion. | [Step contract](steps/release-manifest.md), [usage guide](../how-to-guides/use-release-manifest.md); [direct API](../../src/integrations/release-manifest.ts). |
 | code | SBOM workflow step | Generates and validates one Syft SBOM, retaining generator version, source/deployed-artifact scope, input and output digests. | [Step contract](steps/sbom.md), [usage guide](../how-to-guides/use-sbom.md); [direct API](../../src/integrations/sbom.ts). |
 | code | Android App Bundle steps | Build and sign a device-specific APK set, then independently authorize its installation to one connected serial. | [Step contract](steps/android-app-bundle.md), [usage guide](../how-to-guides/use-android-app-bundles.md). |
 | signal | Host, network, and system-resource actions, checks, and steps | Collect local diagnostics and gate on structured results. | [Host adapters](../../src/workflow/actions/host-diagnostics.ts), [network adapters](../../src/workflow/actions/network-diagnostics.ts), [resource adapters](../../src/workflow/actions/system-resources.ts); [direct capability contracts](capabilities.md). |
@@ -127,6 +129,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Run Go race tests and collect coverage](../how-to-guides/use-go-test-profiles.md)
 - [Verify JAR signatures and create native installers](../how-to-guides/use-java-artifacts.md)
 - [Sign and verify artifact signatures](../how-to-guides/use-artifact-signatures.md)
+- [Create a release manifest and promote the verified artifact](../how-to-guides/use-release-manifest.md)
 - [Plan and publish selected KMP Maven publications](../how-to-guides/publish-kmp-maven.md)
 - [Run commands with retained output logs](../how-to-guides/run-logged-command.md)
 - [Use secrets for an authorized command](../how-to-guides/use-scoped-secrets.md)

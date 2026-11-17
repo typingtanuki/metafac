@@ -65,6 +65,7 @@ Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `
 | code | Generate and install Android APK sets | Creates device-spec APK sets from AABs and separately authorizes signing and device installation. | [Step contract](steps/android-app-bundle.md), [usage guide](../how-to-guides/use-android-app-bundles.md) |
 | code | Generate artifact-specific SBOMs | Produces an explicitly scoped SPDX or CycloneDX JSON inventory for a source directory, package, binary, or digest-pinned container image. | [Step contract](steps/sbom.md), [usage guide](../how-to-guides/use-sbom.md) |
 | code | Run Node package scripts | Runs test, build, and lint with a selected package manager and bounded output. | [Reference](../how-to-guides/use-node-package-manager-steps.md) |
+| code | Verify npm registry package signatures | Runs `npm audit signatures` for registry signatures and provenance attestations; separate from vulnerability scanning and organization-specific trust policy. | [Step contract](steps/npm-audit-signatures.md), [usage guide](../how-to-guides/use-npm-audit-signatures.md) |
 | release | Generate and verify SLSA provenance | Creates an unsigned SLSA v1 statement and verifies a Cosign-signed bundle against pinned signer, artifact, source, builder, build type, and exact parameters. | [Step contract](steps/slsa-provenance.md), [usage guide](../how-to-guides/use-slsa-provenance.md) |
 | release | Sign and verify artifact signatures | Authorizes keyless Cosign signatures for package/blob files and digest-pinned containers; verifies against pinned public keys or exact keyless identity and issuer. | [Step contract](steps/artifact-signatures.md), [usage guide](../how-to-guides/use-artifact-signatures.md) |
 | release | Commit feature | Commits target-repository changes. | [Reference](steps/commit-feature.md) |
@@ -130,6 +131,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Run commands with retained output logs](../how-to-guides/run-logged-command.md)
 - [Use secrets for an authorized command](../how-to-guides/use-scoped-secrets.md)
 - [Node package manager scripts with bounded output](../how-to-guides/use-node-package-manager-steps.md)
+- [Verify npm registry signatures and provenance](../how-to-guides/use-npm-audit-signatures.md)
 - [Static analysis](../how-to-guides/use-static-analysis.md)
 - [Security scanning](../how-to-guides/use-security-scan-steps.md)
 - [Check Rust dependency policy with cargo-deny](../how-to-guides/use-cargo-deny.md)

@@ -14,7 +14,7 @@ const VULNERABILITY_CODES = ["NU1901", "NU1902", "NU1903", "NU1904"] as const;
 
 export type NugetRestoreOutcome = "clean" | "vulnerabilities-found" | "audit-unavailable" | "restore-failed" | "unsupported-sdk" | "tool-error" | "invalid-output" | "source-changed";
 export type NugetAuditStatus = "complete" | "unavailable" | "not-run";
-export type NugetRestoreOptions = { repositoryPath: string; targetPath: string; nugetConfigPath: string; timeoutMs?: number };
+export type NugetRestoreOptions = { repositoryPath: string; targetPath: string; nugetConfigPath: string; requireTrustedSigners?: boolean; timeoutMs?: number };
 export type NugetRestoreRuntime = { run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<CommandRunResult> };
 export type NugetRestoreResult = {
   targetPath: string;
@@ -23,6 +23,8 @@ export type NugetRestoreResult = {
   packageSourceCount: number;
   mappedSourceCount: number;
   auditSourceCount: number;
+  signaturePolicy: "not-required" | "enforced";
+  trustedSignerCount: number;
   commands: { operation: "sdk-version" | "restore"; args: string[]; exitCode: number | null; outputFile?: string; lineCount?: number }[];
   restoreExitCode: number | null;
   auditStatus: NugetAuditStatus;
@@ -35,15 +37,16 @@ export type NugetRestoreResult = {
   summary: string;
 };
 
-type NugetConfigPolicy = { packageSourceCount: number; mappedSourceCount: number; auditSourceCount: number };
+type NugetConfigPolicy = { packageSourceCount: number; mappedSourceCount: number; auditSourceCount: number; signaturePolicy: "not-required" | "enforced"; trustedSignerCount: number };
 type CommandExecution = { result?: CommandRunResult; output?: string; failure?: "tool-error" | "invalid-output" };
+
 
 function inside(root: string, candidate: string): boolean {
   const path = relative(root, candidate);
   return path === "" || (path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path));
 }
 
-function configPolicy(text: string): NugetConfigPolicy {
+function configPolicy(text: string, requireTrustedSigners: boolean): NugetConfigPolicy {
   const parser = new SaxesParser({ xmlns: false });
   const stack: string[] = [];
   const packageSources = new Set<string>();
@@ -51,6 +54,8 @@ function configPolicy(text: string): NugetConfigPolicy {
   let packageSourceCount = 0;
   let mappedPatternCount = 0;
   let auditSourceCount = 0;
+  let signatureValidationMode: string | undefined;
+  const signerCertificateCounts: number[] = [];
   let rootSeen = false;
   let hasDoctype = false;
   let parserError: Error | undefined;
@@ -89,19 +94,58 @@ function configPolicy(text: string): NugetConfigPolicy {
       if (!key || !value) throw new Error("NuGet audit source entries require key and value attributes");
       auditSourceCount++;
     }
+    if (path === "configuration/config/add" && attributes.key?.trim().toLowerCase() === "signaturevalidationmode") {
+      signatureValidationMode = attributes.value?.trim().toLowerCase();
+    }
+    if (path === "configuration/trustedsigners/author" || path === "configuration/trustedsigners/repository") {
+      if (!attributes.name?.trim()) throw new Error("NuGet trusted signer entries require a name");
+      if (name === "repository" && !/^https:\/\//iu.test(attributes.serviceIndex?.trim() ?? "")) {
+        throw new Error("NuGet trusted repository signers require an HTTPS serviceIndex");
+      }
+      signerCertificateCounts.push(0);
+    }
+    if (path === "configuration/trustedsigners/author/certificate" || path === "configuration/trustedsigners/repository/certificate") {
+      const algorithm = attributes.hashAlgorithm?.trim().toUpperCase();
+      const fingerprint = attributes.fingerprint?.trim();
+      const expectedLength = algorithm === "SHA256" ? 64 : algorithm === "SHA384" ? 96 : algorithm === "SHA512" ? 128 : 0;
+      if (!fingerprint || !expectedLength || !new RegExp(`^[0-9A-F]{${expectedLength}}$`, "iu").test(fingerprint)) {
+        throw new Error("NuGet trusted signer certificates require a matching SHA-256, SHA-384, or SHA-512 fingerprint");
+      }
+      const signerIndex = signerCertificateCounts.length - 1;
+      if (signerIndex < 0) throw new Error("NuGet trusted signer certificate has no signer");
+      const signerCertificateCount = signerCertificateCounts[signerIndex];
+      if (signerCertificateCount === undefined) throw new Error("NuGet trusted signer certificate has no signer");
+      signerCertificateCounts[signerIndex] = signerCertificateCount + 1;
+    }
   });
   parser.on("closetag", () => { stack.pop(); });
   try { parser.write(text).close(); }
-  catch { throw new Error("NuGet configuration is invalid XML"); }
+  catch (error) {
+    if (error instanceof Error && error.message.startsWith("NuGet trusted")) throw error;
+    throw new Error("NuGet configuration is invalid XML");
+  }
   if (parserError || hasDoctype || !rootSeen) throw new Error("NuGet configuration is invalid or uses a forbidden document type");
   if (!packageSourceCount) throw new Error("NuGet configuration must declare package sources");
   if (!mappedSources.size || !mappedPatternCount) throw new Error("NuGet configuration must declare package source mappings with package patterns");
   if ([...mappedSources].some((source) => !packageSources.has(source))) throw new Error("NuGet package source mappings must reference declared package sources");
   if (!auditSourceCount) throw new Error("NuGet configuration must declare explicit audit sources");
-  return { packageSourceCount, mappedSourceCount: mappedSources.size, auditSourceCount };
+  const trustedSignerCount = signerCertificateCounts.length;
+  const signerPolicyIsValid = signatureValidationMode === "require" && trustedSignerCount > 0 && signerCertificateCounts.every((count) => count > 0);
+  if (signatureValidationMode === "require" && !signerPolicyIsValid) {
+    throw new Error("NuGet signatureValidationMode=require requires trusted signers with valid certificate fingerprints");
+  }
+  if (requireTrustedSigners && !signerPolicyIsValid) {
+    throw new Error("NuGet trusted signer enforcement requires signatureValidationMode=require and trusted signers with valid certificate fingerprints");
+  }
+  return {
+    packageSourceCount,
+    mappedSourceCount: mappedSources.size,
+    auditSourceCount,
+    signaturePolicy: signerPolicyIsValid ? "enforced" : "not-required",
+    trustedSignerCount,
+  };
 }
-
-async function resolveNugetConfig(repositoryRoot: string, configPath: string): Promise<{ path: string; relativePath: string; policy: NugetConfigPolicy }> {
+async function resolveNugetConfig(repositoryRoot: string, configPath: string, requireTrustedSigners: boolean): Promise<{ path: string; relativePath: string; policy: NugetConfigPolicy }> {
   if (!configPath?.trim() || isAbsolute(configPath) || configPath.includes("\0") || configPath.split(/[\\/]/u).includes("..")) {
     throw new Error("nugetConfigPath must be a repository-relative path without parent traversal");
   }
@@ -114,7 +158,7 @@ async function resolveNugetConfig(repositoryRoot: string, configPath: string): P
   return {
     path: actualPath,
     relativePath: relative(repositoryRoot, actualPath).split(sep).join("/"),
-    policy: configPolicy(await readFile(actualPath, "utf8")),
+    policy: configPolicy(await readFile(actualPath, "utf8"), requireTrustedSigners),
   };
 }
 
@@ -202,7 +246,7 @@ export async function runNugetRestore(options: NugetRestoreOptions, runtime: Nug
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > MAX_TIMEOUT_MS) throw new Error(`NuGet restore timeout must be between 1000 and ${MAX_TIMEOUT_MS} milliseconds`);
 
   const target = await resolveDotnetTarget(options.repositoryPath, options.targetPath);
-  const config = await resolveNugetConfig(target.repositoryRoot, options.nugetConfigPath);
+  const config = await resolveNugetConfig(target.repositoryRoot, options.nugetConfigPath, options.requireTrustedSigners ?? false);
   const sourceFingerprint = await workingTreeFingerprint(target.repositoryRoot);
   const commands: NugetRestoreResult["commands"] = [];
   let sdkVersion: string | undefined;

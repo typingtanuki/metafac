@@ -66,6 +66,7 @@ test("NuGet restore applies source mapping and reports a clean, available audit"
     assert.equal(result.passed, true);
     assert.equal(result.outcome, "clean");
     assert.equal(result.auditStatus, "complete");
+    assert.equal(result.signaturePolicy, "not-required");
     assert.equal(result.packageSourceCount, 2);
     assert.equal(result.mappedSourceCount, 2);
     assert.equal(result.auditSourceCount, 1);
@@ -137,4 +138,32 @@ test("NuGet workflow step records audit-unavailable evidence before failing", as
     assert.equal(results[0]!.outcome, "audit-unavailable");
     assert.equal(results[0]!.auditStatus, "unavailable");
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+test("NuGet restore can require signed packages from configured trusted signer certificates", async () => {
+  const trustedConfig = nugetConfig.replace("</configuration>", `
+  <config><add key="signatureValidationMode" value="require"/></config>
+  <trustedSigners>
+    <author name="contoso"><certificate fingerprint="${"a".repeat(64)}" hashAlgorithm="SHA256"/></author>
+  </trustedSigners>
+</configuration>`);
+  const root = await repository(trustedConfig);
+  try {
+    const result = await runNugetRestore({ ...options(root), requireTrustedSigners: true }, runtime());
+    assert.equal(result.passed, true);
+    assert.equal(result.signaturePolicy, "enforced");
+    assert.equal(result.trustedSignerCount, 1);
+    assert.equal(result.auditStatus, "complete");
+  } finally { await rm(root, { recursive: true, force: true }); }
+
+  const noSignerRoot = await repository();
+  try {
+    const commands = runtime();
+    await assert.rejects(runNugetRestore({ ...options(noSignerRoot), requireTrustedSigners: true }, commands), /trusted signer enforcement requires/u);
+    assert.equal(commands.calls.length, 0);
+  } finally { await rm(noSignerRoot, { recursive: true, force: true }); }
+
+  const weakPolicyRoot = await repository(trustedConfig.replace('value="require"', 'value="accept"'));
+  try {
+    await assert.rejects(runNugetRestore({ ...options(weakPolicyRoot), requireTrustedSigners: true }, runtime()), /signatureValidationMode=require/u);
+  } finally { await rm(weakPolicyRoot, { recursive: true, force: true }); }
 });

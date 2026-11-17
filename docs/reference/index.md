@@ -132,6 +132,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Create a release manifest and promote the verified artifact](../how-to-guides/use-release-manifest.md)
 - [Deploy an immutable image to Kubernetes](../how-to-guides/use-kubernetes-deployment.md)
 - [Plan and publish selected KMP Maven publications](../how-to-guides/publish-kmp-maven.md)
+- [Project diagnostic workflow status](../how-to-guides/project-workflow-status.md)
 - [Run commands with retained output logs](../how-to-guides/run-logged-command.md)
 - [Use secrets for an authorized command](../how-to-guides/use-scoped-secrets.md)
 - [Node package manager scripts with bounded output](../how-to-guides/use-node-package-manager-steps.md)

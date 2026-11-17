@@ -88,3 +88,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added host-authorized Cosign signing and verification for package/blob files and digest-pinned container images, with exact keyless identity/issuer checks and bounded failure handling.
 - Added host-authorized Kubernetes Deployment updates for explicit digest-pinned images, with resource-version preconditions and read-after-write readiness inspection.
 - Documented provider-specific recovery after ambiguous KMP publication, Cosign signing, ADB installation, GitHub merge, and Kubernetes deployment; distinguish definitive launch failures from unknown remote outcomes.
+- Added `projectWorkflowStatus` for diagnostic event-stream projections with separate previews, selected routes, blockers, persistence warnings, and no mutation permissions.

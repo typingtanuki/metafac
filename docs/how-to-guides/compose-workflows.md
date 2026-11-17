@@ -53,6 +53,8 @@ await runWorkflow(workflow, { diskPath: process.cwd(), minimumAvailableBytes: 1 
 
 The default `output: "console"` preserves the existing human-readable progress display. Action code may still write to the console independently. Event callback exceptions propagate through the runner, and failure text may contain subprocess diagnostics; redact it before sending events to external systems.
 
+To reduce retained events to diagnostic status and evidence without treating them as permission, use [`projectWorkflowStatus`](project-workflow-status.md).
+
 ## Cancel a workflow
 
 Pass an `AbortSignal` in the runner options: `runWorkflow(workflow, input, { signal })`. The same signal is available to actions and checks; task-tracker fetch and Beads child-process operations forward it alongside their per-operation timeouts. Aborting rejects with an `AbortError`, persists a `cancelled` run status, and emits `step.cancelled` when a step is active plus `workflow.cancelled`.

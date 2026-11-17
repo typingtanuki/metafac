@@ -20,6 +20,8 @@ Integrations return typed data and own process/API details. Review each module's
 Workflow types, steps, actions, checks, and `runWorkflow` support caller-owned graphs when operations require explicit ordering, state, or conditional transitions. See [Compose workflows from utilities](../how-to-guides/compose-workflows.md) for a runnable graph sample and the [feature](workflows/feature-workflows.md) and [closed-bead review](workflows/review-closed-bead.md) composition samples.
 Action failures may use `AgentFailureError` from `metafac/integrations/process-diagnostics` with `test-failure`, `tool-not-found`, `timeout`, `malformed-output`, or `authorization-denied`. The workflow runner preserves that classification on `step.failed` events and persisted step records; command diagnostics retain their bounded, redacted excerpt and full-log reference.
 
+`projectWorkflowStatus` in `metafac/workflow/presentation` reduces one event stream to diagnostic state and evidence. It never grants permission to retry or mutate; see the [workflow status projection guide](../how-to-guides/project-workflow-status.md).
+
 Plugin steps/checks are regular TypeScript operations with serializable inputs and structured results; their optional workflow adapters do not own the underlying behavior. See the [plugin API reference](plugin-api.md).
 
 A direct integration call is preferable when sequencing adds no useful behavior. Graphs are never selected or executed automatically.

@@ -1724,7 +1724,12 @@ declare namespace api_workflow_presentation_6ed0d252 {
     export {
         formatWorkflowProgress,
         formatWorkflowRunDetail,
-        formatWorkflowGraph
+        projectWorkflowStatus,
+        formatWorkflowGraph,
+        WorkflowStatusStepEvidence,
+        WorkflowStatusBlocker,
+        WorkflowStatusSuggestion,
+        WorkflowStatusProjection
     }
 }
 
@@ -5596,6 +5601,9 @@ const projectValidationsPassedCheck: Check<ProjectPath_2, typeof inputSchema_26,
 const projectValidationStep: Step<ProjectPath_3>;
 
 // @public
+function projectWorkflowStatus(events: readonly WorkflowRunEvent[]): WorkflowStatusProjection;
+
+// @public
 function promoteReleaseManifest(repositoryPath: string, candidate: ReleaseManifest, authorize: ReleaseApprovalAuthorizer, promote: ReleasePromoter, options?: {
     timeoutMs?: number;
 }, runtime?: ArtifactSignatureRuntime): Promise<ReleasePromotionResult>;
@@ -7193,6 +7201,49 @@ type WorkflowRunOptions = {
 
 // @public (undocumented)
 type WorkflowRunStatus = "running" | "succeeded" | "failed" | "cancelled";
+
+// @public (undocumented)
+type WorkflowStatusBlocker = Readonly<{
+    kind: "step-failed" | "workflow-failed" | "cancelled";
+    stepName?: string;
+    attempt?: number;
+    message?: string;
+    failureKind?: AgentFailureKind;
+}>;
+
+// @public (undocumented)
+type WorkflowStatusProjection = Readonly<{
+    runId?: string;
+    workflowName?: string;
+    status: WorkflowRunStatus | "unknown";
+    statusAuthority: "event-stream-diagnostic";
+    terminalEventObserved: boolean;
+    currentStep?: Readonly<{
+        stepName: string;
+        attempt?: number;
+    }>;
+    nextStepPreview?: string;
+    selectedNextStep?: string;
+    steps: readonly WorkflowStatusStepEvidence[];
+    blockers: readonly WorkflowStatusBlocker[];
+    warnings: readonly string[];
+    eventsObserved: number;
+    nextPermittedActions: readonly [];
+    suggestedActions: readonly WorkflowStatusSuggestion[];
+}>;
+
+// @public (undocumented)
+type WorkflowStatusStepEvidence = Readonly<{
+    stepName: string;
+    attempt: number;
+    status: "running" | "succeeded" | "skipped" | "failed" | "cancelled";
+    detail?: string;
+    failureKind?: AgentFailureKind;
+    routedTo?: string;
+}>;
+
+// @public (undocumented)
+type WorkflowStatusSuggestion = "inspect-event-source" | "inspect-persisted-run" | "reconcile-external-effects" | "review-recorded-evidence";
 
 // @public (undocumented)
 function workingTreeFingerprint(repositoryPath: string): Promise<string>;

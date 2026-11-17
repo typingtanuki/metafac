@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
-import { chmod, mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { chmod, mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
@@ -164,4 +165,36 @@ test("publish keeps guard through secure invocation and discards output", { skip
     assert.equal(result.sourceStable, true);
     assert.equal("stdout" in result, false);
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("timed-out publication reports unknown after one invocation", { skip: process.platform === "win32" }, async () => {
+  const root = await repository();
+  const invocationMarker = join(tmpdir(), `metafac-publish-invocations-${randomUUID()}`);
+  try {
+    const wrapper = join(root, "gradlew");
+    await writeFile(wrapper, `#!/bin/sh\nprintf x >> "${invocationMarker}"\nexec sleep 3\n`);
+    await chmod(wrapper, 0o755);
+    const plan = await planKmpMavenPublications({
+      repositoryPath: root,
+      destinationUrl: "https://repo.example/maven",
+      tasks: [task],
+      timeoutMs: 1_000,
+    }, { run: async () => ({ exitCode: 0 }) });
+
+    const result = await publishKmpMavenPublications(
+      plan,
+      [{ name: "repo", environmentVariable: "MAVEN_TOKEN" }],
+      async () => true,
+      { getAuthorizedSecret: async () => "token" },
+    );
+
+    assert.equal(result.outcome, "unknown");
+    assert.equal(result.timedOut, true);
+    assert.equal(await readFile(invocationMarker, "utf8"), "x");
+  } finally {
+    await Promise.all([
+      rm(root, { recursive: true, force: true }),
+      rm(invocationMarker, { force: true }),
+    ]);
+  }
 });

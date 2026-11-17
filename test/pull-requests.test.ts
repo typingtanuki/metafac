@@ -138,6 +138,28 @@ test("merge recovers an ambiguous CLI failure when GitHub confirms the PR is mer
   assert.equal(mergeCalls, 1);
 });
 
+test("an unresolved merge error preserves the original failure without retrying the mutation", async () => {
+  let viewCalls = 0;
+  let mergeCalls = 0;
+  const client = createPullRequestClient({ run: async (_file, args) => {
+    if (args[0] === "api" && args[1]?.includes("/check-runs?")) return JSON.stringify({ total_count: 1, check_runs: [{ name: "CI", status: "completed", conclusion: "success" }] });
+    if (args[0] === "api") return JSON.stringify({ state: "success", total_count: 0, statuses: [] });
+    if (args[1] === "merge") {
+      mergeCalls++;
+      throw new Error("merge response was lost");
+    }
+    viewCalls++;
+    return pr(SHA);
+  } });
+
+  await assert.rejects(
+    client.merge({ repositoryPath: "/repo", pullRequestId: "12" }),
+    /merge response was lost/u,
+  );
+  assert.equal(viewCalls, 4);
+  assert.equal(mergeCalls, 1);
+});
+
 test("merge workflow gate requires recorded successful checks for the same SHA", () => {
   const context: WorkflowContext = { id: "run", workflowName: "test", startedAt: new Date().toISOString(), status: "running", steps: [], metadata: new Map() };
   assert.ok(mergePullRequestStep.preExecutionGate);

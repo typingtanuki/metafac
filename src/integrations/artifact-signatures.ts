@@ -180,7 +180,10 @@ async function run(runtime: ArtifactSignatureRuntime, args: string[], root: stri
 }
 
 function signingFailure(command: CommandOutput, timeoutMs: number): Error {
-  const reason = command.timedOut ? `timed out after ${timeoutMs} ms` : command.launchErrorCode ? `could not launch (${command.launchErrorCode})` : `exited with code ${command.exitCode}`;
+  if (command.launchErrorCode) {
+    return new Error(`Cosign signing could not launch (${command.launchErrorCode}); no signature write was attempted`);
+  }
+  const reason = command.timedOut ? `timed out after ${timeoutMs} ms` : `exited with code ${command.exitCode}`;
   return new Error(`Cosign signing ${reason}; remote signature state may be unknown`);
 }
 

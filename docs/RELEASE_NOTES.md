@@ -87,3 +87,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added a caller-owned GitHub Actions release sample with immutable action pins, least-privilege job permissions, and an explicitly approved protected-environment promotion gate.
 - Added host-authorized Cosign signing and verification for package/blob files and digest-pinned container images, with exact keyless identity/issuer checks and bounded failure handling.
 - Added host-authorized Kubernetes Deployment updates for explicit digest-pinned images, with resource-version preconditions and read-after-write readiness inspection.
+- Documented provider-specific recovery after ambiguous KMP publication, Cosign signing, ADB installation, GitHub merge, and Kubernetes deployment; distinguish definitive launch failures from unknown remote outcomes.

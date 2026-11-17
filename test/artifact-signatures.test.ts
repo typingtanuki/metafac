@@ -137,6 +137,60 @@ test("verifies digest-pinned container signatures with explicit keyless trust", 
   ]);
 });
 
+test("a timed-out container signature can be reconciled by verifying the exact image digest", async () => {
+  const root = await fixture();
+  let signaturePresent = false;
+  let signCalls = 0;
+  let verificationCalls = 0;
+  const runtime: ArtifactSignatureRuntime = {
+    async run({ args }) {
+      if (args[0] === "sign") {
+        signCalls++;
+        signaturePresent = true;
+        return { exitCode: 1, timedOut: true, outputFile: "/tmp/cosign.log", lineCount: 0, tail: [] };
+      }
+      verificationCalls++;
+      return {
+        exitCode: signaturePresent ? 0 : 1,
+        outputFile: "/tmp/cosign.log",
+        lineCount: 1,
+        tail: [],
+      };
+    },
+  };
+
+  await assert.rejects(
+    signArtifact({ kind: "container", repositoryPath: root, imageReference: image }, async () => "allow", runtime),
+    /remote signature state may be unknown/u,
+  );
+  const result = await verifyArtifactSignature({
+    kind: "container",
+    repositoryPath: root,
+    imageReference: image,
+    trust,
+  }, runtime);
+
+  assert.equal(result.signatureVerified, true);
+  assert.equal(result.artifactSha256, "a".repeat(64));
+  assert.equal(signCalls, 1);
+  assert.equal(verificationCalls, 1);
+});
+
+test("a Cosign launch failure is definitive and does not claim an unknown signature write", async () => {
+  const root = await fixture();
+  let calls = 0;
+  await assert.rejects(
+    signArtifact({ kind: "container", repositoryPath: root, imageReference: image }, async () => "allow", {
+      async run() {
+        calls++;
+        return { exitCode: 1, launchErrorCode: "ENOENT", outputFile: "/tmp/cosign.log", lineCount: 0, tail: [] };
+      },
+    }),
+    /no signature write was attempted/u,
+  );
+  assert.equal(calls, 1);
+});
+
 test("refuses to overwrite an existing blob signature bundle", async () => {
   const root = await fixture();
   await writeFile(join(root, "already.bundle"), "keep me");

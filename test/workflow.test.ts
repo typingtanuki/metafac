@@ -601,6 +601,24 @@ test("APK installation failure leaves earlier authorized device changes and does
   ]);
 });
 
+test("an ADB install timeout stops at the ambiguous device without retrying or touching later devices", async () => {
+  const calls: string[][] = [];
+  await assert.rejects(
+    pushApkToDevices(".", "app.apk", ["one", "two"], async () => "allow", true, {
+      run: async (_file, args) => {
+        calls.push(args);
+        if (args[0] === "devices") return { exitCode: 0, stdout: "one\tdevice\ntwo\tdevice\n" };
+        if (args[2] === "install") return { exitCode: 1, timedOut: true, stderr: "connection lost" };
+        return { exitCode: 0 };
+      },
+    }),
+    /ADB install on one timed out/u,
+  );
+  assert.deepEqual(calls.map((args) => args[0] === "devices" ? "devices" : `${args[1]}:${args[2]}`), [
+    "devices", "one:push", "one:install",
+  ]);
+});
+
 
 test("model selection steps store independent models by role identifier", async () => {
   const context = testContext();

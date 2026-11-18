@@ -51,7 +51,7 @@ const inputSchema = z
 			.array(
 				z.object({
 					name: z.string().min(1),
-					kind: z.enum(["build", "test", "security", "acceptance"]),
+					kind: z.enum(["build", "test", "security", "acceptance", "provenance"]),
 					passed: z.literal(true),
 					sourceFingerprint: z.string().min(1),
 					evidenceSha256: sha256,

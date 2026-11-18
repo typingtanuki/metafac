@@ -79,6 +79,15 @@ async function fixture(): Promise<{
 					passed: true,
 					sourceFingerprint,
 					evidenceSha256: sha256("build evidence"),
+					artifactSha256: sha256(artifact),
+				},
+				{
+					name: "provenance",
+					kind: "provenance",
+					passed: true,
+					sourceFingerprint,
+					evidenceSha256: sha256("provenance attestation"),
+					artifactSha256: sha256(artifact),
 				},
 				{
 					name: "device-uat",
@@ -144,6 +153,21 @@ test("release manifest binds clean source, passing UAT, SBOM, signature, and des
 			result.manifest.artifact.sha256,
 		);
 		assert.match(result.manifestSha256, /^[a-f0-9]{64}$/u);
+		assert.equal(
+			result.manifest.checks.find((check) => check.kind === "provenance")
+				?.artifactSha256,
+			result.manifest.artifact.sha256,
+		);
+		await assert.rejects(
+			createReleaseManifest(
+				{
+					...input,
+					checks: input.checks.filter((check) => check.kind !== "provenance"),
+				},
+				signatureRuntime,
+			),
+			/provenance evidence bound to the exact promoted artifact/u,
+		);
 	} finally {
 		await rm(root, { recursive: true, force: true });
 	}

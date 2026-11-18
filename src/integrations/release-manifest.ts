@@ -51,7 +51,7 @@ const promotionAcknowledgementSchema = z.discriminatedUnion("outcome", [
 
 export type ReleaseCheckEvidence = {
 	name: string;
-	kind: "build" | "test" | "security" | "acceptance";
+	kind: "build" | "test" | "security" | "acceptance" | "provenance";
 	passed: true;
 	sourceFingerprint: string;
 	evidenceSha256: string;
@@ -83,7 +83,7 @@ export type ReleaseManifestInput = {
 const checkSchema = z
 	.object({
 		name: nonempty,
-		kind: z.enum(["build", "test", "security", "acceptance"]),
+		kind: z.enum(["build", "test", "security", "acceptance", "provenance"]),
 		passed: z.literal(true),
 		sourceFingerprint: nonempty,
 		evidenceSha256: sha256Schema,
@@ -335,6 +335,12 @@ function validateChecks(
 		throw new Error(
 			"Every release check must use the exact release source fingerprint",
 		);
+	const requiredArtifactEvidence = ["build", "provenance"] as const;
+	for (const kind of requiredArtifactEvidence) {
+		if (!parsed.some((check) => check.kind === kind && check.artifactSha256 === artifactSha256)) {
+			throw new Error(`Release requires ${kind} evidence bound to the exact promoted artifact`);
+		}
+	}
 	if (
 		!parsed.some(
 			(check) =>

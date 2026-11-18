@@ -6946,7 +6946,7 @@ type ReleaseApprovalRequest = Readonly<{
 // @public (undocumented)
 type ReleaseCheckEvidence = {
     name: string;
-    kind: "build" | "test" | "security" | "acceptance";
+    kind: "build" | "test" | "security" | "acceptance" | "provenance";
     passed: true;
     sourceFingerprint: string;
     evidenceSha256: string;
@@ -6992,6 +6992,7 @@ const releaseManifestSchema: z.ZodObject<{
         kind: z.ZodEnum<{
             acceptance: "acceptance";
             build: "build";
+            provenance: "provenance";
             security: "security";
             test: "test";
         }>;

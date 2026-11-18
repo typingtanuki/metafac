@@ -34,6 +34,10 @@
       "alias": "api_integrations_beads_cli_6898e9dd"
     },
     {
+      "subpath": "./integrations/capability-registry",
+      "alias": "api_integrations_capability_registry_77f1581b"
+    },
+    {
       "subpath": "./integrations/cargo-deny",
       "alias": "api_integrations_cargo_deny_1e47d052"
     },

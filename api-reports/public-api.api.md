@@ -760,6 +760,14 @@ declare namespace api_integrations_beads_cli_6898e9dd {
     }
 }
 
+declare namespace api_integrations_capability_registry_77f1581b {
+    export {
+        createCapabilityRegistry,
+        CapabilityEntrypoint,
+        CapabilityRegistry
+    }
+}
+
 declare namespace api_integrations_cargo_deny_1e47d052 {
     export {
         createCargoDenyCommand,
@@ -2775,6 +2783,20 @@ function buildKmpAppleFrameworks(options: {
 const bundledDocumentationRules = "Use Di\u00E1taxis to keep documentation content in four distinct forms: tutorials (learning-oriented), how-to guides (task-oriented), reference (accurate technical facts), and explanation (concepts and decisions). Follow existing project structure and conventions; use lowercase directory names and file stems, relative links, and update links affected by changes. Do not duplicate content. Keep documentation accurate for the implemented project and update only what is needed.";
 
 // @public (undocumented)
+type CapabilityEntrypoint = {
+    subpath: string;
+    alias: string;
+};
+
+// @public (undocumented)
+type CapabilityRegistry = {
+    formatVersion: 1;
+    source: "public-api-manifest.json";
+    entrypoints: CapabilityEntrypoint[];
+    agentTools: typeof agentToolContracts;
+};
+
+// @public (undocumented)
 const CARGO_DENY_CHECKS: readonly ["licenses", "sources", "bans", "advisories"];
 
 // @public (undocumented)
@@ -3640,6 +3662,9 @@ const createBeadAction: Action<FactoryOptions, typeof inputSchema_6, typeof cont
 
 // @public (undocumented)
 const createBeadStep: Step<FactoryOptions>;
+
+// @public
+function createCapabilityRegistry(entrypoints: readonly CapabilityEntrypoint[]): CapabilityRegistry;
 
 // @public (undocumented)
 function createCargoDenyCommand(options: CargoDenyOptions): Promise<CargoDenyCommand>;

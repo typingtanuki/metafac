@@ -31,3 +31,11 @@ The default file is `~/.software-factory/queue.json`; set `SOFTWARE_FACTORY_QUEU
 The queue serializes operations across clients **within one Node.js process only**. Do not share one queue file across processes or hosts; cross-process locking, distributed scheduling, and durable worker cancellation are not implemented. A lease timeout does not stop the old worker. Its external operation may still complete, so a replacement worker can duplicate side effects; lease tokens fence queue updates, not external systems. Make work idempotent and inspect uncertain mutations before retrying. `get` may reclaim expired leases and therefore can update state. The queue is capped at 10,000 entries and 16 MiB; it does not prune terminal history automatically.
 
 The caller must authorize queue mutations, validate the referenced work item, heartbeat long-running work, and handle failures. This API is a durable single-process scheduler, not an exactly-once execution system. See [work-item state](use-work-items.md), [mutation recovery](../reference/mutation-retries.md), and the [capability index](../reference/capabilities.md).
+
+For a read-only operator summary, pass the queue and the same runtime schemas used for persisted work items to `readFactoryFleet` from `metafac/workflow/fleet`. It joins queue snapshots with validated work-item records and reports queued/running/blocked/manual/completed/unknown, stage, pending approval IDs, and expired leases (`stale: true`). Expired leases and missing/corrupt records are shown as unknown; the projection does not recover leases, mutate records, execute work, or grant permissions. It omits corrupt work-item records because their stage, status, and approval data cannot be trusted; a queue-only missing record remains visible as unknown.
+
+```ts
+import { readFactoryFleet } from "metafac/workflow/fleet";
+
+const rows = await readFactoryFleet(queue, workItemSchemas);
+```

@@ -1752,6 +1752,14 @@ declare namespace api_workflow_definition_fingerprint_4365b4a6 {
     }
 }
 
+declare namespace api_workflow_fleet_65ab00f9 {
+    export {
+        readFactoryFleet,
+        FactoryFleetStatus,
+        FactoryFleetEntry
+    }
+}
+
 declare namespace api_workflow_intake_d232e73b {
     export {
         acceptFactoryIntake,
@@ -2260,6 +2268,7 @@ declare namespace api_workflow_work_items_d420a705 {
     export {
         createWorkItem,
         readWorkItem,
+        listWorkItems,
         updateWorkItem,
         requestWorkItemApproval,
         decideWorkItemApproval,
@@ -4010,6 +4019,20 @@ type ExistingFinding = {
 };
 
 // @public (undocumented)
+type FactoryFleetEntry = {
+    workItemId: string;
+    queueItemId?: string;
+    title?: string;
+    stage?: string;
+    status: FactoryFleetStatus;
+    stale: boolean;
+    approvalIds: readonly string[];
+};
+
+// @public (undocumented)
+type FactoryFleetStatus = "queued" | "running" | "blocked" | "manual" | "completed" | "unknown";
+
+// @public (undocumented)
 type FactoryIntakeAuthorizer = (request: FactoryIntakeRequest) => boolean | Promise<boolean>;
 
 // @public (undocumented)
@@ -4043,6 +4066,7 @@ type FactoryQueueClient = {
     fail(itemId: string, leaseToken: string, retryable: boolean): Promise<FactoryQueueItem>;
     cancel(itemId: string): Promise<FactoryQueueItem>;
     get(itemId: string): Promise<FactoryQueueItem | undefined>;
+    list(): Promise<readonly FactoryQueueItem[]>;
 };
 
 // @public (undocumented)
@@ -5451,6 +5475,9 @@ function listLinkedFindings(repositoryPath: string, sourceBeadId: string): Promi
 // @public
 function listRustPackageFiles(options: RustPackageOptions, runtime?: RustPackageRuntime): Promise<RustPackageListResult>;
 
+// @public
+function listWorkItems<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>>(schemas: WorkItemSchemas<TInputs, TArtifacts>): Promise<readonly WorkItemLookup<TInputs, TArtifacts>[]>;
+
 // @public (undocumented)
 function lookupWorkflowRun(id: string): Promise<WorkflowRunLookup>;
 
@@ -6232,6 +6259,9 @@ const queueItemSchema: z.ZodObject<{
 
 // @public (undocumented)
 function readClosedBead(repositoryPath: string, id: string): Promise<ClosedBeadsIssue | undefined>;
+
+// @public
+function readFactoryFleet<TInputs extends Record<string, WorkItemJsonValue>, TArtifacts extends Record<string, WorkItemJsonValue>>(queue: FactoryQueueClient, schemas: WorkItemSchemas<TInputs, TArtifacts>, now?: Date): Promise<readonly FactoryFleetEntry[]>;
 
 // @public (undocumented)
 const readOnlyReviewSessionOptions: {

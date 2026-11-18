@@ -61,6 +61,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added an append-only per-work-item JSONL journal with ordered stage, tool, evidence, and approval events, size limits, sensitive-key redaction, and local single-writer guarantees.
 - Added `PullRequestMutationError` with explicit definitive-launch versus unknown outcomes for PR creation/merge; PR merges require confirmed readback and uncertain writes are never automatically retried.
 - Added isolated per-work-item Git clones and constrained Docker/Podman command execution with explicit resource budgets, disabled-by-default networking, credential allowlists, and host-authorized cleanup.
+- Added a read-only factory fleet projection over durable queue and work-item records, showing stages, pending approvals, stale leases, and unknown state without mutation permissions.
 
 - Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.

@@ -44,6 +44,7 @@ export type FactoryQueueClient = {
   fail(itemId: string, leaseToken: string, retryable: boolean): Promise<FactoryQueueItem>;
   cancel(itemId: string): Promise<FactoryQueueItem>;
   get(itemId: string): Promise<FactoryQueueItem | undefined>;
+  list(): Promise<readonly FactoryQueueItem[]>;
 };
 
 const fileLocks = new Map<string, Promise<void>>();
@@ -225,6 +226,12 @@ export function createFactoryQueue(options: FactoryQueueOptions = {}, runtime: F
       return mutate(async (state, instant) => {
         const changed = recoverExpired(state, instant);
         return { result: state.items.find((item) => item.id === z.uuid().parse(id)), changed };
+      });
+    },
+    async list() {
+      return withFileLock(path, async () => {
+        const state = await loadState(path, settings);
+        return Object.freeze(state.items.map((item) => Object.freeze({ ...item, lease: item.lease ? Object.freeze({ ...item.lease }) : undefined })));
       });
     },
   };

@@ -42,6 +42,8 @@ Plugin steps/checks are regular TypeScript operations with serializable inputs a
 
 `metafac/integrations/work-item-workspaces` creates separate UUID-keyed Git clones and runs commands in a constrained Docker/Podman sandbox. Resource limits, network access, and credential names are explicit; the workspace is the only writable host mount. Removal requires a host authorization callback and discards that item's uncommitted clone. This is defense in depth, not a VM boundary. See the [isolated workspace guide](../how-to-guides/use-isolated-workspaces.md).
 
+`metafac/workflow/fleet` provides `readFactoryFleet`, a read-only projection that joins the queue snapshot with validated persisted work items. It labels expired leases and missing state as unknown, surfaces pending approvals and stage, and never mutates queue/work-item data or grants execution permission. See the [factory queue guide](../how-to-guides/use-factory-queue.md).
+
 A direct integration call is preferable when sequencing adds no useful behavior. Graphs are never selected or executed automatically.
 
 ## Testing integrations

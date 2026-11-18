@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { link, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -232,6 +232,23 @@ export async function readWorkItem<
   } catch {
     return { status: "corrupt" };
   }
+}
+
+/** Lists validated persisted work items without changing their state. */
+export async function listWorkItems<
+  TInputs extends JsonObject,
+  TArtifacts extends Record<string, JsonValue>,
+>(schemas: WorkItemSchemas<TInputs, TArtifacts>): Promise<readonly WorkItemLookup<TInputs, TArtifacts>[]> {
+  let names: string[];
+  try {
+    names = await readdir(workItemsDirectory());
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return Object.freeze([]);
+    throw error;
+  }
+  const ids = names.filter((name) => /^[0-9a-f-]{36}\.json$/i.test(name)).map((name) => name.slice(0, -5));
+  const records = await Promise.all(ids.map((id) => readWorkItem(id, schemas)));
+  return Object.freeze(records);
 }
 
 type InternalWorkItemUpdate<TArtifacts extends Record<string, JsonValue>> = {

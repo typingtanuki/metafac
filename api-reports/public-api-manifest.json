@@ -442,6 +442,10 @@
       "alias": "api_workflow_definition_fingerprint_4365b4a6"
     },
     {
+      "subpath": "./workflow/fleet",
+      "alias": "api_workflow_fleet_65ab00f9"
+    },
+    {
       "subpath": "./workflow/intake",
       "alias": "api_workflow_intake_d232e73b"
     },

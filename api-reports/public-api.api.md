@@ -1181,6 +1181,19 @@ declare namespace api_integrations_performance_budgets_9a417cc1 {
     }
 }
 
+declare namespace api_integrations_platform_workers_07760305 {
+    export {
+        executeOnPlatformWorker,
+        WorkerOperatingSystem,
+        WorkerArchitecture,
+        WorkerPlatform,
+        PlatformWorker,
+        PlatformWorkerRequest,
+        PlatformWorkerPool,
+        PlatformWorkerResult
+    }
+}
+
 declare namespace api_integrations_process_diagnostics_33635b79 {
     export {
         sanitizeDiagnosticText,
@@ -4324,6 +4337,9 @@ const evidenceManifestSchema: z.ZodObject<{
     }, z.core.$strip>>;
 }, z.core.$strip>;
 
+// @public
+function executeOnPlatformWorker(pool: PlatformWorkerPool, target: WorkerPlatform, request: PlatformWorkerRequest): Promise<PlatformWorkerResult>;
+
 // @public (undocumented)
 function executeRemoteCommand(options: Partial<RemoteCommandOptions>, runner?: SshProcessRunner): Promise<RemoteCommandResult>;
 
@@ -6320,6 +6336,39 @@ function planKmpMavenPublications(options: {
 }, runtime?: KmpPublicationRuntime): Promise<KmpMavenPublicationPlan>;
 
 // @public (undocumented)
+type PlatformWorker = Readonly<{
+    id: string;
+    platform: WorkerPlatform;
+}>;
+
+// @public (undocumented)
+type PlatformWorkerPool = Readonly<{
+    select(target: WorkerPlatform): Promise<PlatformWorker | undefined>;
+    execute(workerId: string, request: PlatformWorkerRequest): Promise<Readonly<{
+        exitCode: number;
+        outputReference?: string;
+    }>>;
+}>;
+
+// @public (undocumented)
+type PlatformWorkerRequest = Readonly<{
+    executable: string;
+    args: readonly string[];
+    workingDirectory: string;
+    timeoutMs: number;
+}>;
+
+// @public (undocumented)
+type PlatformWorkerResult = Readonly<{
+    status: "unavailable" | "failed" | "succeeded";
+    target: WorkerPlatform;
+    workerId?: string;
+    exitCode?: number;
+    outputReference?: string;
+    reason?: string;
+}>;
+
+// @public (undocumented)
 type PluginApiVersion = (typeof SUPPORTED_METAFAC_PLUGIN_API_VERSIONS)[number];
 
 // @public (undocumented)
@@ -8183,6 +8232,18 @@ function visitCommandOutputLines(result: CommandRunResult, visit: (line: string)
 function withStableSource<T>(repositoryPath: string, operation: () => Promise<T>): Promise<{
     result: T;
     sourceFingerprint: string;
+}>;
+
+// @public (undocumented)
+type WorkerArchitecture = "x64" | "arm64";
+
+// @public (undocumented)
+type WorkerOperatingSystem = "linux" | "macos" | "windows";
+
+// @public (undocumented)
+type WorkerPlatform = Readonly<{
+    os: WorkerOperatingSystem;
+    architecture: WorkerArchitecture;
 }>;
 
 // @public (undocumented)

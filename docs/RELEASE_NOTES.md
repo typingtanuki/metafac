@@ -80,6 +80,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added per-test attempt history and environment-bound flaky classification that preserves failure evidence across retry success.
 - Added a GitLab pull-request read/check adapter with exact-head pipeline binding; GitLab create and merge remain explicitly unsupported.
 - Added provider-neutral CI status reads for GitHub Actions and GitLab, normalized to exact-SHA checks with incomplete results kept pending.
+- Added explicit remote OS/architecture worker dispatch with pre-execution identity checks and no fallback for missing or mismatched workers.
 
 - Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.

@@ -1864,6 +1864,14 @@ declare namespace api_workflow_review_risk_d0a89366 {
     }
 }
 
+declare namespace api_workflow_reviewer_evidence_32712a2b {
+    export {
+        createReviewerEvidenceBundle,
+        ReviewerEvidenceBundleInput,
+        ReviewerEvidenceBundle
+    }
+}
+
 declare namespace api_workflow_run_journal_47c3ab5c {
     export {
         appendWorkItemRunEvent,
@@ -3507,6 +3515,9 @@ function createReleasePromotionStep(authorize: ReleaseApprovalAuthorizer, promot
 // @public
 function createRemoteExecutionProvider(transport: RemoteExecutionTransport): ExecutionProvider;
 
+// @public
+function createReviewerEvidenceBundle(input: ReviewerEvidenceBundleInput): ReviewerEvidenceBundle;
+
 // @public (undocumented)
 function createRunGradleTestsAction(commandRuntime?: GradleTestRuntime): Action<GradleTestOptions, typeof inputSchema_8, typeof contextSchema_7>;
 
@@ -3963,6 +3974,30 @@ const eventSchema: z.ZodObject<{
 
 // @public (undocumented)
 const eventTypes: readonly ["stage.transition", "tool.invocation", "evidence.reference", "approval.requested", "approval.decided"];
+
+// @public (undocumented)
+const evidenceInputSchema: z.ZodObject<{
+    pullRequestUrl: z.ZodURL;
+    sourceRevision: z.ZodString;
+    sourceFingerprint: z.ZodString;
+    checks: z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        status: z.ZodEnum<{
+            failed: "failed";
+            passed: "passed";
+        }>;
+        sourceFingerprint: z.ZodString;
+    }, z.core.$strict>>;
+    expectedChecks: z.ZodArray<z.ZodString>;
+    expectedArtifacts: z.ZodArray<z.ZodString>;
+    artifacts: z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        digest: z.ZodString;
+        sourceFingerprint: z.ZodString;
+    }, z.core.$strict>>;
+    failures: z.ZodArray<z.ZodString>;
+    unresolvedRisks: z.ZodArray<z.ZodString>;
+}, z.core.$strict>;
 
 // @public (undocumented)
 type EvidenceManifest = z.infer<typeof evidenceManifestSchema>;
@@ -6615,6 +6650,28 @@ type ReviewedCommitResult = {
 
 // @public (undocumented)
 const REVIEWER_MODEL = "reviewer";
+
+// @public (undocumented)
+type ReviewerEvidenceBundle = Readonly<{
+    pullRequestUrl: string;
+    sourceRevision: string;
+    sourceFingerprint: string;
+    checks: readonly Readonly<{
+        name: string;
+        status: "passed" | "failed" | "missing" | "stale";
+    }>[];
+    artifacts: readonly Readonly<{
+        name: string;
+        digest?: string;
+        status: "verified-reference" | "missing" | "stale";
+    }>[];
+    failures: readonly string[];
+    unresolvedRisks: readonly string[];
+    markdown: string;
+}>;
+
+// @public (undocumented)
+type ReviewerEvidenceBundleInput = z.input<typeof evidenceInputSchema>;
 
 // @public (undocumented)
 function reviewFeature(prompt: string, repositoryPath: string, input: PiSelection, priorFeedback: string[], scope?: "quality" | "request"): Promise<string>;

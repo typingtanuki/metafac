@@ -5,6 +5,7 @@ Metafac provides direct utility APIs, caller-owned workflow composition, and a v
 ## Agent capability index
 
 The [capability index](capabilities.md) maps current bundled utilities to imports, inputs, results, effects, credentials, and failure behavior.
+The [ecosystem support scorecard](ecosystem-support.md) distinguishes tested operations from partial and unsupported language-specific capabilities.
 
 ## Third-party plugin API
 
@@ -58,7 +59,7 @@ Step declarations under `metafac/workflow/steps/` are graph nodes with `name`, `
 | code | Run .NET validations | Builds and tests a selected solution/project, checks formatting, and records target frameworks and test filters. | [Reference](steps/dotnet.md) |
 | code | Run locked NuGet restore and audit | Uses explicit source mapping and audit sources, locked dependencies, and fails closed when advisory data is unavailable. | [Step contract](steps/nuget-restore.md), [usage guide](../how-to-guides/use-nuget-restore.md) |
 | code | Pack and publish .NET artifacts | Packs and inspects NuGet packages, or publishes selected framework/RID outputs with file digests; remote NuGet push is a separate host-authorized direct operation. | [Step contract](steps/dotnet-artifacts.md), [usage guide](../how-to-guides/use-dotnet-artifacts.md) |
-| code | Run KMP target tests | Runs caller-selected Gradle test tasks and reports each target as executed, skipped, or unavailable. | [Reference](steps/kmp-target-tests.md) |
+| code | Run KMP target tests | Runs caller-selected target tasks, checks declared prerequisites, and reports per-target status with toolchain evidence. | [Reference](steps/kmp-target-tests.md) |
 | code | Build KMP Apple artifacts | Builds selected macOS framework/XCFramework Gradle tasks, reports slice hashes, and creates a separate SwiftPM binary package. | [Step contract](steps/kmp-apple.md), [usage guide](../how-to-guides/use-kmp-apple-frameworks.md) |
 | code | Plan and publish KMP Maven artifacts | Dry-runs explicitly selected Gradle publication tasks; actual publication is a separate host-authorized direct operation. | [Step contract](steps/kmp-publications.md), [usage guide](../how-to-guides/publish-kmp-maven.md) |
 | code | Verify and package JVM artifacts | Verifies JAR signature integrity and creates native jpackage installers with digest-bound results. | [Step contract](steps/java-artifacts.md), [usage guide](../how-to-guides/use-java-artifacts.md) |

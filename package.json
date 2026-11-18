@@ -10,6 +10,7 @@
     "dist",
     "docs",
     "examples/plugins/text-tools",
+    "examples/workflows/issue-to-reviewed-pr.ts",
     "agent/skills/metafac",
     "agent/skills/metafac-workflow-author"
   ],

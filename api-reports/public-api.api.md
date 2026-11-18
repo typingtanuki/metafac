@@ -1825,6 +1825,15 @@ declare namespace api_workflow_presentation_6ed0d252 {
     }
 }
 
+declare namespace api_workflow_preview_b1aefd3d {
+    export {
+        previewWorkflow,
+        simulateWorkflow,
+        WorkflowPreview,
+        WorkflowSimulation
+    }
+}
+
 declare namespace api_workflow_queue_ca6fd33b {
     export {
         createFactoryQueue,
@@ -5955,6 +5964,9 @@ type PluginRuntimeContext = {
     workingDirectory?: string;
 };
 
+// @public
+function previewWorkflow<T extends object>(workflow: Workflow<T>): WorkflowPreview;
+
 // @public (undocumented)
 function probeDns(hostnameInput: string, timeoutInput?: number, resolver?: DnsResolver): Promise<DnsResult>;
 
@@ -7004,6 +7016,9 @@ function signArtifact(options: SignArtifactOptions, authorizeSigning: ArtifactSi
 // @public (undocumented)
 type SignArtifactOptions = BlobSigningOptions | ContainerSigningOptions;
 
+// @public
+function simulateWorkflow<T extends object>(workflow: Workflow<T>, gateOutcomes?: Readonly<Record<string, boolean>>): WorkflowSimulation;
+
 // @public (undocumented)
 const SLSA_PROVENANCE_RESULTS = "slsaProvenanceResults";
 
@@ -7670,6 +7685,19 @@ type WorkflowMetadata = Map<string, unknown>;
 type WorkflowPersistenceFailurePolicy = "best-effort" | "required";
 
 // @public (undocumented)
+type WorkflowPreview = Readonly<{
+    steps: readonly Readonly<{
+        name: string;
+        gates: readonly string[];
+        effects: readonly PluginEffect[];
+        transitions: readonly string[];
+    }>[];
+    unreachableSteps: readonly string[];
+    cycles: readonly (readonly string[])[];
+    executionLimit: number;
+}>;
+
+// @public (undocumented)
 type WorkflowRunEvent = WorkflowRunEventDetails & {
     eventContext?: WorkflowRunEventContext;
 };
@@ -7785,6 +7813,13 @@ type WorkflowRunOptions = {
 
 // @public (undocumented)
 type WorkflowRunStatus = "running" | "succeeded" | "failed" | "cancelled";
+
+// @public (undocumented)
+type WorkflowSimulation = Readonly<{
+    visitedSteps: readonly string[];
+    status: "completed" | "needs-gate-outcome" | "cycle";
+    nextGate?: string;
+}>;
 
 // @public (undocumented)
 type WorkflowStatusBlocker = Readonly<{

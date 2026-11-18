@@ -38,6 +38,17 @@ await runWorkflow(workflow, { diskPath: process.cwd(), minimumAvailableBytes: 1 
 
 Workflow `Action` and `Check` declarations use the self-describing executable contract: stable `id`, Zod `inputSchema` and `contextSchema`, `describe()` metadata (`title`, `summary`, `description`, `resultSchema`, `effects`, `credentials`, and `requiredTools`), plus `run(input, context, runtime?)` or `evaluate(input, context)`. The runner projects schema-declared properties from workflow input and metadata, validates them, then passes those values to the executable. Actions write workflow state through `runtime.workflowContext.metadata` and return `null`; checks return `true` or a non-empty failure string. The graph's `Step<T>` remains an orchestration node with `name`, `description`, references to Actions/Checks, and transitions—not an executable declaration and not a schema-bearing composite.
 
+
+## Preview and simulate without execution
+
+`previewWorkflow` validates the graph and reports its steps, gate titles, declared side effects, routes, unreachable steps, cycles, and the runner's execution limit (default 100 step runs). `simulateWorkflow` follows the graph using explicit caller-provided boolean outcomes keyed by check ID. Neither function invokes checks or actions; simulation stops when it needs an outcome or would repeat a step. This is a route preview, not proof that a gate will pass or that a real run will succeed.
+
+```ts
+import { previewWorkflow, simulateWorkflow } from "metafac/workflow/preview";
+
+const preview = previewWorkflow(workflow);
+const hypothetical = simulateWorkflow(workflow, { reviewApproved: true });
+```
 ## Consume structured run events
 
 `runWorkflow(workflow, input, options)` accepts an optional synchronous `onEvent` callback. It receives typed workflow start/progress/success/failure/cancellation and step start/skip/route/completion/failure/cancellation events in execution order. Use `output: "silent"` to suppress runner-owned console output while handling events yourself:

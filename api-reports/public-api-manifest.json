@@ -462,6 +462,10 @@
       "alias": "api_workflow_presentation_6ed0d252"
     },
     {
+      "subpath": "./workflow/preview",
+      "alias": "api_workflow_preview_b1aefd3d"
+    },
+    {
       "subpath": "./workflow/queue",
       "alias": "api_workflow_queue_ca6fd33b"
     },

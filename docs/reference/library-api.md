@@ -22,6 +22,8 @@ Action failures may use `AgentFailureError` from `metafac/integrations/process-d
 
 `projectWorkflowStatus` in `metafac/workflow/presentation` reduces one event stream to diagnostic state and evidence. It never grants permission to retry or mutate; see the [workflow status projection guide](../how-to-guides/project-workflow-status.md).
 
+`metafac/workflow/preview` exposes static `previewWorkflow` and `simulateWorkflow` analysis. Preview identifies unreachable stages, gate names, action effect declarations, and cycles; simulation follows only caller-supplied outcomes. Neither invokes workflow gates or actions, and neither predicts actual execution results.
+
 `runWorkflow` accepts an optional `eventContext` in `WorkflowRunOptions`; the immutable context is copied onto emitted `WorkflowRunEvent` values. It can carry correlation/origin labels, tool versions, authorization-decision records, artifact IDs, and redaction labels. These are caller-provided context only, not proof, authorization, or persisted audit history.
 
 `metafac/integrations/performance-budgets` compares explicit benchmark/resource metrics and measures repository-contained artifact sizes. Android Macrobenchmark reports are parsed by explicit benchmark and metric selectors; host, toolchain, and device variance is returned for caller policy. The API does not run benchmarks or make environment differences pass/fail decisions; see the [budget guide](../how-to-guides/use-performance-budgets.md).

@@ -442,6 +442,10 @@
       "alias": "api_workflow_definition_fingerprint_4365b4a6"
     },
     {
+      "subpath": "./workflow/failure-taxonomy",
+      "alias": "api_workflow_failure_taxonomy_8d189169"
+    },
+    {
       "subpath": "./workflow/fleet",
       "alias": "api_workflow_fleet_65ab00f9"
     },

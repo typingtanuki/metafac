@@ -66,6 +66,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added static workflow graph preview and gate-outcome simulation, reporting unreachable stages, cycles, effect metadata, and hypothetical routes without executing actions or checks.
 - Added configurable, explainable change-risk categories and review-depth scoring for API, dependencies, security paths, and release paths; risk never authorizes merge.
 - Added PR-linked reviewer evidence bundles with revision/fingerprint references, explicit missing/stale checks and artifacts, SHA-256s, failures, and unresolved risks.
+- Added typed run-failure dispositions for code faults, environment blocks, policy denials, human handoffs, and unknown errors, each with recovery guidance and fail-closed retry semantics.
 
 - Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.

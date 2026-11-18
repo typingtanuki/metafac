@@ -1752,6 +1752,16 @@ declare namespace api_workflow_definition_fingerprint_4365b4a6 {
     }
 }
 
+declare namespace api_workflow_failure_taxonomy_8d189169 {
+    export {
+        classifyRunFailure,
+        RunFailureCategory,
+        RunFailureStatus,
+        RunFailureDisposition,
+        HumanHandoffError
+    }
+}
+
 declare namespace api_workflow_fleet_65ab00f9 {
     export {
         readFactoryFleet,
@@ -2652,6 +2662,9 @@ function checkTcpReachability(result: unknown): true | string;
 
 // @public
 function classifyReviewRisk(changedFiles: readonly string[], policy?: ReviewRiskPolicy): ReviewRisk;
+
+// @public
+function classifyRunFailure(error: unknown): RunFailureDisposition;
 
 // @public (undocumented)
 const cleanRepositoryCheck: Check<FactoryOptions, typeof inputSchema_23, typeof contextSchema_22>;
@@ -4759,6 +4772,11 @@ type HostToolVersion = {
 };
 
 // @public (undocumented)
+class HumanHandoffError extends Error {
+    constructor(message: string);
+}
+
+// @public (undocumented)
 function implementationPrompt(prompt: string, feedback: string[], projectFeedback?: string, sourceFeedback?: string): string;
 
 // @public (undocumented)
@@ -6747,6 +6765,20 @@ function runConfiguredSecurityScan(repositoryPath: string, runtime?: SecuritySca
 
 // @public (undocumented)
 function runContainerCheck(options: ContainerCheckOptions, runtime?: ContainerRuntime): Promise<ContainerCheckResult>;
+
+// @public (undocumented)
+type RunFailureCategory = "code-failure" | "environment-blocked" | "policy-denied" | "human-handoff" | "unknown";
+
+// @public (undocumented)
+type RunFailureDisposition = Readonly<{
+    category: RunFailureCategory;
+    status: RunFailureStatus;
+    message: string;
+    recoveryGuidance: string;
+}>;
+
+// @public (undocumented)
+type RunFailureStatus = "actionable" | "blocked" | "waiting-human";
 
 // @public
 function runGoCoverage(options: GoTestOperationOptions & {

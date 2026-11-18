@@ -28,6 +28,8 @@ Action failures may use `AgentFailureError` from `metafac/integrations/process-d
 
 `metafac/workflow/reviewer-evidence` renders caller-provided source/check/artifact details into a PR-linked Markdown report. Missing expected checks/artifacts and stale source fingerprints are explicit. This does not authenticate or collect evidence; hosts remain responsible for linking checks and digests to the exact revision. See the [reviewer evidence guide](../how-to-guides/create-reviewer-evidence.md).
 
+`metafac/workflow/failure-taxonomy` maps explicit operation errors to actionable code failures, blocked environment/policy outcomes, human handoff, or fail-closed unknown status. It provides recovery guidance but does not authorize retries; see the [failure guide](../how-to-guides/classify-run-failures.md).
+
 `runWorkflow` accepts an optional `eventContext` in `WorkflowRunOptions`; the immutable context is copied onto emitted `WorkflowRunEvent` values. It can carry correlation/origin labels, tool versions, authorization-decision records, artifact IDs, and redaction labels. These are caller-provided context only, not proof, authorization, or persisted audit history.
 
 `metafac/integrations/performance-budgets` compares explicit benchmark/resource metrics and measures repository-contained artifact sizes. Android Macrobenchmark reports are parsed by explicit benchmark and metric selectors; host, toolchain, and device variance is returned for caller policy. The API does not run benchmarks or make environment differences pass/fail decisions; see the [budget guide](../how-to-guides/use-performance-budgets.md).

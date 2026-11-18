@@ -1827,6 +1827,15 @@ declare namespace api_workflow_failure_taxonomy_8d189169 {
     }
 }
 
+declare namespace api_workflow_flaky_tests_81622417 {
+    export {
+        summarizeTestHistory,
+        TestAttempt,
+        TestHistory,
+        TestHistoryResult
+    }
+}
+
 declare namespace api_workflow_fleet_65ab00f9 {
     export {
         readFactoryFleet,
@@ -7619,6 +7628,9 @@ function suggestIssueTriage(value: IssueTriageInput): IssueTriageSuggestion;
 // @public
 function summarizeGoCoverage(results: readonly GoTestOperationResult[]): GoCoverageTargetSummary[];
 
+// @public
+function summarizeTestHistory(history: TestHistory): TestHistoryResult;
+
 // @public (undocumented)
 const SUPPORTED_METAFAC_PLUGIN_API_VERSIONS: readonly [2];
 
@@ -7756,7 +7768,31 @@ type TechnologyCommandRuntime = {
 };
 
 // @public (undocumented)
+type TestAttempt = Readonly<{
+    attempt: number;
+    outcome: "passed" | "failed";
+    startedAt: string;
+    durationMs: number;
+    failure?: string;
+}>;
+
+// @public (undocumented)
 type TestFramework = "jest" | "node" | "junit" | "vitest" | "playwright";
+
+// @public (undocumented)
+type TestHistory = Readonly<{
+    testId: string;
+    environmentId: string;
+    attempts: readonly TestAttempt[];
+}>;
+
+// @public (undocumented)
+type TestHistoryResult = Readonly<{
+    testId: string;
+    environmentId: string;
+    status: "passed" | "failed" | "flaky" | "unknown";
+    attempts: readonly TestAttempt[];
+}>;
 
 // @public (undocumented)
 type TestImpactRule = Readonly<{

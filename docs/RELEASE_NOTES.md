@@ -77,6 +77,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added a configurable artifact-retention planner that protects active runs, referenced artifacts, and release evidence from cleanup.
 - Added a versioned agent-context manifest for declared repository files with SHA-256 freshness checks and explicit missing/stale reporting.
 - Added deterministic opt-in test-impact mapping with rationale, safe fallback coverage for unknown changes, and an explicit full-suite release requirement.
+- Added per-test attempt history and environment-bound flaky classification that preserves failure evidence across retry success.
 
 - Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.

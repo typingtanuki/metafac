@@ -819,6 +819,16 @@ declare namespace api_integrations_container_check_b51b29ed {
     }
 }
 
+declare namespace api_integrations_dependency_policy_0d0f5506 {
+    export {
+        normalizeDependencyPolicyResult,
+        DEPENDENCY_POLICY_ECOSYSTEMS,
+        DependencyPolicyEcosystem,
+        DependencyPolicyCoverage,
+        DependencyPolicyResult
+    }
+}
+
 declare namespace api_integrations_dependency_updates_3537a01b {
     export {
         planDependencyUpdate,
@@ -3977,6 +3987,30 @@ const DEFAULT_KUBERNETES_DEPLOYMENT_TIMEOUT_MS = 300000;
 const DEFAULT_SLSA_PROVENANCE_TIMEOUT_MS = 300000;
 
 // @public (undocumented)
+const DEPENDENCY_POLICY_ECOSYSTEMS: readonly ["kotlin-java", "rust", "go", "typescript", "dotnet"];
+
+// @public (undocumented)
+type DependencyPolicyCoverage = "complete" | "partial" | "unsupported";
+
+// @public (undocumented)
+type DependencyPolicyEcosystem = (typeof DEPENDENCY_POLICY_ECOSYSTEMS)[number];
+
+// @public (undocumented)
+type DependencyPolicyResult = {
+    ecosystem: DependencyPolicyEcosystem;
+    coverage: DependencyPolicyCoverage;
+    dataSource: string;
+    scanScope: string[];
+    limitations: string[];
+    passed: boolean;
+    findings: {
+        id: string;
+        severity: "critical" | "high" | "medium" | "low" | "unknown";
+        summary: string;
+    }[];
+};
+
+// @public (undocumented)
 type DependencyUpdateCheck = {
     name: string;
     passed: boolean;
@@ -6195,6 +6229,9 @@ type NodePackageManagerRuntime = {
 
 // @public (undocumented)
 type NodePackageScript = "test" | "build" | "lint";
+
+// @public
+function normalizeDependencyPolicyResult(input: DependencyPolicyResult): DependencyPolicyResult;
 
 // @public (undocumented)
 type NpmAuditSignaturesOptions = {

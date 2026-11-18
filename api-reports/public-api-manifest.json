@@ -90,6 +90,10 @@
       "alias": "api_integrations_execution_providers_7820e453"
     },
     {
+      "subpath": "./integrations/factory-policy",
+      "alias": "api_integrations_factory_policy_0f3b29f0"
+    },
+    {
       "subpath": "./integrations/git-repository",
       "alias": "api_integrations_git_repository_66f566bf"
     },

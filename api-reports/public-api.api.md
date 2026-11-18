@@ -919,6 +919,14 @@ declare namespace api_integrations_execution_providers_7820e453 {
     }
 }
 
+declare namespace api_integrations_factory_policy_0f3b29f0 {
+    export {
+        parseFactoryPolicy,
+        runWithFactoryPolicy,
+        FactoryPolicy
+    }
+}
+
 declare namespace api_integrations_git_repository_66f566bf {
     export {
         checkGitRepository,
@@ -4686,6 +4694,9 @@ type FactoryOptions = {
 };
 
 // @public (undocumented)
+type FactoryPolicy = z.infer<typeof policyV2Schema>;
+
+// @public (undocumented)
 type FactoryQueueClient = {
     enqueue(input: {
         workItemId: string;
@@ -6542,6 +6553,9 @@ function parseClosedBeads(output: string): ClosedBeadsIssue[];
 function parseCoverageEvidence(options: CoverageEvidenceOptions): Promise<CoverageEvidenceResult>;
 
 // @public
+function parseFactoryPolicy(value: unknown): FactoryPolicy;
+
+// @public
 function parseGoMutationSummary(output: string): GoMutationSummary;
 
 // @public (undocumented)
@@ -6797,6 +6811,29 @@ type PluginRuntimeContext = {
     signal?: AbortSignal;
     workingDirectory?: string;
 };
+
+// @public (undocumented)
+const policyV2Schema: z.ZodObject<{
+    version: z.ZodLiteral<2>;
+    workflowDefaults: z.ZodObject<{
+        maxAttempts: z.ZodNumber;
+        timeoutMs: z.ZodNumber;
+        requiredChecks: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>;
+    approvedTools: z.ZodArray<z.ZodString>;
+    networkPolicy: z.ZodObject<{
+        mode: z.ZodEnum<{
+            allowlist: "allowlist";
+            disabled: "disabled";
+        }>;
+        allowedHosts: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>;
+    artifactRetentionDays: z.ZodNumber;
+    reviewGates: z.ZodObject<{
+        requireHumanBeforeRelease: z.ZodBoolean;
+        requireHumanForHighRisk: z.ZodBoolean;
+    }, z.core.$strict>;
+}, z.core.$strict>;
 
 // @public (undocumented)
 const prepareBackportAction: Action<BackportOptions, typeof backportInputSchema, typeof contextSchema_7>;
@@ -7720,6 +7757,9 @@ const runUnitTestsAction: Action<UnitTestOptions, typeof inputSchema_21, typeof 
 
 // @public (undocumented)
 const runUnitTestsStep: Step<UnitTestOptions>;
+
+// @public
+function runWithFactoryPolicy<T>(value: unknown, run: (policy: FactoryPolicy) => Promise<T>): Promise<T>;
 
 // @public (undocumented)
 function runWorkflow<T extends object>(workflow: Workflow<T>, input?: Partial<T>, runOptions?: WorkflowRunOptions): Promise<WorkflowContext>;

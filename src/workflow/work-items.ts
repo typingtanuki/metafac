@@ -88,6 +88,7 @@ export type WorkItemSchemas<
 > = {
   inputs: z.ZodType<TInputs>;
   artifacts: { [K in keyof TArtifacts]: z.ZodType<TArtifacts[K]> };
+  stage?: z.ZodType<string>;
 };
 
 export type WorkItem<
@@ -170,6 +171,7 @@ function decodeWorkItem<
   schemas: WorkItemSchemas<TInputs, TArtifacts>,
 ): WorkItem<TInputs, TArtifacts> {
   const record = workItemRecordSchema.parse(value);
+  if (schemas.stage) record.stage = schemas.stage.parse(record.stage);
   const payload = validatePayload(record.inputs, record.artifacts, schemas);
   return { ...record, ...payload };
 }
@@ -196,14 +198,15 @@ export async function createWorkItem<
   TInputs extends JsonObject,
   TArtifacts extends Record<string, JsonValue>,
 >(options: CreateWorkItemOptions<TInputs, TArtifacts>): Promise<WorkItem<TInputs, TArtifacts>> {
-  const payload = validatePayload(options.inputs, {}, options.schemas);
+  const stage = options.schemas.stage?.parse(options.stage) ?? options.stage;
   const now = new Date().toISOString();
+  const payload = validatePayload(options.inputs, {}, options.schemas);
   const item = workItemRecordSchema.parse({
     version: 1,
     id: options.id ?? randomUUID(),
     title: options.title,
     status: "active",
-    stage: options.stage,
+    stage,
     ...payload,
     revision: 1,
     createdAt: now,

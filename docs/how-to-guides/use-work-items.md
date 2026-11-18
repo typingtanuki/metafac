@@ -15,6 +15,7 @@ import {
 const schemas = {
   inputs: z.object({ request: z.string(), priority: z.number().int() }).strict(),
   artifacts: { plan: z.object({ files: z.array(z.string()) }).strict() },
+  stage: z.enum(["analysis", "implementation"]),
 };
 
 const item = await createWorkItem({
@@ -24,6 +25,7 @@ const item = await createWorkItem({
   schemas,
 });
 
+
 // Later, including in another process: use the same schemas to validate state.
 const stored = await readWorkItem(item.id, schemas);
 if (stored.status !== "found") throw new Error(`Work item is ${stored.status}`);
@@ -32,6 +34,8 @@ const resumed = await updateWorkItem(stored.item.id, stored.item.revision, {
   artifacts: { plan: { files: ["src/feature.ts"] } },
 }, schemas);
 ```
+Declare `stage: z.enum([...])` in `schemas` when a work-item lifecycle has a closed set of stages. Creation, reload, and stage updates then reject undeclared values; the field is optional for workflows whose stages are versioned elsewhere. Input and named artifact schemas are validated on creation/update/reload. Runtime workflow validation likewise checks graph targets before execution, so an undeclared transition cannot run an action.
+
 
 ## Suspend for human approval
 

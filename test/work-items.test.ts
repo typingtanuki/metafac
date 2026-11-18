@@ -115,6 +115,25 @@ test("work item creation refuses duplicate IDs and malformed identifiers", async
   await assert.rejects(() => readWorkItem("../../outside", schemas));
 });
 
+test("stage schemas reject undeclared lifecycle stages before persistence and detect malformed artifacts", async () => {
+  const stageSchemas = { ...schemas, stage: z.enum(["plan", "build"]) };
+  await assert.rejects(() => createWorkItem({
+    title: "Invalid stage",
+    stage: "publish",
+    inputs: { request: "Do work", priority: 1 },
+    schemas: stageSchemas,
+  }), /Invalid option/);
+  const item = await createWorkItem({
+    title: "Typed artifacts",
+    stage: "plan",
+    inputs: { request: "Do work", priority: 1 },
+    schemas: stageSchemas,
+  });
+  await assert.rejects(() => updateWorkItem(item.id, item.revision, {
+    artifacts: { plan: { files: [1] } },
+  } as never, stageSchemas), /expected string/);
+});
+
 test("pending approval survives a process restart with its exact revision and evidence", async () => {
   const item = await createWorkItem({
     title: "Review change",

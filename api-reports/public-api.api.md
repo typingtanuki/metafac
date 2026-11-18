@@ -7877,6 +7877,7 @@ type WorkItemSchemas<TInputs extends JsonObject, TArtifacts extends Record<strin
     artifacts: {
         [K in keyof TArtifacts]: z.ZodType<TArtifacts[K]>;
     };
+    stage?: z.ZodType<string>;
 };
 
 // @public (undocumented)

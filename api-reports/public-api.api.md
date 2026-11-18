@@ -2363,6 +2363,14 @@ declare namespace api_workflow_steps_types_aa545f2a {
     }
 }
 
+declare namespace api_workflow_test_impact_6153f036 {
+    export {
+        selectImpactedTests,
+        TestImpactRule,
+        TestImpactSelection
+    }
+}
+
 declare namespace api_workflow_trace_export_9f47b2c9 {
     export {
         createWorkflowTraceExporter,
@@ -7404,6 +7412,9 @@ type SelectedInstrumentation = Omit<AndroidInstrumentationOptions, "repositoryPa
 // @public
 function selectExecutionProvider(providerId: ExecutionProviderId, providers: ExecutionProviders): ExecutionProvider;
 
+// @public
+function selectImpactedTests(changedFiles: readonly string[], rules: readonly TestImpactRule[], fallbackTests: readonly string[]): TestImpactSelection;
+
 // @public (undocumented)
 function selectModelAction<T extends object>(identifier: ModelRole, chooseModel?: () => Promise<PiSelection>): Action<T, typeof emptySchema_3, typeof emptySchema_3>;
 
@@ -7746,6 +7757,20 @@ type TechnologyCommandRuntime = {
 
 // @public (undocumented)
 type TestFramework = "jest" | "node" | "junit" | "vitest" | "playwright";
+
+// @public (undocumented)
+type TestImpactRule = Readonly<{
+    sourcePrefix: string;
+    tests: readonly string[];
+}>;
+
+// @public (undocumented)
+type TestImpactSelection = Readonly<{
+    mode: "selected" | "fallback";
+    selectedTests: readonly string[];
+    rationale: readonly string[];
+    fullSuiteRequired: true;
+}>;
 
 // @public (undocumented)
 type TestReportFailure = {

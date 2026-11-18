@@ -726,6 +726,10 @@
       "alias": "api_workflow_steps_types_aa545f2a"
     },
     {
+      "subpath": "./workflow/test-impact",
+      "alias": "api_workflow_test_impact_6153f036"
+    },
+    {
       "subpath": "./workflow/trace-export",
       "alias": "api_workflow_trace_export_9f47b2c9"
     },

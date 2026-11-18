@@ -1167,6 +1167,17 @@ declare namespace api_integrations_maven_commands_afaae7ab {
     }
 }
 
+declare namespace api_integrations_mcp_adapter_1182367c {
+    export {
+        createMcpToolAdapter,
+        McpToolDefinition,
+        McpToolCall,
+        McpToolAuthorization,
+        McpToolAdapter,
+        McpToolAdapterOptions
+    }
+}
+
 declare namespace api_integrations_network_diagnostics_552845d9 {
     export {
         probeDns,
@@ -3911,6 +3922,9 @@ function createMavenCommand(operation: MavenOperation, projectPath: string): Pro
 // @public (undocumented)
 function createMavenSteps(runtime?: MavenCommandRuntime): Step<FactoryOptions>[];
 
+// @public
+function createMcpToolAdapter(options: McpToolAdapterOptions): McpToolAdapter;
+
 // @public (undocumented)
 function createNodePackageManagerAction(packageManager: NodePackageManager, script: NodePackageScript, runtime?: NodePackageManagerRuntime): Action<NodePackageManagerOptions, typeof inputSchema_11, typeof contextSchema_10>;
 
@@ -6281,6 +6295,45 @@ const MAX_MAVEN_TIMEOUT_MS = 300000;
 
 // @public (undocumented)
 const MAX_SBOM_TIMEOUT_MS = 300000;
+
+// @public (undocumented)
+type McpToolAdapter = {
+    listTools(): McpToolDefinition[];
+    callTool(request: McpToolCall): Promise<{
+        content: {
+            type: "text";
+            text: string;
+        }[];
+        isError?: boolean;
+    }>;
+};
+
+// @public (undocumented)
+type McpToolAdapterOptions = {
+    authorize: (request: McpToolAuthorization) => Promise<boolean>;
+    execute: (name: string, arguments_: unknown) => Promise<unknown>;
+};
+
+// @public (undocumented)
+type McpToolAuthorization = {
+    name: string;
+    effect: ToolOperationContract["effect"];
+    credentials: string[];
+    arguments: unknown;
+};
+
+// @public (undocumented)
+type McpToolCall = {
+    name: string;
+    arguments: unknown;
+};
+
+// @public (undocumented)
+type McpToolDefinition = {
+    name: string;
+    description: string;
+    inputSchema: ToolOperationContract["input"];
+};
 
 // @public (undocumented)
 const mergeGitBaseBranchAction: Action<GitWorkflowOptions, z.ZodObject<{

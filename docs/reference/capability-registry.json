@@ -175,6 +175,10 @@
       "alias": "api_integrations_maven_commands_afaae7ab"
     },
     {
+      "subpath": "./integrations/mcp-adapter",
+      "alias": "api_integrations_mcp_adapter_1182367c"
+    },
+    {
       "subpath": "./integrations/network-diagnostics",
       "alias": "api_integrations_network_diagnostics_552845d9"
     },

@@ -167,6 +167,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Publish package or container artifacts through a host](../how-to-guides/publish-registry-artifacts.md)
 - [Build, scan, sign, and publish container images](../how-to-guides/release-container-images.md)
 - [Parse source-bound LCOV coverage evidence](../how-to-guides/parse-coverage-evidence.md)
+- [Expose selected tools through an MCP host](../how-to-guides/use-mcp-adapter.md)
 - [Sign platform artifacts through a host](../how-to-guides/use-platform-signing.md)
 - [Use secrets for an authorized command](../how-to-guides/use-scoped-secrets.md)
 - [Node package manager scripts with bounded output](../how-to-guides/use-node-package-manager-steps.md)

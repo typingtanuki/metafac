@@ -4,11 +4,11 @@ import { basename, dirname, resolve } from "node:path";
 import { installPlugin, listPlugins, removePlugin, updatePlugins } from "./plugins/manager.js";
 import type { RegistryPluginSummary } from "./plugins/registry.js";
 import { buildPrimeReport, renderPrimeJson, renderPrimeMarkdown } from "./plugins/prime.js";
-import { initializeRepository } from "./cli/init.js";
+import { findRepositoryRoot, initializeRepository, inspectAgentInstructionDrift, type AgentInstructionConvention } from "./cli/init.js";
 const usage = `Usage: metafac <command>
 
 Commands:
-  init
+  init [--agent codex|claude|cursor] [--check]
   install <canonical-package-name[@exact-version]> [--trust]
   list
   update --plugins [--trust]
@@ -34,9 +34,24 @@ async function main(args: string[]): Promise<void> {
   }
 
   if (command === "init") {
-    if (rest.length) throw new Error(`init accepts no arguments\n\n${usage}`);
-    const result = await initializeRepository();
-    console.log(`Initialized metafac agent guidance in ${result.repositoryPath}; installed skills: ${result.skills.join(", ")}${result.dependencyInstalled ? "; metafac local dev dependency ensured" : ""}.`);
+    const agentFlag = rest.indexOf("--agent");
+    let agent: AgentInstructionConvention = "codex";
+    if (agentFlag !== -1) {
+      const selected = rest[agentFlag + 1];
+      if (selected !== "codex" && selected !== "claude" && selected !== "cursor") throw new Error("init --agent requires codex, claude, or cursor");
+      agent = selected;
+      rest.splice(agentFlag, 2);
+    }
+    if (rest.length === 1 && rest[0] === "--check") {
+      const repositoryPath = await findRepositoryRoot(process.cwd());
+      const drift = await inspectAgentInstructionDrift(repositoryPath, agent);
+      console.log(`${drift.status}: ${drift.path}${drift.reason ? ` — ${drift.reason}` : ""}`);
+      if (drift.status !== "current") process.exitCode = 1;
+      return;
+    }
+    if (rest.length) throw new Error(`init accepts --agent <codex|claude|cursor> and optional --check\n\n${usage}`);
+    const result = await initializeRepository({ agent });
+    console.log(`Initialized ${result.agent} guidance in ${result.repositoryPath}; installed skills: ${result.skills.join(", ")}${result.dependencyInstalled ? "; metafac local dev dependency ensured" : ""}.`);
     return;
   }
 

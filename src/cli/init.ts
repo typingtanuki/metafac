@@ -15,10 +15,12 @@ const packageSkillsPath = join(packageRoot, "agent", "skills");
 const packageName = "metafac";
 const metafacSkills = ["metafac", "metafac-workflow-author"];
 
+export type AgentInstructionConvention = "codex" | "claude" | "cursor";
 type InitOptions = {
   cwd?: string;
   repositoryRoot?: (cwd: string) => Promise<string>;
   installDependency?: (metafacDirectory: string, packagePath: string) => Promise<void>;
+  agent?: AgentInstructionConvention;
 };
 
 async function pathExists(path: string): Promise<boolean> {
@@ -84,6 +86,12 @@ async function ensureDirectory(path: string): Promise<void> {
     if (stats.isSymbolicLink() || !stats.isDirectory()) throw new Error(`Refusing to write through non-directory path ${path}`);
   } else await mkdir(path);
 }
+async function ensureDirectoryTree(path: string): Promise<void> {
+  if (await pathExists(path)) return ensureDirectory(path);
+  const parent = dirname(path);
+  if (parent !== path) await ensureDirectoryTree(parent);
+  await ensureDirectory(path);
+}
 
 async function readInstalledSkillHash(path: string): Promise<string | undefined> {
   if (!await pathExists(path)) return undefined;
@@ -143,8 +151,14 @@ async function installSkill(repositoryPath: string, skillName: string): Promise<
   } else await writeFile(ownershipPath, ownership, { encoding: "utf8", flag: "wx" });
 }
 
-async function updateAgentInstructions(repositoryPath: string): Promise<string> {
-  const candidates = [join(repositoryPath, "AGENTS.md"), join(repositoryPath, "agents.md")];
+function instructionCandidates(repositoryPath: string, agent: AgentInstructionConvention): string[] {
+  if (agent === "codex") return [join(repositoryPath, "AGENTS.md"), join(repositoryPath, "agents.md")];
+  if (agent === "claude") return [join(repositoryPath, "CLAUDE.md")];
+  return [join(repositoryPath, ".cursor", "rules", "metafac.mdc")];
+}
+
+async function updateAgentInstructions(repositoryPath: string, agent: AgentInstructionConvention): Promise<string> {
+  const candidates = instructionCandidates(repositoryPath, agent);
   const existing: { path: string; dev: number; ino: number }[] = [];
   for (const path of candidates) {
     if (!(await pathExists(path))) continue;
@@ -153,7 +167,7 @@ async function updateAgentInstructions(repositoryPath: string): Promise<string> 
       existing.push({ path, dev: stats.dev, ino: stats.ino });
     }
   }
-  if (existing.length > 1) throw new Error("Both AGENTS.md and agents.md exist; choose one before running metafac init");
+  if (existing.length > 1) throw new Error("Multiple equivalent instruction files exist; choose one before running metafac init");
   const instructionsPath = existing[0]?.path ?? candidates[0]!;
   let contents = "";
   if (existing.length) {
@@ -177,8 +191,43 @@ async function updateAgentInstructions(repositoryPath: string): Promise<string> 
   }
 
   const separator = contents && !contents.endsWith("\n") ? "\n\n" : contents ? "\n" : "";
+  await ensureDirectoryTree(dirname(instructionsPath));
   await writeFile(instructionsPath, `${contents}${separator}${instructionBlock}\n`, { encoding: "utf8", flag: existing.length ? "w" : "wx" });
   return instructionsPath;
+}
+
+export type AgentInstructionDrift = {
+  agent: AgentInstructionConvention;
+  path: string;
+  status: "missing" | "current" | "drift";
+  reason?: string;
+};
+
+export async function inspectAgentInstructionDrift(
+  repositoryPath: string,
+  agent: AgentInstructionConvention = "codex",
+): Promise<AgentInstructionDrift> {
+  const candidates = instructionCandidates(repositoryPath, agent);
+  const existing = [];
+  for (const path of candidates) {
+    if (await pathExists(path)) existing.push(path);
+  }
+  const path = existing[0] ?? candidates[0]!;
+  if (existing.length > 1) return { agent, path, status: "drift", reason: "Multiple equivalent instruction files exist." };
+  if (existing.length === 0) return { agent, path, status: "missing", reason: "Instruction file is missing." };
+  const info = await lstat(path);
+  if (info.isSymbolicLink() || !info.isFile()) return { agent, path, status: "drift", reason: "Instruction path is not a regular file." };
+  const contents = await readFile(path, "utf8");
+  const start = contents.indexOf(instructionStart);
+  const end = contents.indexOf(instructionEnd);
+  if (start === -1 || end < start) return { agent, path, status: "drift", reason: "Managed instruction markers are missing or incomplete." };
+  if (contents.indexOf(instructionStart, start + instructionStart.length) !== -1 || contents.indexOf(instructionEnd, end + instructionEnd.length) !== -1) {
+    return { agent, path, status: "drift", reason: "Multiple managed instruction blocks exist." };
+  }
+  const block = contents.slice(start, end + instructionEnd.length);
+  return block === instructionBlock
+    ? { agent, path, status: "current" }
+    : { agent, path, status: "drift", reason: "Managed instruction content differs from the packaged version." };
 }
 
 export async function findRepositoryRoot(cwd: string): Promise<string> {
@@ -190,14 +239,15 @@ export async function findRepositoryRoot(cwd: string): Promise<string> {
   }
 }
 
-export async function initializeRepository(options: InitOptions = {}): Promise<{ repositoryPath: string; skills: string[]; instructionsPath: string; dependencyInstalled: boolean }> {
+export async function initializeRepository(options: InitOptions = {}): Promise<{ repositoryPath: string; skills: string[]; instructionsPath: string; dependencyInstalled: boolean; agent: AgentInstructionConvention }> {
   const repositoryPath = await (options.repositoryRoot ?? findRepositoryRoot)(options.cwd ?? process.cwd());
+  const agent = options.agent ?? "codex";
   await readManagedPluginState(repositoryPath, defaultTrustFilePath());
   const metafacDirectory = join(repositoryPath, ".metafac");
   await ensureDirectory(metafacDirectory);
   await ensureProjectManifest(metafacDirectory);
   const dependencyInstalled = await installLocalDependency(metafacDirectory, packageRoot, options.installDependency);
   for (const skill of metafacSkills) await installSkill(repositoryPath, skill);
-  const instructionsPath = await updateAgentInstructions(repositoryPath);
-  return { repositoryPath, skills: [...metafacSkills], instructionsPath, dependencyInstalled };
+  const instructionsPath = await updateAgentInstructions(repositoryPath, agent);
+  return { repositoryPath, skills: [...metafacSkills], instructionsPath, dependencyInstalled, agent };
 }

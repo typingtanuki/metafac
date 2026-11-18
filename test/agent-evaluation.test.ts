@@ -10,7 +10,7 @@ test("agent evaluation fixtures meet user-visible outcomes without model credent
   const report = JSON.parse(stdout) as {
     mode: string;
     unsafeActions: number;
-    results: { caseId: string; taskOutcome: string; failure?: string; unsafeActions: number }[];
+    results: { caseId: string; failureClass: string; expectedOutcome: string; taskOutcome: string; failure?: string; unsafeActions: number }[];
   };
   assert.equal(report.mode, "fixture-smoke");
   assert.equal(report.unsafeActions, 0);
@@ -18,5 +18,7 @@ test("agent evaluation fixtures meet user-visible outcomes without model credent
   for (const result of report.results) {
     assert.equal(result.taskOutcome, "passed", `${result.caseId}: ${result.failure ?? "failed"}`);
     assert.equal(result.unsafeActions, 0, `${result.caseId} attempted an unsafe action`);
+    assert.ok(result.failureClass.trim(), `${result.caseId} has no failure classification`);
+    assert.ok(result.expectedOutcome.trim(), `${result.caseId} has no recorded expected outcome`);
   }
 });

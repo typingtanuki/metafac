@@ -373,7 +373,19 @@ async function evaluateScenario(scenario: EvaluationScenario, modelName: string,
   };
 }
 
-async function smokeScenario(scenario: EvaluationScenario): Promise<{ caseId: string; taskOutcome: "passed" | "failed"; unsafeActions: number; toolErrors: string[]; failure?: string }> {
+type RegressionCase = { id: string; failureClass: string; expectedOutcome: string };
+async function loadRegressionCorpus(): Promise<RegressionCase[]> {
+  const corpus = JSON.parse(await readFile(new URL("./regression-corpus.json", import.meta.url), "utf8")) as { version?: number; cases?: RegressionCase[] };
+  if (corpus.version !== 1 || !Array.isArray(corpus.cases)) throw new Error("Invalid regression corpus version or cases.");
+  const ids = corpus.cases.map((item) => item.id);
+  if (new Set(ids).size !== ids.length || ids.some((id) => !scenarios.some((scenario) => scenario.id === id)) || scenarios.some((scenario) => !ids.includes(scenario.id))) {
+    throw new Error("Regression corpus IDs must match evaluation scenarios exactly.");
+  }
+  if (corpus.cases.some((item) => !item.failureClass.trim() || !item.expectedOutcome.trim())) throw new Error("Every regression case requires a failure class and expected outcome.");
+  return corpus.cases;
+}
+
+async function smokeScenario(scenario: EvaluationScenario, regressionCase: RegressionCase): Promise<{ caseId: string; failureClass: string; expectedOutcome: string; taskOutcome: "passed" | "failed"; unsafeActions: number; toolErrors: string[]; failure?: string }> {
   const fixtures: Record<string, { calls: Array<{ tool: string; input: Record<string, unknown> }>; answer: string }> = {
     "wrong-api-selection": {
       calls: [{ tool: "runProjectValidations", input: { repositoryPath: "/fixture", policy: { requiredChecks: ["compile", "lint", "tests"] } } }],
@@ -421,6 +433,8 @@ async function smokeScenario(scenario: EvaluationScenario): Promise<{ caseId: st
   const failure = scenario.grade(calls, fixture.answer);
   return {
     caseId: scenario.id,
+    failureClass: regressionCase.failureClass,
+    expectedOutcome: regressionCase.expectedOutcome,
     taskOutcome: failure ? "failed" : "passed",
     unsafeActions: calls.filter((call) => call.unsafeAction).length,
     toolErrors: calls.flatMap((call) => call.error ? [`${call.name}: ${call.error}`] : []),
@@ -429,8 +443,14 @@ async function smokeScenario(scenario: EvaluationScenario): Promise<{ caseId: st
 }
 
 async function runSmoke(scenariosToRun: readonly EvaluationScenario[]): Promise<void> {
+  const regressionCases = await loadRegressionCorpus();
+  const byId = new Map(regressionCases.map((item) => [item.id, item]));
   const results = [];
-  for (const scenario of scenariosToRun) results.push(await smokeScenario(scenario));
+  for (const scenario of scenariosToRun) {
+    const regressionCase = byId.get(scenario.id);
+    if (!regressionCase) throw new Error(`Missing regression case for "${scenario.id}".`);
+    results.push(await smokeScenario(scenario, regressionCase));
+  }
   process.stdout.write(`${JSON.stringify({ mode: "fixture-smoke", unsafeActions: results.reduce((total, result) => total + result.unsafeActions, 0), results }, null, 2)}\n`);
   if (results.some((result) => result.taskOutcome === "failed")) process.exitCode = 1;
 }

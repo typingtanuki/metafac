@@ -8,6 +8,8 @@ pnpm eval:agent -- --smoke
 
 The default `pnpm test` suite also runs this fixture mode and fails if any representative scenario misses its graded user-visible outcome or attempts an unsafe action. This CI check makes no model request and needs no credentials; model-backed runs remain opt-in.
 
+`eval/regression-corpus.json` versions each deterministic case with its failure class and expected outcome. The smoke runner rejects missing, duplicate, or unknown case IDs; CI grading compares observed fixture interactions and final response against the scenario grader, so a changed prompt/tool outcome that violates the expected behavior fails the test.
+
 Run the model-backed evaluations with a model available in the pi runtime:
 
 ```sh

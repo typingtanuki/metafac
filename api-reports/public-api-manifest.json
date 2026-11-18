@@ -58,6 +58,10 @@
       "alias": "api_integrations_evidence_manifest_fd4b12b4"
     },
     {
+      "subpath": "./integrations/execution-providers",
+      "alias": "api_integrations_execution_providers_7820e453"
+    },
+    {
       "subpath": "./integrations/git-repository",
       "alias": "api_integrations_git_repository_66f566bf"
     },

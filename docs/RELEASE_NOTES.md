@@ -56,6 +56,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added a packaged, opt-in issue-to-reviewed-PR workflow template with caller-supplied operations, a required review gate, and no implicit execution.
 - Added authorized, deduplicated manual, scheduled, GitHub issue, and PR-comment intake that persists normalized requests before caller dispatch.
 - Added a durable local single-process queue with bounded concurrency, idempotent enqueue, worker leases, heartbeat, explicit retries, expiry recovery, and cancellation.
+- Added explicit local and host-transport remote execution providers with fail-closed selection, validated remote results, and no implicit fallback.
 
 - Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.

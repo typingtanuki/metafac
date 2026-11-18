@@ -813,6 +813,20 @@ declare namespace api_integrations_evidence_manifest_fd4b12b4 {
     }
 }
 
+declare namespace api_integrations_execution_providers_7820e453 {
+    export {
+        createLocalExecutionProvider,
+        createRemoteExecutionProvider,
+        selectExecutionProvider,
+        ExecutionRequest,
+        ExecutionProviderId,
+        ExecutionResult,
+        ExecutionProvider,
+        ExecutionProviders,
+        RemoteExecutionTransport
+    }
+}
+
 declare namespace api_integrations_git_repository_66f566bf {
     export {
         checkGitRepository,
@@ -3321,6 +3335,9 @@ function createKmpMavenPublicationPlanStep(options: {
 // @public (undocumented)
 function createKmpTestSteps(targets: readonly KmpTestTarget[], runtime?: TechnologyCommandRuntime): Step<FactoryOptions>[];
 
+// @public
+function createLocalExecutionProvider(): ExecutionProvider;
+
 // @public (undocumented)
 function createMavenCommand(operation: MavenOperation, projectPath: string): Promise<MavenCommand>;
 
@@ -3388,6 +3405,9 @@ function createReleaseManifest(options: ReleaseManifestInput, runtime?: Artifact
 
 // @public (undocumented)
 function createReleasePromotionStep(authorize: ReleaseApprovalAuthorizer, promote: ReleasePromoter, runtime?: ArtifactSignatureRuntime): Step<StepInput>;
+
+// @public
+function createRemoteExecutionProvider(transport: RemoteExecutionTransport): ExecutionProvider;
 
 // @public (undocumented)
 function createRunGradleTestsAction(commandRuntime?: GradleTestRuntime): Action<GradleTestOptions, typeof inputSchema_8, typeof contextSchema_7>;
@@ -3837,6 +3857,41 @@ const evidenceManifestSchema: z.ZodObject<{
 
 // @public (undocumented)
 function executeRemoteCommand(options: Partial<RemoteCommandOptions>, runner?: SshProcessRunner): Promise<RemoteCommandResult>;
+
+// @public (undocumented)
+type ExecutionProvider = {
+    id: ExecutionProviderId;
+    execute(request: ExecutionRequest): Promise<ExecutionResult>;
+};
+
+// @public (undocumented)
+type ExecutionProviderId = "local" | "remote";
+
+// @public (undocumented)
+type ExecutionProviders = Partial<Record<ExecutionProviderId, ExecutionProvider>>;
+
+// @public (undocumented)
+type ExecutionRequest = z.infer<typeof executionRequestSchema>;
+
+// @public (undocumented)
+const executionRequestSchema: z.ZodObject<{
+    workItemId: z.ZodUUID;
+    executable: z.ZodString;
+    args: z.ZodArray<z.ZodString>;
+    workingDirectory: z.ZodString;
+    timeoutMs: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+type ExecutionResult = {
+    provider: ExecutionProviderId;
+    outcome: "succeeded" | "failed" | "timed-out" | "unavailable";
+    exitCode: number;
+    outputReference?: string;
+    outputFile?: string;
+    lineCount?: number;
+    launchErrorCode?: string;
+};
 
 // @public (undocumented)
 type ExistingFinding = {
@@ -6257,6 +6312,9 @@ type RemoteCommandResult = {
 };
 
 // @public (undocumented)
+type RemoteExecutionTransport = (request: ExecutionRequest) => Promise<unknown>;
+
+// @public (undocumented)
 const remoteInputSchema: z.ZodObject<{
     host: z.ZodString;
     username: z.ZodOptional<z.ZodString>;
@@ -6737,6 +6795,9 @@ type SelectedApk = Omit<AndroidApkInspectionOptions, "repositoryPath">;
 
 // @public (undocumented)
 type SelectedInstrumentation = Omit<AndroidInstrumentationOptions, "repositoryPath">;
+
+// @public
+function selectExecutionProvider(providerId: ExecutionProviderId, providers: ExecutionProviders): ExecutionProvider;
 
 // @public (undocumented)
 function selectModelAction<T extends object>(identifier: ModelRole, chooseModel?: () => Promise<PiSelection>): Action<T, typeof emptySchema_3, typeof emptySchema_3>;

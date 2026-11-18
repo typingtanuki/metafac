@@ -115,6 +115,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Durable caller-owned work-item state](../how-to-guides/use-work-items.md)
 - [Authorized factory intake](../how-to-guides/use-factory-intake.md)
 - [Bounded factory queue and leases](../how-to-guides/use-factory-queue.md)
+- [Select an explicit local or remote execution provider](../how-to-guides/use-execution-providers.md)
 - [Compose workflows and consume structured run events](../how-to-guides/compose-workflows.md)
 - [Compare performance, artifact-size, and Android Macrobenchmark budgets](../how-to-guides/use-performance-budgets.md)
 - [Source and artifact evidence](capabilities.md#source-and-artifact-evidence)

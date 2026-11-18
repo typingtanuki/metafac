@@ -775,6 +775,17 @@ declare namespace api_integrations_cargo_deny_1e47d052 {
     }
 }
 
+declare namespace api_integrations_ci_status_9cb09778 {
+    export {
+        createCiStatusClient,
+        CiProvider,
+        CiStatusOptions,
+        CiCheck,
+        CiStatusResult,
+        CiStatusRuntime
+    }
+}
+
 declare namespace api_integrations_command_output_621f625e {
     export {
         runLoggedCommand,
@@ -2840,6 +2851,12 @@ function checkSshReadiness(options: Partial<SshTargetOptions>, runner?: SshProce
 function checkTcpReachability(result: unknown): true | string;
 
 // @public (undocumented)
+type CiCheck = Readonly<{
+    name: string;
+    state: "success" | "failure" | "pending";
+}>;
+
+// @public (undocumented)
 type CiFollowUpRequest = Readonly<{
     pullRequestId: string;
     headSha: string;
@@ -2860,6 +2877,33 @@ type CiFollowUpResult = Readonly<{
 type CiFollowUpRuntime = {
     authorize?: (request: CiFollowUpRequest) => boolean | Promise<boolean>;
     createFollowUp?: (request: CiFollowUpRequest) => string | Promise<string>;
+};
+
+// @public (undocumented)
+type CiProvider = "github-actions" | "gitlab";
+
+// @public (undocumented)
+type CiStatusOptions = Readonly<{
+    repositoryPath: string;
+    provider: CiProvider;
+    repositoryId: string;
+    commitSha: string;
+    timeoutMs?: number;
+}>;
+
+// @public (undocumented)
+type CiStatusResult = Readonly<{
+    provider: CiProvider;
+    commitSha: string;
+    state: "success" | "failure" | "pending";
+    completeness: "complete" | "incomplete";
+    checks: readonly CiCheck[];
+    reason?: string;
+}>;
+
+// @public (undocumented)
+type CiStatusRuntime = {
+    run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<string>;
 };
 
 // @public
@@ -3450,6 +3494,11 @@ function createCargoDenyCommand(options: CargoDenyOptions): Promise<CargoDenyCom
 
 // @public
 function createCargoDenyStep(selection: CargoDenySelection, runtime?: CargoDenyRuntime): Step<FactoryOptions>;
+
+// @public
+function createCiStatusClient(runtime?: CiStatusRuntime): {
+    read(options: CiStatusOptions): Promise<CiStatusResult>;
+};
 
 // @public (undocumented)
 function createDotnetArtifactSteps(runtime?: DotnetArtifactRuntime): Step<DotnetPackOptions | DotnetPublishOptions>[];

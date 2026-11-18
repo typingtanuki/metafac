@@ -105,7 +105,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 | code | Android App Bundle steps | Build and sign a device-specific APK set, then independently authorize its installation to one connected serial. | [Step contract](steps/android-app-bundle.md), [usage guide](../how-to-guides/use-android-app-bundles.md). |
 | signal | Host, network, and system-resource actions, checks, and steps | Collect local diagnostics and gate on structured results. | [Host adapters](../../src/workflow/actions/host-diagnostics.ts), [network adapters](../../src/workflow/actions/network-diagnostics.ts), [resource adapters](../../src/workflow/actions/system-resources.ts); [direct capability contracts](capabilities.md). |
 | triage | Task-tracker actions and steps | Create, read, or close provider-neutral work items. | [Task tracker guide](../how-to-guides/use-task-tracker-steps.md). |
-| release | Git workflow actions and steps | Change/create branches, merge a base branch, or push explicitly. | [Git workflow guide](../how-to-guides/use-git-workflow-steps.md). |
+| release | Git workflow actions and steps | Change/create branches, prepare exact-commit backport branches, merge a base branch, or push explicitly. | [Git workflow guide](../how-to-guides/use-git-workflow-steps.md). |
 | release | Pull-request actions, check, and steps | Create/read PRs, verify exact-head checks, and explicitly merge. | [Pull-request guide](../how-to-guides/use-pull-request-steps.md). |
 | workflow actions/checks | SSH actions and readiness check | Execute a declared remote command or transfer files with strict SSH settings. | [SSH example](../../examples/ssh-workflow.ts); [direct capability contract](capabilities.md). |
 

@@ -41,3 +41,41 @@ test("Git operations reject unsafe refs and invalid timeout values before invoki
   await assert.rejects(operations.push({ repositoryPath: "/repo", remote: "origin", branch: "main", timeoutMs: 10 }), /timeout/);
   assert.equal(calls, 0);
 });
+
+test("backport binds a separate branch and cherry-pick to the explicit source SHA and target branch", async () => {
+  const path = await repo();
+  try {
+    const operations = createGitWorkflowOperations();
+    await git(path, "branch", "release/1.x");
+    const targetCommit = (await exec("git", ["-C", path, "rev-parse", "HEAD"])).stdout.trim();
+    await writeFile(join(path, "feature.txt"), "feature\n");
+    await git(path, "add", "feature.txt"); await git(path, "commit", "-qm", "feature");
+    const sourceCommit = (await exec("git", ["-C", path, "rev-parse", "HEAD"])).stdout.trim();
+    const result = await operations.prepareBackport({ repositoryPath: path, sourceCommit, targetBranch: "release/1.x", backportBranch: "backport/feature" });
+    assert.deepEqual(result, { operation: "prepare-backport", status: "ready", sourceCommit, targetBranch: "release/1.x", backportBranch: "backport/feature", resultCommit: (await exec("git", ["-C", path, "rev-parse", "HEAD"])).stdout.trim() });
+    assert.equal((await exec("git", ["-C", path, "rev-parse", "HEAD^"])).stdout.trim(), targetCommit);
+    assert.equal((await exec("git", ["-C", path, "branch", "--show-current"])).stdout.trim(), "backport/feature");
+  } finally { await rm(path, { recursive: true, force: true }); }
+});
+
+test("backport reports conflicts without resolving or aborting the cherry-pick", async () => {
+  const path = await repo();
+  try {
+    await git(path, "branch", "release/1.x");
+    await writeFile(join(path, "base.txt"), "main change\n"); await git(path, "add", "base.txt"); await git(path, "commit", "-qm", "source change");
+    const sourceCommit = (await exec("git", ["-C", path, "rev-parse", "HEAD"])).stdout.trim();
+    await git(path, "switch", "release/1.x");
+    await writeFile(join(path, "base.txt"), "release change\n"); await git(path, "add", "base.txt"); await git(path, "commit", "-qm", "release change");
+    const result = await createGitWorkflowOperations().prepareBackport({ repositoryPath: path, sourceCommit, targetBranch: "release/1.x", backportBranch: "backport/conflict" });
+    assert.deepEqual(result, { operation: "prepare-backport", status: "conflict", sourceCommit, targetBranch: "release/1.x", backportBranch: "backport/conflict" });
+    assert.equal((await exec("git", ["-C", path, "rev-parse", "--verify", "CHERRY_PICK_HEAD"])).stdout.trim(), sourceCommit);
+  } finally { await rm(path, { recursive: true, force: true }); }
+});
+
+test("backport requires an exact full source commit SHA", async () => {
+  let calls = 0;
+  await assert.rejects(createGitWorkflowOperations(async () => { calls++; return "a".repeat(40); }).prepareBackport({
+    repositoryPath: "/repo", sourceCommit: "main", targetBranch: "release/1.x", backportBranch: "backport/change",
+  }), /exact full commit SHA/);
+  assert.equal(calls, 3);
+});

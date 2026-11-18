@@ -840,6 +840,7 @@ declare namespace api_integrations_git_workflow_47fa063e {
     export {
         createGitWorkflowOperations,
         GitWorkflowOptions,
+        BackportOptions,
         GitCommandRunner,
         GitWorkflowOperations
     }
@@ -1467,6 +1468,7 @@ declare namespace api_workflow_actions_git_workflow_f4cba997 {
     export {
         changeGitBranchAction,
         createGitBranchAction,
+        prepareBackportAction,
         mergeGitBaseBranchAction,
         pushGitBranchAction
     }
@@ -2192,7 +2194,8 @@ declare namespace api_workflow_steps_release_git_workflow_00d50a3f {
         changeGitBranchStep,
         createGitBranchStep,
         mergeGitBaseBranchStep,
-        pushGitBranchStep
+        pushGitBranchStep,
+        prepareBackportStep
     }
 }
 
@@ -2487,6 +2490,27 @@ function authorizeAndroidDeviceMutations(requests: readonly AndroidDeviceMutatio
 type AvailablePiModel = Awaited<ReturnType<ModelRuntime["getAvailable"]>>[number];
 
 // @public (undocumented)
+const backportInputSchema: z.ZodObject<{
+    repositoryPath: z.ZodOptional<z.ZodString>;
+    branch: z.ZodOptional<z.ZodString>;
+    baseBranch: z.ZodOptional<z.ZodString>;
+    remote: z.ZodOptional<z.ZodString>;
+    timeoutMs: z.ZodOptional<z.ZodNumber>;
+    sourceCommit: z.ZodString;
+    targetBranch: z.ZodString;
+    backportBranch: z.ZodString;
+}, z.core.$strip>;
+
+// @public (undocumented)
+type BackportOptions = {
+    repositoryPath: string;
+    sourceCommit: string;
+    targetBranch: string;
+    backportBranch: string;
+    timeoutMs?: number;
+};
+
+// @public (undocumented)
 const BEAD_CLOSED = "beadClosed";
 
 // @public (undocumented)
@@ -2499,7 +2523,7 @@ const BEADS_ENABLED = "beadsEnabled";
 const beadsDetectionStep: Step<FactoryOptions>;
 
 // @public (undocumented)
-const beadsEnabledCheck: Check<FactoryOptions, typeof inputSchema_22, typeof contextSchema_21>;
+const beadsEnabledCheck: Check<FactoryOptions, typeof inputSchema_22, typeof contextSchema_22>;
 
 // @public (undocumented)
 type BlobSignatureVerificationOptions = {
@@ -2521,7 +2545,7 @@ type BlobSigningOptions = {
 };
 
 // @public (undocumented)
-const bothReviewsCoverSameSourceCheck: Check<FactoryOptions, typeof inputSchema_28, typeof contextSchema_25>;
+const bothReviewsCoverSameSourceCheck: Check<FactoryOptions, typeof inputSchema_28, typeof contextSchema_26>;
 
 // @public (undocumented)
 type BugReproductionOptions = {
@@ -2747,7 +2771,7 @@ function classifyReviewRisk(changedFiles: readonly string[], policy?: ReviewRisk
 function classifyRunFailure(error: unknown): RunFailureDisposition;
 
 // @public (undocumented)
-const cleanRepositoryCheck: Check<FactoryOptions, typeof inputSchema_23, typeof contextSchema_22>;
+const cleanRepositoryCheck: Check<FactoryOptions, typeof inputSchema_23, typeof contextSchema_23>;
 
 // @public (undocumented)
 const cleanRepositoryStep: Step<FactoryOptions>;
@@ -2998,7 +3022,10 @@ const contextSchema: z.ZodObject<{
 const contextSchema_10: z.ZodObject<{}, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_11: z.ZodObject<{
+const contextSchema_11: z.ZodObject<{}, z.core.$strip>;
+
+// @public (undocumented)
+const contextSchema_12: z.ZodObject<{
     repositoryPath: z.ZodOptional<z.ZodString>;
     projectValidationRetries: z.ZodOptional<z.ZodNumber>;
     qualityReviewSourceFingerprint: z.ZodOptional<z.ZodString>;
@@ -3038,22 +3065,22 @@ const contextSchema_11: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_12: z.ZodObject<{
+const contextSchema_13: z.ZodObject<{
     featurePrompt: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_13: z.ZodObject<{
+const contextSchema_14: z.ZodObject<{
     repositoryPath: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_14: z.ZodObject<{
+const contextSchema_15: z.ZodObject<{
     reviewRepositoryPath: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_15: z.ZodObject<{
+const contextSchema_16: z.ZodObject<{
     reviewRepositoryPath: z.ZodOptional<z.ZodString>;
     closedBead: z.ZodOptional<z.ZodObject<{
         id: z.ZodString;
@@ -3070,7 +3097,7 @@ const contextSchema_15: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_16: z.ZodObject<{
+const contextSchema_17: z.ZodObject<{
     repositoryPath: z.ZodOptional<z.ZodString>;
     featurePrompt: z.ZodOptional<z.ZodString>;
     "piModel:reviewer": z.ZodObject<{
@@ -3100,12 +3127,9 @@ const contextSchema_16: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_17: z.ZodObject<{
+const contextSchema_18: z.ZodObject<{
     reviewRepositoryPath: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
-
-// @public (undocumented)
-const contextSchema_18: z.ZodObject<{}, z.core.$strip>;
 
 // @public (undocumented)
 const contextSchema_19: z.ZodObject<{}, z.core.$strip>;
@@ -3123,7 +3147,10 @@ const contextSchema_2: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_20: z.ZodObject<{
+const contextSchema_20: z.ZodObject<{}, z.core.$strip>;
+
+// @public (undocumented)
+const contextSchema_21: z.ZodObject<{
     repositoryPath: z.ZodOptional<z.ZodString>;
     "piModel:reviewer": z.ZodObject<{
         model: z.ZodObject<{
@@ -3133,13 +3160,13 @@ const contextSchema_20: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_21: z.ZodObject<{}, z.core.$strip>;
-
-// @public (undocumented)
 const contextSchema_22: z.ZodObject<{}, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_23: z.ZodObject<{
+const contextSchema_23: z.ZodObject<{}, z.core.$strip>;
+
+// @public (undocumented)
+const contextSchema_24: z.ZodObject<{
     hostDiagnostics: z.ZodObject<{
         resources: z.ZodObject<{
             hostname: z.ZodString;
@@ -3159,7 +3186,7 @@ const contextSchema_23: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_24: z.ZodObject<{
+const contextSchema_25: z.ZodObject<{
     pullRequestCheckStatus: z.ZodObject<{
         state: z.ZodEnum<{
             failure: "failure";
@@ -3181,17 +3208,17 @@ const contextSchema_24: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_25: z.ZodObject<{
+const contextSchema_26: z.ZodObject<{
     reviewApproved: z.ZodOptional<z.ZodBoolean>;
     qualityReviewSourceFingerprint: z.ZodOptional<z.ZodString>;
     requestReviewSourceFingerprint: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_26: z.ZodObject<{}, z.core.$strip>;
+const contextSchema_27: z.ZodObject<{}, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_27: z.ZodObject<{
+const contextSchema_28: z.ZodObject<{
     reviewRetries: z.ZodOptional<z.ZodNumber>;
     reviewApproved: z.ZodOptional<z.ZodBoolean>;
     lastReviewFeedback: z.ZodOptional<z.ZodString>;
@@ -3200,20 +3227,20 @@ const contextSchema_27: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_28: z.ZodObject<{
+const contextSchema_29: z.ZodObject<{
     qualityReviewSourceFingerprint: z.ZodOptional<z.ZodString>;
     requestReviewSourceFingerprint: z.ZodOptional<z.ZodString>;
     validatedSourceFingerprint: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_29: z.ZodObject<{}, z.core.$strip>;
-
-// @public (undocumented)
 const contextSchema_3: z.ZodObject<{}, z.core.$strip>;
 
 // @public (undocumented)
-const contextSchema_30: z.ZodObject<{
+const contextSchema_30: z.ZodObject<{}, z.core.$strip>;
+
+// @public (undocumented)
+const contextSchema_31: z.ZodObject<{
     diskUsage: z.ZodObject<{
         path: z.ZodString;
         totalBytes: z.ZodNumber;
@@ -3279,13 +3306,13 @@ function conventionalCommitMessage(prompt: string, beadId?: string): string;
 function copyFileFromRemote(options: Partial<SshTransferOptions>, runner?: SshProcessRunner): Promise<void>;
 
 // @public (undocumented)
-const copyFileFromRemoteAction: Action<SshTransferOptions, typeof transferInputSchema, typeof contextSchema_18>;
+const copyFileFromRemoteAction: Action<SshTransferOptions, typeof transferInputSchema, typeof contextSchema_19>;
 
 // @public (undocumented)
 function copyFileToRemote(options: Partial<SshTransferOptions>, runner?: SshProcessRunner): Promise<void>;
 
 // @public (undocumented)
-const copyFileToRemoteAction: Action<SshTransferOptions, typeof transferInputSchema, typeof contextSchema_18>;
+const copyFileToRemoteAction: Action<SshTransferOptions, typeof transferInputSchema, typeof contextSchema_19>;
 
 // @public
 function createAndroidApkInspectionStep(selection: SelectedApk, runtime?: AndroidApkInspectionRuntime): Step<FactoryOptions>;
@@ -3462,6 +3489,20 @@ function createGitWorkflowOperations(runner?: GitCommandRunner): {
         operation: string;
         branch: string;
     }>;
+    prepareBackport(options: BackportOptions): Promise<Readonly<{
+        operation: "prepare-backport";
+        status: "conflict";
+        sourceCommit: string;
+        targetBranch: string;
+        backportBranch: string;
+    }> | Readonly<{
+        operation: "prepare-backport";
+        status: "ready";
+        sourceCommit: string;
+        targetBranch: string;
+        backportBranch: string;
+        resultCommit: string;
+    }>>;
     mergeBaseBranch(options: GitWorkflowOptions): Promise<{
         operation: string;
         baseBranch: string;
@@ -3544,13 +3585,13 @@ function createMavenCommand(operation: MavenOperation, projectPath: string): Pro
 function createMavenSteps(runtime?: MavenCommandRuntime): Step<FactoryOptions>[];
 
 // @public (undocumented)
-function createNodePackageManagerAction(packageManager: NodePackageManager, script: NodePackageScript, runtime?: NodePackageManagerRuntime): Action<NodePackageManagerOptions, typeof inputSchema_10, typeof contextSchema_9>;
+function createNodePackageManagerAction(packageManager: NodePackageManager, script: NodePackageScript, runtime?: NodePackageManagerRuntime): Action<NodePackageManagerOptions, typeof inputSchema_10, typeof contextSchema_10>;
 
 // @public
 function createNodePackageManagerSteps(packageManager: NodePackageManager, runtime?: NodePackageManagerRuntime): Step<NodePackageManagerOptions>[];
 
 // @public (undocumented)
-function createNpmAuditSignaturesAction(runtime?: NpmAuditSignaturesRuntime): Action<NpmAuditSignaturesOptions, typeof inputSchema_11, typeof contextSchema_10>;
+function createNpmAuditSignaturesAction(runtime?: NpmAuditSignaturesRuntime): Action<NpmAuditSignaturesOptions, typeof inputSchema_11, typeof contextSchema_11>;
 
 // @public (undocumented)
 function createNpmAuditSignaturesStep(runtime?: NpmAuditSignaturesRuntime): Step<NpmAuditSignaturesOptions>;
@@ -3571,7 +3612,7 @@ function createOrRecoverFeatureBead(repositoryPath: string, prompt: string, exte
 }>;
 
 // @public (undocumented)
-function createProjectValidationAction(runtime?: ProjectValidationRuntime, policy?: ProjectValidationPolicy): Action<ProjectPath, typeof inputSchema_12, typeof contextSchema_11>;
+function createProjectValidationAction(runtime?: ProjectValidationRuntime, policy?: ProjectValidationPolicy): Action<ProjectPath, typeof inputSchema_12, typeof contextSchema_12>;
 
 // @public (undocumented)
 function createProjectValidationStep(runtime?: ProjectValidationRuntime, policy?: ProjectValidationPolicy): Step<ProjectPath_3>;
@@ -3612,7 +3653,7 @@ function createRemoteExecutionProvider(transport: RemoteExecutionTransport): Exe
 function createReviewerEvidenceBundle(input: ReviewerEvidenceBundleInput): ReviewerEvidenceBundle;
 
 // @public (undocumented)
-function createRunGradleTestsAction(commandRuntime?: GradleTestRuntime): Action<GradleTestOptions, typeof inputSchema_8, typeof contextSchema_7>;
+function createRunGradleTestsAction(commandRuntime?: GradleTestRuntime): Action<GradleTestOptions, typeof inputSchema_8, typeof contextSchema_8>;
 
 // @public (undocumented)
 function createRustCommand(operation: RustOperation, repositoryPath: string, options?: RustCommandOptions): Promise<RustCommand>;
@@ -5644,7 +5685,7 @@ type LinterRuntime = {
 type LinterTool = "eslint" | "biome" | "ktlint" | "prettier";
 
 // @public (undocumented)
-const lintProjectAction: Action<LinterOptions, typeof inputSchema_9, typeof contextSchema_8>;
+const lintProjectAction: Action<LinterOptions, typeof inputSchema_9, typeof contextSchema_9>;
 
 // @public (undocumented)
 const lintProjectStep: Step<LinterOptions>;
@@ -5857,7 +5898,7 @@ type MetafacStep<InputSchema extends z_2.ZodType = z_2.ZodType, ContextSchema ex
 };
 
 // @public (undocumented)
-const minimumAvailableDiskCheck: Check<DiskCapacityOptions, typeof inputSchema_33, typeof contextSchema_30>;
+const minimumAvailableDiskCheck: Check<DiskCapacityOptions, typeof inputSchema_33, typeof contextSchema_31>;
 
 // @public (undocumented)
 type ModelRole = typeof DEVELOPER_MODEL | typeof REVIEWER_MODEL;
@@ -6148,6 +6189,12 @@ type PluginRuntimeContext = {
     workingDirectory?: string;
 };
 
+// @public (undocumented)
+const prepareBackportAction: Action<BackportOptions, typeof backportInputSchema, typeof contextSchema_7>;
+
+// @public (undocumented)
+const prepareBackportStep: Step<BackportOptions>;
+
 // @public
 function previewWorkflow<T extends object>(workflow: Workflow<T>): WorkflowPreview;
 
@@ -6170,7 +6217,7 @@ const probeTcpAction: Action<TcpOptions, typeof tcpInputSchema, typeof emptyCont
 const probeTcpStep: Step<TcpOptions>;
 
 // @public (undocumented)
-const processCountCheck: Check<ProcessLimitOptions_2, typeof inputSchema_24, typeof contextSchema_23>;
+const processCountCheck: Check<ProcessLimitOptions_2, typeof inputSchema_24, typeof contextSchema_24>;
 
 // @public (undocumented)
 function processDiagnostics(output: {
@@ -6295,19 +6342,19 @@ function promoteReleaseManifest(repositoryPath: string, candidate: ReleaseManife
 }, runtime?: ArtifactSignatureRuntime): Promise<ReleasePromotionResult>;
 
 // @public (undocumented)
-const promptForFeatureAction: Action<FactoryOptions, typeof inputSchema_13, typeof contextSchema_12>;
+const promptForFeatureAction: Action<FactoryOptions, typeof inputSchema_13, typeof contextSchema_13>;
 
 // @public (undocumented)
 const promptForFeatureStep: Step<FactoryOptions>;
 
 // @public (undocumented)
-const promptForRepositoryAction: Action<FactoryOptions, typeof inputSchema_14, typeof contextSchema_13>;
+const promptForRepositoryAction: Action<FactoryOptions, typeof inputSchema_14, typeof contextSchema_14>;
 
 // @public (undocumented)
 const promptForRepositoryStep: Step<FactoryOptions>;
 
 // @public (undocumented)
-const promptForReviewRepositoryAction: Action<ReviewBeadOptions, typeof inputSchema_15, typeof contextSchema_14>;
+const promptForReviewRepositoryAction: Action<ReviewBeadOptions, typeof inputSchema_15, typeof contextSchema_15>;
 
 // @public (undocumented)
 function publicationGuardInitScript(destinationUrl: string, tasks: readonly string[]): string;
@@ -6335,7 +6382,7 @@ type PullRequest = {
 };
 
 // @public (undocumented)
-const pullRequestChecksPassed: Check<PullRequestOptions, typeof inputSchema_27, typeof contextSchema_24>;
+const pullRequestChecksPassed: Check<PullRequestOptions, typeof inputSchema_27, typeof contextSchema_25>;
 
 // @public (undocumented)
 type PullRequestCheckState = "success" | "failure" | "pending";
@@ -6751,7 +6798,7 @@ const REVIEW_OUTCOMES = "reviewOutcomes";
 const REVIEW_RETRIES = "reviewRetries";
 
 // @public (undocumented)
-const reviewApprovedCheck: Check<FactoryOptions, typeof inputSchema_28, typeof contextSchema_25>;
+const reviewApprovedCheck: Check<FactoryOptions, typeof inputSchema_28, typeof contextSchema_26>;
 
 // @public (undocumented)
 type ReviewBeadOptions = {
@@ -6761,7 +6808,7 @@ type ReviewBeadOptions = {
 };
 
 // @public (undocumented)
-const reviewClosedBeadAction: (reviewer?: typeof reviewImplementation) => Action<ReviewBeadOptions, typeof inputSchema_17, typeof contextSchema_15>;
+const reviewClosedBeadAction: (reviewer?: typeof reviewImplementation) => Action<ReviewBeadOptions, typeof inputSchema_17, typeof contextSchema_16>;
 
 // @public (undocumented)
 const reviewCodeQualityStep: Step<FactoryOptions>;
@@ -6813,7 +6860,7 @@ type ReviewerEvidenceBundleInput = z.input<typeof evidenceInputSchema>;
 function reviewFeature(prompt: string, repositoryPath: string, input: PiSelection, priorFeedback: string[], scope?: "quality" | "request"): Promise<string>;
 
 // @public (undocumented)
-const reviewFeatureAction: (scope?: "quality" | "request", reviewer?: typeof reviewFeature, fingerprint?: typeof workingTreeFingerprint) => Action<FactoryOptions, typeof inputSchema_18, typeof contextSchema_16>;
+const reviewFeatureAction: (scope?: "quality" | "request", reviewer?: typeof reviewFeature, fingerprint?: typeof workingTreeFingerprint) => Action<FactoryOptions, typeof inputSchema_18, typeof contextSchema_17>;
 
 // @public (undocumented)
 type ReviewFinding = {
@@ -6828,7 +6875,7 @@ function reviewImplementation(repositoryPath: string, bead: ClosedBead, input: P
 const reviewImplementationStep: Step<ReviewBeadOptions>;
 
 // @public (undocumented)
-const reviewRepositoryCheck: Check<ReviewBeadOptions, typeof inputSchema_29, typeof contextSchema_26>;
+const reviewRepositoryCheck: Check<ReviewBeadOptions, typeof inputSchema_29, typeof contextSchema_27>;
 
 // @public (undocumented)
 const reviewRepositoryStep: Step<ReviewBeadOptions>;
@@ -6837,7 +6884,7 @@ const reviewRepositoryStep: Step<ReviewBeadOptions>;
 const reviewRequestComplianceStep: Step<FactoryOptions>;
 
 // @public (undocumented)
-const reviewRetryLimitCheck: Check<FactoryOptions, typeof inputSchema_30, typeof contextSchema_27>;
+const reviewRetryLimitCheck: Check<FactoryOptions, typeof inputSchema_30, typeof contextSchema_28>;
 
 // @public (undocumented)
 type ReviewRisk = Readonly<{
@@ -6962,7 +7009,7 @@ function runProjectValidations(repositoryPath: string, runtime?: ProjectValidati
 function runPullRequestOperation(operation: "create" | "read" | "checks" | "merge", options: PullRequestOptions, runtime?: PullRequestRuntime): Promise<PullRequest | PullRequestCheckStatus>;
 
 // @public (undocumented)
-const runRemoteCommandAction: Action<RemoteCommandOptions, typeof remoteInputSchema, typeof contextSchema_18>;
+const runRemoteCommandAction: Action<RemoteCommandOptions, typeof remoteInputSchema, typeof contextSchema_19>;
 
 // @public
 function runSecretCommand(options: SecretCommandOptions, provider: HostSecretProvider): Promise<SecretCommandResult>;
@@ -6983,7 +7030,7 @@ function runTechnologyCommand(file: string, args: string[], cwd: string, runtime
 function runUnitTests(options: UnitTestOptions, runtime?: UnitTestRuntime): Promise<UnitTestResult>;
 
 // @public (undocumented)
-const runUnitTestsAction: Action<UnitTestOptions, typeof inputSchema_20, typeof contextSchema_19>;
+const runUnitTestsAction: Action<UnitTestOptions, typeof inputSchema_20, typeof contextSchema_20>;
 
 // @public (undocumented)
 const runUnitTestsStep: Step<UnitTestOptions>;
@@ -7222,7 +7269,7 @@ type SecurityScanResult = {
 };
 
 // @public (undocumented)
-const selectClosedBeadAction: Action<ReviewBeadOptions, typeof inputSchema_19, typeof contextSchema_17>;
+const selectClosedBeadAction: Action<ReviewBeadOptions, typeof inputSchema_19, typeof contextSchema_18>;
 
 // @public (undocumented)
 const selectClosedBeadStep: Step<ReviewBeadOptions>;
@@ -7324,7 +7371,7 @@ type SlsaSignatureTrust = {
 };
 
 // @public (undocumented)
-const sourceSnapshotCurrentCheck: Check<FactoryOptions, typeof inputSchema_31, typeof contextSchema_28>;
+const sourceSnapshotCurrentCheck: Check<FactoryOptions, typeof inputSchema_31, typeof contextSchema_29>;
 
 // @public (undocumented)
 type Specification = TechnologyCommand;
@@ -7343,7 +7390,7 @@ type SshProcessRunner = (binary: string, args: string[], options: {
 }>;
 
 // @public (undocumented)
-const sshReadinessCheck: Check<SshTargetOptions, typeof inputSchema_32, typeof contextSchema_29>;
+const sshReadinessCheck: Check<SshTargetOptions, typeof inputSchema_32, typeof contextSchema_30>;
 
 // @public (undocumented)
 type SshTargetOptions = {
@@ -7688,7 +7735,7 @@ type UnitTestRuntime = {
 };
 
 // @public (undocumented)
-const updateDocumentationAction: Action<FactoryOptions, typeof inputSchema_21, typeof contextSchema_20>;
+const updateDocumentationAction: Action<FactoryOptions, typeof inputSchema_21, typeof contextSchema_21>;
 
 // @public (undocumented)
 const updateDocumentationStep: Step<FactoryOptions>;

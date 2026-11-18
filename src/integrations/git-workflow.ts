@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 const MAX_TIMEOUT_MS = 300_000;
 export type GitWorkflowOptions = { repositoryPath: string; branch?: string; baseBranch?: string; remote?: string; timeoutMs?: number };
+export type BackportOptions = { repositoryPath: string; sourceCommit: string; targetBranch: string; backportBranch: string; timeoutMs?: number };
 export type GitCommandRunner = (repositoryPath: string, args: string[], timeoutMs: number) => Promise<string>;
 
 async function runGit(repositoryPath: string, args: string[], timeoutMs: number): Promise<string> {
@@ -40,6 +41,31 @@ export function createGitWorkflowOperations(runner: GitCommandRunner = runGit) {
       await runner(path, ["check-ref-format", "--branch", branch], timeout);
       await runner(path, ["switch", "-c", branch], timeout);
       return { operation: "create-branch", branch };
+    },
+    async prepareBackport(options: BackportOptions) {
+      const { path, timeout } = valid(options);
+      const sourceCommit = refName(options.sourceCommit, "Source commit");
+      const targetBranch = refName(options.targetBranch, "Target branch");
+      const backportBranch = refName(options.backportBranch, "Backport branch");
+      await runner(path, ["check-ref-format", "--branch", targetBranch], timeout);
+      await runner(path, ["check-ref-format", "--branch", backportBranch], timeout);
+      const resolvedSource = await runner(path, ["rev-parse", "--verify", `${sourceCommit}^{commit}`], timeout);
+      if (!/^[0-9a-f]{40,64}$/i.test(resolvedSource) || resolvedSource.toLowerCase() !== sourceCommit.toLowerCase()) throw new Error("Source commit must be an exact full commit SHA");
+      const targetRef = `refs/heads/${targetBranch}`;
+      await runner(path, ["show-ref", "--verify", "--quiet", targetRef], timeout);
+      await runner(path, ["switch", "--create", backportBranch, targetRef], timeout);
+      try {
+        await runner(path, ["cherry-pick", "--no-edit", resolvedSource], timeout);
+      } catch (error) {
+        try {
+          await runner(path, ["rev-parse", "--verify", "--quiet", "CHERRY_PICK_HEAD"], timeout);
+        } catch {
+          throw error;
+        }
+        return Object.freeze({ operation: "prepare-backport", status: "conflict" as const, sourceCommit: resolvedSource, targetBranch, backportBranch });
+      }
+      const resultCommit = await runner(path, ["rev-parse", "HEAD"], timeout);
+      return Object.freeze({ operation: "prepare-backport", status: "ready" as const, sourceCommit: resolvedSource, targetBranch, backportBranch, resultCommit });
     },
     async mergeBaseBranch(options: GitWorkflowOptions) {
       const { path, timeout } = valid(options);

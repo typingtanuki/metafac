@@ -71,6 +71,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added source/probe-bound bug reproduction runs with expected-failure matching, bounded no-shell execution, stale-evidence detection, and human review when a failure does not reproduce.
 - Documented and tested the independent reviewer role with read-only tools, scoped feedback, seeded-defect detection, and source-unchanged verification.
 - Added commit-bound CI follow-up creation that rejects stale head results and requires separate host authorization before any task mutation.
+- Added an exact-commit backport operation and release step that binds a new branch to an explicit target; conflicts remain halted for review and never push or merge.
 
 - Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.

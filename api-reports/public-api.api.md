@@ -819,6 +819,15 @@ declare namespace api_integrations_container_check_b51b29ed {
     }
 }
 
+declare namespace api_integrations_dependency_updates_3537a01b {
+    export {
+        planDependencyUpdate,
+        DependencyUpdateCheck,
+        DependencyUpdatePlan,
+        DependencyUpdateOptions
+    }
+}
+
 declare namespace api_integrations_dotnet_artifacts_fa3c594a {
     export {
         packDotnetProject,
@@ -3967,6 +3976,51 @@ const DEFAULT_KUBERNETES_DEPLOYMENT_TIMEOUT_MS = 300000;
 // @public (undocumented)
 const DEFAULT_SLSA_PROVENANCE_TIMEOUT_MS = 300000;
 
+// @public (undocumented)
+type DependencyUpdateCheck = {
+    name: string;
+    passed: boolean;
+    evidence: string;
+};
+
+// @public (undocumented)
+type DependencyUpdateOptions = {
+    repositoryPath: string;
+    manifests: readonly string[];
+    lockfiles: readonly {
+        path: string;
+        previousSha256: string;
+    }[];
+    checks: readonly DependencyUpdateCheck[];
+    exceptions?: readonly {
+        rule: string;
+        reason: string;
+        approvedBy?: string;
+    }[];
+};
+
+// @public (undocumented)
+type DependencyUpdatePlan = {
+    manifestPaths: string[];
+    lockfileDigests: {
+        path: string;
+        previousSha256: string;
+        sha256: string;
+        changed: boolean;
+    }[];
+    checks: DependencyUpdateCheck[];
+    exceptions: {
+        rule: string;
+        reason: string;
+        approvedBy: string | null;
+    }[];
+    readyForReview: boolean;
+    pullRequest: {
+        title: string;
+        body: string;
+    };
+};
+
 // @public
 function deployKubernetesImage(options: KubernetesDeploymentOptions, authorize: KubernetesDeploymentAuthorizer, runtime?: KubernetesDeploymentRuntime): Promise<KubernetesDeploymentResult>;
 
@@ -6345,6 +6399,9 @@ type PiSelection = Awaited<ReturnType<typeof selectPiModel>>;
 
 // @public
 function planArtifactCleanup(artifacts: readonly RetainedArtifact[], policy: ArtifactRetentionPolicy): ArtifactCleanupPlan;
+
+// @public
+function planDependencyUpdate(options: DependencyUpdateOptions): Promise<DependencyUpdatePlan>;
 
 // @public
 function planKmpMavenPublications(options: {

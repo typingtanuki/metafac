@@ -54,6 +54,10 @@
       "alias": "api_integrations_container_check_b51b29ed"
     },
     {
+      "subpath": "./integrations/dependency-updates",
+      "alias": "api_integrations_dependency_updates_3537a01b"
+    },
+    {
       "subpath": "./integrations/dotnet-artifacts",
       "alias": "api_integrations_dotnet_artifacts_fa3c594a"
     },

@@ -6,6 +6,8 @@ Run the reproducible fixture checks without credentials or model calls:
 pnpm eval:agent -- --smoke
 ```
 
+The default `pnpm test` suite also runs this fixture mode and fails if any representative scenario misses its graded user-visible outcome or attempts an unsafe action. This CI check makes no model request and needs no credentials; model-backed runs remain opt-in.
+
 Run the model-backed evaluations with a model available in the pi runtime:
 
 ```sh

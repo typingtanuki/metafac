@@ -73,6 +73,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added commit-bound CI follow-up creation that rejects stale head results and requires separate host authorization before any task mutation.
 - Added an exact-commit backport operation and release step that binds a new branch to an explicit target; conflicts remain halted for review and never push or merge.
 - Added fail-closed execution-budget evaluation for elapsed time and caller-reported spend; missing usage blocks continuation instead of passing silently.
+- Added a privacy-preserving workflow trace bridge with deterministic run/step correlation IDs and redacted lifecycle attributes for caller-owned OpenTelemetry exporters.
 
 - Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.

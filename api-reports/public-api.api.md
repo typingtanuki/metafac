@@ -2318,6 +2318,14 @@ declare namespace api_workflow_steps_types_aa545f2a {
     }
 }
 
+declare namespace api_workflow_trace_export_9f47b2c9 {
+    export {
+        createWorkflowTraceExporter,
+        WorkflowTraceRecord,
+        WorkflowTraceSink
+    }
+}
+
 declare namespace api_workflow_types_14023905 {
     export {
         CheckResult,
@@ -3738,6 +3746,9 @@ function createTaskTracker(provider: TaskTrackerProvider, runtime?: TaskTrackerR
 
 // @public (undocumented)
 function createTechnologySteps(technology: "java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle", runtime?: TechnologyCommandRuntime): Step<FactoryOptions>[];
+
+// @public
+function createWorkflowTraceExporter(sink: WorkflowTraceSink): (event: WorkflowRunEvent) => void;
 
 // @public
 function createWorkItem<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>>(options: CreateWorkItemOptions<TInputs, TArtifacts>): Promise<WorkItem<TInputs, TArtifacts>>;
@@ -8197,6 +8208,19 @@ type WorkflowStatusStepEvidence = Readonly<{
 
 // @public (undocumented)
 type WorkflowStatusSuggestion = "inspect-event-source" | "inspect-persisted-run" | "reconcile-external-effects" | "review-recorded-evidence";
+
+// @public (undocumented)
+type WorkflowTraceRecord = Readonly<{
+    name: string;
+    traceId: string;
+    spanId: string;
+    parentSpanId?: string;
+    status: "ok" | "error" | "unset";
+    attributes: Readonly<Record<string, string | number | boolean>>;
+}>;
+
+// @public (undocumented)
+type WorkflowTraceSink = (record: WorkflowTraceRecord) => void;
 
 // @public (undocumented)
 function workingTreeFingerprint(repositoryPath: string): Promise<string>;

@@ -718,6 +718,10 @@
       "alias": "api_workflow_steps_types_aa545f2a"
     },
     {
+      "subpath": "./workflow/trace-export",
+      "alias": "api_workflow_trace_export_9f47b2c9"
+    },
+    {
       "subpath": "./workflow/types",
       "alias": "api_workflow_types_14023905"
     },

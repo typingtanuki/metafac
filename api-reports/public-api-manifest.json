@@ -474,6 +474,10 @@
       "alias": "api_workflow_review_bead_types_fa7cad05"
     },
     {
+      "subpath": "./workflow/review-risk",
+      "alias": "api_workflow_review_risk_d0a89366"
+    },
+    {
       "subpath": "./workflow/run-journal",
       "alias": "api_workflow_run_journal_47c3ab5c"
     },

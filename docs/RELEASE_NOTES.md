@@ -64,6 +64,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added a read-only factory fleet projection over durable queue and work-item records, showing stages, pending approvals, stale leases, and unknown state without mutation permissions.
 - Added optional Zod stage schemas for durable work items; lifecycle stages and artifact shapes are validated on creation, update, and reload.
 - Added static workflow graph preview and gate-outcome simulation, reporting unreachable stages, cycles, effect metadata, and hypothetical routes without executing actions or checks.
+- Added configurable, explainable change-risk categories and review-depth scoring for API, dependencies, security paths, and release paths; risk never authorizes merge.
 
 - Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.

@@ -1854,6 +1854,16 @@ declare namespace api_workflow_review_bead_types_fa7cad05 {
     }
 }
 
+declare namespace api_workflow_review_risk_d0a89366 {
+    export {
+        classifyReviewRisk,
+        ReviewRiskCategory,
+        ReviewDepth,
+        ReviewRiskPolicy,
+        ReviewRisk
+    }
+}
+
 declare namespace api_workflow_run_journal_47c3ab5c {
     export {
         appendWorkItemRunEvent,
@@ -2631,6 +2641,9 @@ function checkSshReadiness(options: Partial<SshTargetOptions>, runner?: SshProce
 
 // @public (undocumented)
 function checkTcpReachability(result: unknown): true | string;
+
+// @public
+function classifyReviewRisk(changedFiles: readonly string[], policy?: ReviewRiskPolicy): ReviewRisk;
 
 // @public (undocumented)
 const cleanRepositoryCheck: Check<FactoryOptions, typeof inputSchema_23, typeof contextSchema_22>;
@@ -6583,6 +6596,9 @@ const reviewClosedBeadAction: (reviewer?: typeof reviewImplementation) => Action
 const reviewCodeQualityStep: Step<FactoryOptions>;
 
 // @public (undocumented)
+type ReviewDepth = "standard" | "elevated" | "deep";
+
+// @public (undocumented)
 type ReviewedCommitOptions = {
     repositoryPath: string;
     message: string;
@@ -6629,6 +6645,24 @@ const reviewRequestComplianceStep: Step<FactoryOptions>;
 
 // @public (undocumented)
 const reviewRetryLimitCheck: Check<FactoryOptions, typeof inputSchema_30, typeof contextSchema_27>;
+
+// @public (undocumented)
+type ReviewRisk = Readonly<{
+    score: number;
+    depth: ReviewDepth;
+    categories: readonly ReviewRiskCategory[];
+    explanations: readonly string[];
+    mergeAuthorization: "none";
+}>;
+
+// @public (undocumented)
+type ReviewRiskCategory = "api" | "dependency" | "security" | "release";
+
+// @public (undocumented)
+type ReviewRiskPolicy = Readonly<{
+    elevatedAt?: number;
+    deepAt?: number;
+}>;
 
 // @public (undocumented)
 function runAdbCommand(args: string[], repositoryPath: string, timeoutMs: number, runtime?: AndroidDeviceRuntime): Promise<CommandRunResult>;

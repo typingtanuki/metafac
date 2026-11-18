@@ -118,6 +118,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Select an explicit local or remote execution provider](../how-to-guides/use-execution-providers.md)
 - [Append durable, bounded work-item run events](../how-to-guides/use-run-journal.md)
 - [Create isolated work-item workspaces](../how-to-guides/use-isolated-workspaces.md)
+- [Choose review depth from change risk](../how-to-guides/use-review-risk-policy.md)
 - [Compose workflows and consume structured run events](../how-to-guides/compose-workflows.md)
 - [Compare performance, artifact-size, and Android Macrobenchmark budgets](../how-to-guides/use-performance-budgets.md)
 - [Source and artifact evidence](capabilities.md#source-and-artifact-evidence)

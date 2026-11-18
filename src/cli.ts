@@ -3,6 +3,8 @@ import { confirm } from "@inquirer/prompts";
 import { basename, dirname, resolve } from "node:path";
 import { installPlugin, listPlugins, removePlugin, updatePlugins } from "./plugins/manager.js";
 import type { RegistryPluginSummary } from "./plugins/registry.js";
+import { resolveRegistryPlugin } from "./plugins/registry.js";
+import { runNpm } from "./plugins/npm.js";
 import { buildPrimeReport, renderPrimeJson, renderPrimeMarkdown } from "./plugins/prime.js";
 import { findRepositoryRoot, initializeRepository, inspectAgentInstructionDrift, type AgentInstructionConvention } from "./cli/init.js";
 const usage = `Usage: metafac <command>
@@ -10,6 +12,7 @@ const usage = `Usage: metafac <command>
 Commands:
   init [--agent codex|claude|cursor] [--check]
   install <canonical-package-name[@exact-version]> [--trust]
+  discover <canonical-package-name[@exact-version]>
   list
   update --plugins [--trust]
   remove <canonical-package-name>
@@ -60,6 +63,13 @@ async function main(args: string[]): Promise<void> {
     const report = await buildPrimeReport({ projectDirectory });
     const output = rest[0] === "--json" ? renderPrimeJson(report) : renderPrimeMarkdown(report);
     process.stdout.write(`${output}\n`);
+    return;
+  }
+
+  if (command === "discover") {
+    if (rest.length !== 1) throw new Error(`discover requires one canonical package name\n\n${usage}`);
+    const plugin = await resolveRegistryPlugin(rest[0]!, projectDirectory, runNpm);
+    printDiscovery(plugin);
     return;
   }
 
@@ -123,4 +133,30 @@ function displayList(values: readonly string[]): string {
 
 async function promptTrust(summary: RegistryPluginSummary): Promise<boolean> {
   return confirm({ message: `Trust ${summary.packageName}@${summary.version} and install/update this package?`, default: false });
+}
+
+function printDiscovery(plugin: RegistryPluginSummary): void {
+  const repository = plugin.repository ? displayMetadata(plugin.repository, 240) : "unknown";
+  const published = plugin.publishedAt ? displayMetadata(plugin.publishedAt, 80) : "unknown";
+  const maintainers = plugin.maintainers.length ? plugin.maintainers.map((value) => displayMetadata(value, 80)).join(", ") : "unknown";
+  const provenance = plugin.provenance === "attestation-present" ? "attestation metadata present; not verified" : "not reported";
+  console.log([
+    `Catalog metadata for ${plugin.packageName}@${plugin.version} (informational; not trusted or installed)`,
+    `Description: ${plugin.description ? displayMetadata(plugin.description, 240) : "none"}`,
+    `Repository: ${repository}`,
+    `Published: ${published}`,
+    `Maintainers: ${maintainers}`,
+    `Integrity: ${displayMetadata(plugin.integrity, 128)}`,
+    `Provenance: ${provenance}`,
+    `Metafac API: ${plugin.metafac.apiVersion} (compatible)`,
+    `Declared effects: ${plugin.metafac.effects.map((value) => displayMetadata(value, 120)).join(", ")}`,
+    `Credentials: ${plugin.metafac.credentials.length ? plugin.metafac.credentials.map((value) => displayMetadata(value, 120)).join(", ") : "none"}`,
+    `Required tools: ${plugin.metafac.requiredTools.length ? plugin.metafac.requiredTools.map((value) => displayMetadata(value, 120)).join(", ") : "none"}`,
+    ...(plugin.deprecated ? [`Deprecated: ${displayMetadata(plugin.deprecated, 240)}`] : []),
+    "Discovery does not grant trust; installation still requires compatibility validation and explicit authorization.",
+  ].join("\n"));
+}
+
+function displayMetadata(value: string, limit: number): string {
+  return value.replace(/[\u0000-\u001f\u007f]/gu, " ").replace(/\s+/gu, " ").slice(0, limit);
 }

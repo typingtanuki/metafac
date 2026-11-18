@@ -28,6 +28,8 @@ pnpm --dir .metafac exec metafac remove @acme/metafac-plugin-example
 
 `pnpm --dir .metafac exec metafac prime` builds current capability context from trusted, API-compatible plugin descriptions; it does not run operations.
 
+Use `pnpm --dir .metafac exec metafac discover @scope/metafac-plugin-name` to inspect npm registry metadata before installation. Results show package integrity, declared API/effects, repository, publication time, maintainers, and whether provenance-attestation metadata is reported. Discovery is informational: it does not verify provenance, establish trust, or install the package. `install` still validates package compatibility and requires explicit trust.
+
 ## Initialize a repository
 
 From inside a Git repository, run:

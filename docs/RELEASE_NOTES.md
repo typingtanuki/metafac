@@ -122,3 +122,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added optional structured workflow event context for correlation, origin, tools, authorization claims, artifacts, and redaction labels; kept it transient and separate from run-history persistence.
 - Added explicit performance-budget comparisons, digest-bound package/binary size measurement, and Android Macrobenchmark median checks with host/toolchain/device variance evidence.
 - Extended `metafac init` to target Codex, Claude, or Cursor instruction files while preserving user-owned text; `init --check` reports missing or modified managed guidance without writing.
+- Added read-only `metafac discover` metadata inspection for plugin API/effects, integrity, maintainers, repository, publication time, deprecation, and reported npm provenance attestations; discovery does not verify provenance or grant trust.

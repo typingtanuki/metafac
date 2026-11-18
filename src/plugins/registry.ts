@@ -11,6 +11,10 @@ export type RegistryPluginSummary = {
   author?: string;
   maintainers: readonly string[];
   description?: string;
+  repository?: string;
+  publishedAt?: string;
+  deprecated?: string;
+  provenance: "attestation-present" | "not-reported";
   metafac: MetafacPackageMetadata;
 };
 
@@ -33,6 +37,10 @@ export async function resolveRegistryPlugin(spec: string, projectDirectory: stri
   const metafac = parseMetafacMetadata(registry.metafac, requested.name);
   const author = personName(registry.author);
   const maintainers = Array.isArray(registry.maintainers) ? registry.maintainers.map(personName).filter((name): name is string => name !== undefined) : [];
+  const repository = repositoryUrl(registry.repository);
+  const times = registry.time && typeof registry.time === "object" && !Array.isArray(registry.time)
+    ? registry.time as Record<string, unknown>
+    : {};
   return {
     packageName: requested.name,
     version,
@@ -40,6 +48,10 @@ export async function resolveRegistryPlugin(spec: string, projectDirectory: stri
     ...(author ? { author } : {}),
     maintainers,
     ...(typeof registry.description === "string" ? { description: registry.description } : {}),
+    ...(repository ? { repository } : {}),
+    ...(typeof times[version] === "string" ? { publishedAt: times[version] as string } : {}),
+    ...(typeof registry.deprecated === "string" ? { deprecated: registry.deprecated } : {}),
+    provenance: hasProvenanceAttestation(dist.attestations) ? "attestation-present" : "not-reported",
     metafac,
   };
 }
@@ -74,6 +86,19 @@ function personName(value: unknown): string | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const name = (value as Record<string, unknown>).name;
   return typeof name === "string" ? name : undefined;
+}
+
+function repositoryUrl(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const url = (value as Record<string, unknown>).url;
+  return typeof url === "string" ? url : undefined;
+}
+
+function hasProvenanceAttestation(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const attestation = (value as Record<string, unknown>).provenance;
+  return Boolean(attestation && typeof attestation === "object" && !Array.isArray(attestation));
 }
 
 function requireString(value: unknown, field: string): string {

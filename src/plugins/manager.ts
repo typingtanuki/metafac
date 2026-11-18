@@ -171,7 +171,11 @@ function formatTrustSummary(summary: RegistryPluginSummary): string {
   const description = summary.description ? `\n  Description: ${singleLine(summary.description, 240)}` : "";
   const credentials = summary.metafac.credentials.length ? summary.metafac.credentials.map((item) => singleLine(item, 160)).join(", ") : "none";
   const requiredTools = summary.metafac.requiredTools.length ? summary.metafac.requiredTools.map((item) => singleLine(item, 160)).join(", ") : "none";
-  return `Package: ${summary.packageName}\n  Version: ${summary.version}\n  Integrity: ${summary.integrity}${author}${maintainers}${description}\n  API version: ${summary.metafac.apiVersion}\n  Effects: ${summary.metafac.effects.join(", ")}\n  Credentials: ${credentials}\n  Required tools: ${requiredTools}`;
+  const repository = summary.repository ? `\n  Repository: ${singleLine(summary.repository, 240)}` : "\n  Repository: unknown";
+  const publication = summary.publishedAt ? `\n  Published: ${singleLine(summary.publishedAt, 80)}` : "\n  Published: unknown";
+  const provenance = summary.provenance === "attestation-present" ? "attestation metadata present; not verified" : "not reported";
+  const deprecated = summary.deprecated ? `\n  Deprecated: ${singleLine(summary.deprecated, 240)}` : "";
+  return `Package: ${summary.packageName}\n  Version: ${summary.version}\n  Integrity: ${summary.integrity}${author}${maintainers}${description}${repository}${publication}\n  Provenance: ${provenance}${deprecated}\n  API version: ${summary.metafac.apiVersion}\n  Effects: ${summary.metafac.effects.join(", ")}\n  Credentials: ${credentials}\n  Required tools: ${requiredTools}`;
 }
 
 function singleLine(value: string, limit: number): string {

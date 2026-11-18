@@ -450,6 +450,10 @@
       "alias": "api_workflow_presentation_6ed0d252"
     },
     {
+      "subpath": "./workflow/queue",
+      "alias": "api_workflow_queue_ca6fd33b"
+    },
+    {
       "subpath": "./workflow/review-bead-types",
       "alias": "api_workflow_review_bead_types_fa7cad05"
     },

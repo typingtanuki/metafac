@@ -34,6 +34,8 @@ Plugin steps/checks are regular TypeScript operations with serializable inputs a
 
 `metafac/workflow/intake` accepts manual/scheduled requests and issue-opened or PR-comment GitHub webhooks into the durable work-item store. The host must verify webhook signatures and independently authorize the normalized request before dispatch. See the [factory intake guide](../how-to-guides/use-factory-intake.md).
 
+`metafac/workflow/queue` provides a durable single-process scheduler with bounded leases, retries, and cancellation requests. It fences queue state updates by lease token but cannot stop an expired worker or make external effects exactly once. See the [queue guide](../how-to-guides/use-factory-queue.md).
+
 A direct integration call is preferable when sequencing adds no useful behavior. Graphs are never selected or executed automatically.
 
 ## Testing integrations

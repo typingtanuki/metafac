@@ -1786,6 +1786,16 @@ declare namespace api_workflow_presentation_6ed0d252 {
     }
 }
 
+declare namespace api_workflow_queue_ca6fd33b {
+    export {
+        createFactoryQueue,
+        FactoryQueueItem,
+        FactoryQueueOptions,
+        FactoryQueueRuntime,
+        FactoryQueueClient
+    }
+}
+
 declare namespace api_workflow_review_bead_types_fa7cad05 {
     export {
         requireReviewRepository,
@@ -3124,6 +3134,9 @@ function createDotnetSteps(runtime?: TechnologyCommandRuntime): Step<DotnetOptio
 // @public
 function createEvidenceManifest(repositoryPath: string, input: EvidenceManifestInput): Promise<EvidenceManifest>;
 
+// @public
+function createFactoryQueue(options?: FactoryQueueOptions, runtime?: FactoryQueueRuntime): FactoryQueueClient;
+
 // @public (undocumented)
 const createFeatureTaskAction: Action<FactoryOptions, z.ZodObject<{
     prompt: z.ZodOptional<z.ZodString>;
@@ -3849,6 +3862,40 @@ type FactoryOptions = {
     prompt: string;
     repositoryPath: string;
     commitPaths?: readonly string[];
+};
+
+// @public (undocumented)
+type FactoryQueueClient = {
+    enqueue(input: {
+        workItemId: string;
+        idempotencyKey: string;
+    }): Promise<{
+        accepted: boolean;
+        item: FactoryQueueItem;
+    }>;
+    claim(workerId: string): Promise<FactoryQueueItem | undefined>;
+    heartbeat(itemId: string, leaseToken: string): Promise<FactoryQueueItem>;
+    complete(itemId: string, leaseToken: string): Promise<FactoryQueueItem>;
+    fail(itemId: string, leaseToken: string, retryable: boolean): Promise<FactoryQueueItem>;
+    cancel(itemId: string): Promise<FactoryQueueItem>;
+    get(itemId: string): Promise<FactoryQueueItem | undefined>;
+};
+
+// @public (undocumented)
+type FactoryQueueItem = z.infer<typeof queueItemSchema>;
+
+// @public (undocumented)
+type FactoryQueueOptions = {
+    filePath?: string;
+    maxConcurrentWorkers?: number;
+    leaseMs?: number;
+    maxAttempts?: number;
+    retryDelayMs?: number;
+};
+
+// @public (undocumented)
+type FactoryQueueRuntime = {
+    now?: () => Date;
 };
 
 // @public (undocumented)
@@ -5968,6 +6015,29 @@ const QUALITY_REVIEW_FEEDBACK = "qualityReviewFeedback";
 
 // @public (undocumented)
 const QUALITY_REVIEW_SOURCE = "qualityReviewSourceFingerprint";
+
+// @public (undocumented)
+const queueItemSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    workItemId: z.ZodUUID;
+    idempotencyKey: z.ZodString;
+    status: z.ZodEnum<{
+        cancelled: "cancelled";
+        failed: "failed";
+        queued: "queued";
+        running: "running";
+        succeeded: "succeeded";
+    }>;
+    attempts: z.ZodNumber;
+    createdAt: z.ZodISODateTime;
+    availableAt: z.ZodISODateTime;
+    cancellationRequested: z.ZodBoolean;
+    lease: z.ZodOptional<z.ZodObject<{
+        workerId: z.ZodString;
+        token: z.ZodUUID;
+        expiresAt: z.ZodISODateTime;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
 
 // @public (undocumented)
 function readClosedBead(repositoryPath: string, id: string): Promise<ClosedBeadsIssue | undefined>;

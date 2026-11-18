@@ -2,6 +2,10 @@
   "formatVersion": 1,
   "entrypoints": [
     {
+      "subpath": "./integrations/agent-context",
+      "alias": "api_integrations_agent_context_df0aa1d4"
+    },
+    {
       "subpath": "./integrations/android-adb",
       "alias": "api_integrations_android_adb_cd42d0aa"
     },

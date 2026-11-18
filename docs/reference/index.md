@@ -157,6 +157,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Export redacted workflow lifecycle traces](../how-to-guides/export-workflow-traces.md)
 - [Plan artifact cleanup without deleting protected evidence](../how-to-guides/retain-artifacts.md)
 - [Bind validation and delivery to a source snapshot](../how-to-guides/bind-delivery-to-source-snapshot.md)
+- [Record declared agent context and detect drift](../how-to-guides/record-agent-context.md)
 - [Use secrets for an authorized command](../how-to-guides/use-scoped-secrets.md)
 - [Node package manager scripts with bounded output](../how-to-guides/use-node-package-manager-steps.md)
 - [Verify npm registry signatures and provenance](../how-to-guides/use-npm-audit-signatures.md)

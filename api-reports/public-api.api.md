@@ -32,6 +32,32 @@ const ADB_MUTATION_TIMEOUT_MS = 120000;
 function adbCommandFailure(label: string, result: CommandRunResult): string;
 
 // @public (undocumented)
+type AgentContextFreshness = Readonly<{
+    status: "current" | "stale" | "incomplete";
+    inputs: readonly Readonly<{
+        path: string;
+        status: "current" | "changed" | "missing";
+    }>[];
+}>;
+
+// @public (undocumented)
+type AgentContextInput = Readonly<{
+    path: string;
+    required?: boolean;
+}>;
+
+// @public (undocumented)
+type AgentContextManifest = Readonly<{
+    version: 1;
+    inputs: readonly Readonly<{
+        path: string;
+        required: boolean;
+        status: "available" | "missing";
+        sha256?: string;
+    }>[];
+}>;
+
+// @public (undocumented)
 class AgentFailureError extends Error {
     constructor(failureKind: AgentFailureKind, message: string);
     // (undocumented)
@@ -617,6 +643,16 @@ type AndroidManagedDeviceTestResult = {
     sourceStable: boolean;
     failure?: string;
 };
+
+declare namespace api_integrations_agent_context_df0aa1d4 {
+    export {
+        createAgentContextManifest,
+        checkAgentContextFreshness,
+        AgentContextInput,
+        AgentContextManifest,
+        AgentContextFreshness
+    }
+}
 
 declare namespace api_integrations_android_adb_cd42d0aa {
     export {
@@ -2715,6 +2751,9 @@ const CHECK_RESULT_SCHEMA: {
 };
 
 // @public
+function checkAgentContextFreshness(repositoryPath: string, manifest: AgentContextManifest): Promise<AgentContextFreshness>;
+
+// @public
 function checkAndroidMacrobenchmarkBudget(options: AndroidMacrobenchmarkBudgetOptions): Promise<PerformanceBudgetResult>;
 
 // @public
@@ -3351,6 +3390,9 @@ function copyFileToRemote(options: Partial<SshTransferOptions>, runner?: SshProc
 
 // @public (undocumented)
 const copyFileToRemoteAction: Action<SshTransferOptions, typeof transferInputSchema, typeof contextSchema_19>;
+
+// @public
+function createAgentContextManifest(repositoryPath: string, inputs: readonly AgentContextInput[]): Promise<AgentContextManifest>;
 
 // @public
 function createAndroidApkInspectionStep(selection: SelectedApk, runtime?: AndroidApkInspectionRuntime): Step<FactoryOptions>;

@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 const MAX_TIMEOUT_MS = 300_000;
-export type PullRequestProvider = "github";
+export type PullRequestProvider = "github" | "gitlab";
 export type PullRequest = { id: string; title: string; state: string; url: string; headSha?: string; baseRepository?: string };
 export type PullRequestMutationOperation = "create" | "merge";
 export type PullRequestMutationOutcome = "failed" | "unknown";
@@ -26,6 +26,7 @@ export type PullRequestCheckStatus = { state: PullRequestCheckState; checkedSha:
 export type PullRequestOptions = {
   repositoryPath: string;
   provider?: PullRequestProvider;
+  repositoryId?: string;
   title?: string;
   body?: string;
   base?: string;
@@ -85,7 +86,7 @@ async function resolveProvider(options: PullRequestOptions): Promise<PullRequest
   if (options.provider) return options.provider;
   try {
     const config = JSON.parse(await readFile(resolve(options.repositoryPath, ".software-factory.json"), "utf8")) as RepoConfig;
-    if (config.pullRequest?.provider === "github") return "github";
+    if (config.pullRequest?.provider === "github" || config.pullRequest?.provider === "gitlab") return config.pullRequest.provider;
     if (config.pullRequest?.provider) throw new Error("Unknown pull request provider in .software-factory.json");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
@@ -137,10 +138,39 @@ function requireHeadDetails(pullRequest: PullRequest): { sha: string; repository
   if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(sha) || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error("GitHub returned invalid pull request head details");
   return { sha, repository };
 }
+function gitLabRepositoryId(options: PullRequestOptions): string {
+  const value = required(options.repositoryId, "GitLab repositoryId (project path or numeric ID)");
+  if (!/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(value)) throw new Error("GitLab repositoryId must be a project path or numeric ID");
+  return encodeURIComponent(value);
+}
+function parseGitLabPullRequest(json: string, repositoryId: string): PullRequest {
+  const value: unknown = JSON.parse(json);
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("GitLab returned invalid merge request data");
+  const request = value as Record<string, unknown>;
+  if ((typeof request.iid !== "number" && typeof request.iid !== "string") || typeof request.title !== "string" || typeof request.state !== "string" || typeof request.web_url !== "string") {
+    throw new Error("GitLab returned incomplete merge request data");
+  }
+  const sha = typeof request.sha === "string" ? request.sha : undefined;
+  if (sha && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(sha)) throw new Error("GitLab returned invalid merge request head SHA");
+  return { id: String(request.iid), title: request.title, state: request.state, url: request.web_url, ...(sha ? { headSha: sha } : {}), baseRepository: repositoryId };
+}
+function parseGitLabPipelines(json: string): { checks: { name: string; state: PullRequestCheckState; sha: string }[] } {
+  const value: unknown = JSON.parse(json);
+  if (!Array.isArray(value)) throw new Error("GitLab returned invalid merge request pipeline data");
+  const checks = value.map((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("GitLab returned invalid pipeline data");
+    const pipeline = entry as Record<string, unknown>;
+    if ((typeof pipeline.id !== "number" && typeof pipeline.id !== "string") || typeof pipeline.status !== "string" || typeof pipeline.sha !== "string") throw new Error("GitLab returned incomplete pipeline data");
+    const state = pipeline.status === "success" ? "success" as const : ["failed", "canceled"].includes(pipeline.status) ? "failure" as const : "pending" as const;
+    return { name: `pipeline/${pipeline.id}`, state, sha: pipeline.sha };
+  });
+  return { checks };
+}
 export function createPullRequestClient(runtime: PullRequestRuntime = {}): PullRequestClient {
   const invoke = runtime.run ?? run;
   return {
     async create(options) {
+      if (await resolveProvider(options) === "gitlab") throw new Error("GitLab pull request creation is not supported by this adapter; use an explicitly authorized GitLab operation");
       const title = required(options.title, "Pull request title");
       const args = ["pr", "create", "--title", title, "--body", options.body ?? ""];
       if (options.base) args.push("--base", required(options.base, "Base branch"));
@@ -163,9 +193,30 @@ export function createPullRequestClient(runtime: PullRequestRuntime = {}): PullR
     },
     async read(options) {
       const id = required(options.pullRequestId, "Pull request ID");
+      if (await resolveProvider(options) === "gitlab") {
+        const repositoryId = required(options.repositoryId, "GitLab repositoryId (project path or numeric ID)");
+        const repository = gitLabRepositoryId(options);
+        const json = await invoke("glab", ["api", `projects/${repository}/merge_requests/${encodeURIComponent(id)}`], options.repositoryPath, timeout(options));
+        return parseGitLabPullRequest(json, repositoryId);
+      }
       return parsePullRequest(await invoke("gh", ["pr", "view", id, "--json", "number,title,state,url,headRefOid,baseRepository"], options.repositoryPath, timeout(options)));
     },
     async checks(options) {
+      if (await resolveProvider(options) === "gitlab") {
+        const id = required(options.pullRequestId, "Pull request ID");
+        const repository = gitLabRepositoryId(options);
+        const initial = await this.read(options);
+        const checkedSha = required(initial.headSha, "GitLab merge request head SHA");
+        const response = await invoke("glab", ["api", "--paginate", `projects/${repository}/merge_requests/${encodeURIComponent(id)}/pipelines?per_page=100`], options.repositoryPath, timeout(options));
+        const pipelineChecks = parseGitLabPipelines(response).checks;
+        const currentHeadSha = required((await this.read(options)).headSha, "GitLab merge request head SHA");
+        const checks = pipelineChecks.filter((check) => check.sha === checkedSha).map(({ name, state }) => ({ name, state }));
+        const state: PullRequestCheckState = currentHeadSha !== checkedSha || !checks.length
+          ? "pending"
+          : checks.some((check) => check.state === "failure") ? "failure"
+          : checks.some((check) => check.state === "pending") ? "pending" : "success";
+        return { state, checkedSha, currentHeadSha, checks, ...(currentHeadSha !== checkedSha && { reason: "GitLab merge request head changed while pipelines were being read." }) };
+      }
       const initial = requireHeadDetails(await this.read(options));
       const prefix = `repos/${initial.repository}/commits/${initial.sha}`;
       const [checkRunResponse, statusResponse] = await Promise.all([
@@ -193,6 +244,7 @@ export function createPullRequestClient(runtime: PullRequestRuntime = {}): PullR
       };
     },
     async merge(options) {
+      if (await resolveProvider(options) === "gitlab") throw new Error("GitLab merge is not supported by this adapter; check results are advisory and cannot authorize merge");
       const id = required(options.pullRequestId, "Pull request ID");
       const method = options.mergeMethod ?? "squash";
       if (!["merge", "squash", "rebase"].includes(method)) throw new Error("Invalid pull request merge method");

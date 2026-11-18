@@ -249,3 +249,46 @@ test("successful merge command with unconfirmed readback stays unknown", async (
   );
   assert.equal(mergeCalls, 1);
 });
+
+test("GitLab read and checks use the shared PR contract with exact-head pipeline binding", async () => {
+  const calls: string[][] = [];
+  let reads = 0;
+  const runtime: PullRequestRuntime = {
+    run: async (_file, args) => {
+      calls.push(args);
+      if (args[0] !== "api") throw new Error("unexpected GitLab operation");
+      if (args.some((argument) => argument.includes("/pipelines"))) return JSON.stringify([
+        { id: 10, status: "success", sha: SHA },
+        { id: 9, status: "failed", sha: NEXT_SHA },
+      ]);
+      reads++;
+      return JSON.stringify({ iid: 12, title: "Add feature", state: "opened", web_url: "https://gitlab.example/acme/app/-/merge_requests/12", sha: SHA });
+    },
+  };
+  const client = createPullRequestClient(runtime);
+  const options = { repositoryPath: "/repo", provider: "gitlab" as const, repositoryId: "acme/app", pullRequestId: "12" };
+  const result = await client.checks(options);
+  assert.equal(result.state, "success");
+  assert.equal(result.checkedSha, SHA);
+  assert.deepEqual(result.checks, [{ name: "pipeline/10", state: "success" }]);
+  assert.equal(reads, 2);
+  assert.ok(calls.some((args) => args[1] === "projects/acme%2Fapp/merge_requests/12"));
+});
+
+test("GitLab check results remain pending after a head change; create and merge are explicitly unsupported", async () => {
+  let reads = 0;
+  const runtime: PullRequestRuntime = {
+    run: async (_file, args) => {
+      if (args.some((argument) => argument.includes("/pipelines"))) return JSON.stringify([{ id: 10, status: "success", sha: SHA }]);
+      reads++;
+      return JSON.stringify({ iid: 12, title: "Add feature", state: "opened", web_url: "https://gitlab.example/acme/app/-/merge_requests/12", sha: reads === 1 ? SHA : NEXT_SHA });
+    },
+  };
+  const client = createPullRequestClient(runtime);
+  const options = { repositoryPath: "/repo", provider: "gitlab" as const, repositoryId: "acme/app", pullRequestId: "12" };
+  const result = await client.checks(options);
+  assert.equal(result.state, "pending");
+  assert.equal(result.currentHeadSha, NEXT_SHA);
+  await assert.rejects(client.create({ ...options, title: "Feature", head: "feature", base: "main" }), /not supported/);
+  await assert.rejects(client.merge(options), /cannot authorize merge/);
+});

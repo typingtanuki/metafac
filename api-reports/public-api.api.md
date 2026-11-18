@@ -2809,12 +2809,16 @@ function checkPullRequestChecksPassed(value: unknown): true | string;
 // @public (undocumented)
 const checkPullRequestStatusAction: Action<PullRequestOptions, z.ZodObject<{
     repositoryPath: z.ZodString;
-    provider: z.ZodOptional<z.ZodLiteral<"github">>;
+    provider: z.ZodOptional<z.ZodEnum<{
+        github: "github";
+        gitlab: "gitlab";
+    }>>;
     title: z.ZodOptional<z.ZodString>;
     body: z.ZodOptional<z.ZodString>;
     base: z.ZodOptional<z.ZodString>;
     head: z.ZodOptional<z.ZodString>;
     pullRequestId: z.ZodOptional<z.ZodString>;
+    repositoryId: z.ZodOptional<z.ZodString>;
     mergeMethod: z.ZodOptional<z.ZodEnum<{
         merge: "merge";
         rebase: "rebase";
@@ -3717,12 +3721,16 @@ function createProjectValidationStep(runtime?: ProjectValidationRuntime, policy?
 // @public (undocumented)
 const createPullRequestAction: Action<PullRequestOptions, z.ZodObject<{
     repositoryPath: z.ZodString;
-    provider: z.ZodOptional<z.ZodLiteral<"github">>;
+    provider: z.ZodOptional<z.ZodEnum<{
+        github: "github";
+        gitlab: "gitlab";
+    }>>;
     title: z.ZodOptional<z.ZodString>;
     body: z.ZodOptional<z.ZodString>;
     base: z.ZodOptional<z.ZodString>;
     head: z.ZodOptional<z.ZodString>;
     pullRequestId: z.ZodOptional<z.ZodString>;
+    repositoryId: z.ZodOptional<z.ZodString>;
     mergeMethod: z.ZodOptional<z.ZodEnum<{
         merge: "merge";
         rebase: "rebase";
@@ -5966,12 +5974,16 @@ const mergeGitBaseBranchStep: Step<GitWorkflowOptions>;
 // @public (undocumented)
 const mergePullRequestAction: Action<PullRequestOptions, z.ZodObject<{
     repositoryPath: z.ZodString;
-    provider: z.ZodOptional<z.ZodLiteral<"github">>;
+    provider: z.ZodOptional<z.ZodEnum<{
+        github: "github";
+        gitlab: "gitlab";
+    }>>;
     title: z.ZodOptional<z.ZodString>;
     body: z.ZodOptional<z.ZodString>;
     base: z.ZodOptional<z.ZodString>;
     head: z.ZodOptional<z.ZodString>;
     pullRequestId: z.ZodOptional<z.ZodString>;
+    repositoryId: z.ZodOptional<z.ZodString>;
     mergeMethod: z.ZodOptional<z.ZodEnum<{
         merge: "merge";
         rebase: "rebase";
@@ -6554,6 +6566,7 @@ type PullRequestMutationOutcome = "failed" | "unknown";
 type PullRequestOptions = {
     repositoryPath: string;
     provider?: PullRequestProvider;
+    repositoryId?: string;
     title?: string;
     body?: string;
     base?: string;
@@ -6564,7 +6577,7 @@ type PullRequestOptions = {
 };
 
 // @public (undocumented)
-type PullRequestProvider = "github";
+type PullRequestProvider = "github" | "gitlab";
 
 // @public (undocumented)
 type PullRequestRuntime = {
@@ -6642,12 +6655,16 @@ const readOnlyReviewSessionOptions: {
 // @public (undocumented)
 const readPullRequestAction: Action<PullRequestOptions, z.ZodObject<{
     repositoryPath: z.ZodString;
-    provider: z.ZodOptional<z.ZodLiteral<"github">>;
+    provider: z.ZodOptional<z.ZodEnum<{
+        github: "github";
+        gitlab: "gitlab";
+    }>>;
     title: z.ZodOptional<z.ZodString>;
     body: z.ZodOptional<z.ZodString>;
     base: z.ZodOptional<z.ZodString>;
     head: z.ZodOptional<z.ZodString>;
     pullRequestId: z.ZodOptional<z.ZodString>;
+    repositoryId: z.ZodOptional<z.ZodString>;
     mergeMethod: z.ZodOptional<z.ZodEnum<{
         merge: "merge";
         rebase: "rebase";

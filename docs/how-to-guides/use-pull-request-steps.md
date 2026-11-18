@@ -1,12 +1,12 @@
 # Use pull-request workflow steps
 
-**Use this guide when:** calling GitHub pull-request operations directly or composing them into workflow steps.
+**Use this guide when:** calling GitHub or GitLab pull-request operations directly or composing them into workflow steps.
 
 ## Direct operation and workflow adapters
 
 `runPullRequestOperation(operation, options, runtime?)` directly performs `create`, `read`, `checks`, or `merge`. Workflow steps are in `metafac/workflow/steps/release/pull-requests`; the check adapter requires successful checks for the exact current head before merge, and the merge operation verifies live status again and passes the verified SHA to GitHub.
 
-Use `createPullRequestStep`, `readPullRequestStep`, `checkPullRequestStatusStep`, and `mergePullRequestStep`. Put the check-status step before merge: it queries GitHub check runs and commit statuses for the PR head SHA, and the merge step's gate refuses missing, pending, failed, or stale results. The merge action checks live status again and passes the verified SHA to GitHub, so a head update between the check and merge is rejected. The adapter uses the installed `gh` CLI in the supplied `repositoryPath`; it reuses existing authentication and does not write tokens to run history.
+Use `createPullRequestStep`, `readPullRequestStep`, `checkPullRequestStatusStep`, and `mergePullRequestStep`. Put the check-status step before merge: GitHub queries check runs and commit statuses; GitLab reads merge-request pipelines. Results are bound to the observed head SHA, and the merge step gate refuses missing, pending, failed, or stale results. The merge action is supported only for GitHub and rechecks live status before passing the verified SHA to GitHub.
 
 - **Create:** provide `title`; `body`, `base`, and `head` are optional.
 - **Read or merge:** provide `pullRequestId`.
@@ -14,7 +14,7 @@ Use `createPullRequestStep`, `readPullRequestStep`, `checkPullRequestStatusStep`
 
 ## Before enabling remote changes
 
-The only supported `PullRequestProvider` is `github`; provider selection accepts `github` in options or `.software-factory.json`, and GitHub is the default. GitLab, Bitbucket, and other PR providers are not implemented. `gh` must be installed and authenticated. The current create-response contract requires a `https://github.com/...` URL.
+GitHub supports create/read/checks/merge through the authenticated `gh` CLI. GitLab supports read/checks through authenticated `glab api`, using a required `repositoryId` (project path or numeric ID); it filters pipelines to the observed head SHA and returns pending if no matching pipeline exists. GitLab create and merge are explicitly unsupported by this adapter and fail before mutation. GitHub remains the default provider. `repositoryId` is unnecessary for GitHub.
 
 Use argument-safe commands and fake the CLI in tests. Caller authorization must cover the target GitHub repository for PR creation or the exact PR/head for merge; a successful check-status gate is not authorization. Do not add merge automatically to workflows that only promise local verification. See [`test/pull-requests.test.ts`](../../test/pull-requests.test.ts).
 

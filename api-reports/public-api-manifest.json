@@ -194,6 +194,10 @@
       "alias": "api_integrations_release_manifest_dd709ed6"
     },
     {
+      "subpath": "./integrations/reproducible-builds",
+      "alias": "api_integrations_reproducible_builds_b5805623"
+    },
+    {
       "subpath": "./integrations/rust-commands",
       "alias": "api_integrations_rust_commands_06aae717"
     },

@@ -1,0 +1,5 @@
+# Verify reproducible build outputs
+
+`verifyReproducibleBuild(sourceRevision, knownNondeterminism, runtime)` from `metafac/integrations/reproducible-builds` invokes the host-owned build callback twice concurrently. Each callback must build that exact full commit in a distinct isolated workspace and return `{ sourceRevision, workspacePath, artifactPath, toolchain }`. The verifier rejects revision mismatch and workspace reuse, hashes each regular artifact, and reports reproducible only when both artifact digests and toolchain maps match.
+
+The result retains each artifact path and SHA-256, source revision, toolchain inputs, and caller-declared known-nondeterminism labels. A mismatch returns `reproducible: false`; labels never excuse a digest mismatch. The package does not create sandboxes, pin dependencies, sanitize build environments, or independently verify callback claims. The host must provide isolated environments and truthful toolchain evidence, and should authorize executing project-controlled build scripts.

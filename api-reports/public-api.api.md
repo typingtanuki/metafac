@@ -1255,6 +1255,15 @@ declare namespace api_integrations_release_manifest_dd709ed6 {
     }
 }
 
+declare namespace api_integrations_reproducible_builds_b5805623 {
+    export {
+        verifyReproducibleBuild,
+        ReproducibleBuildAttempt,
+        ReproducibleBuildResult,
+        ReproducibleBuildRuntime
+    }
+}
+
 declare namespace api_integrations_rust_commands_06aae717 {
     export {
         createRustCommand,
@@ -6993,6 +7002,31 @@ function removeWorkItemWorkspace(workspaceValue: WorkItemWorkspace, authorize: W
 const REPOSITORY_PATH = "repositoryPath";
 
 // @public (undocumented)
+type ReproducibleBuildAttempt = {
+    sourceRevision: string;
+    workspacePath: string;
+    artifactPath: string;
+    toolchain: Readonly<Record<string, string>>;
+};
+
+// @public (undocumented)
+type ReproducibleBuildResult = {
+    reproducible: boolean;
+    sourceRevision: string;
+    artifacts: {
+        path: string;
+        sha256: string;
+    }[];
+    toolchains: Readonly<Record<string, string>>[];
+    knownNondeterminism: string[];
+};
+
+// @public (undocumented)
+type ReproducibleBuildRuntime = {
+    build: (attempt: 1 | 2) => Promise<ReproducibleBuildAttempt>;
+};
+
+// @public (undocumented)
 const REQUEST_REVIEW_FEEDBACK = "requestReviewFeedback";
 
 // @public (undocumented)
@@ -8207,6 +8241,9 @@ type VerifyJarSignatureOptions = {
     jarPath: string;
     timeoutMs?: number;
 };
+
+// @public
+function verifyReproducibleBuild(sourceRevision: string, knownNondeterminism: readonly string[], runtime: ReproducibleBuildRuntime): Promise<ReproducibleBuildResult>;
 
 // @public
 function verifyRustPackages(options: RustPackageOptions, runtime?: RustPackageRuntime): Promise<RustPackageVerificationResult>;

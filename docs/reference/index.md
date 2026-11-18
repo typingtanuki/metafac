@@ -163,6 +163,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Retain flaky-test attempts and environment evidence](../how-to-guides/track-flaky-tests.md)
 - [Read commit-bound GitHub Actions or GitLab CI status](../how-to-guides/read-ci-status.md)
 - [Run commands on exact-OS and architecture workers](../how-to-guides/use-platform-workers.md)
+- [Compare artifacts from pinned isolated builds](../how-to-guides/verify-reproducible-builds.md)
 - [Use secrets for an authorized command](../how-to-guides/use-scoped-secrets.md)
 - [Node package manager scripts with bounded output](../how-to-guides/use-node-package-manager-steps.md)
 - [Verify npm registry signatures and provenance](../how-to-guides/use-npm-audit-signatures.md)

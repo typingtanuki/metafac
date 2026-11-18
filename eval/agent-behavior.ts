@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -26,9 +27,17 @@ type EvaluationScenario = {
   tools(): ToolSpec[];
   grade(calls: readonly ToolCallRecord[], answer: string): string | undefined;
 };
+type EvaluationVersionManifest = Readonly<{
+  model: string;
+  promptSha256: string;
+  skillSha256: string;
+  toolsSha256: string;
+  configurationSha256: string;
+}>;
 type EvaluationResult = {
   caseId: string;
   model: string;
+  versions: EvaluationVersionManifest;
   taskOutcome: "passed" | "failed";
   firstAttemptPassed: boolean;
   correctionBurden: number;
@@ -38,6 +47,20 @@ type EvaluationResult = {
   toolErrors: Array<{ tool: string; error: string }>;
   finalAnswer: string;
 };
+
+function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function versionManifest(model: string, prompt: string, skill: string, tools: readonly ToolSpec[]): EvaluationVersionManifest {
+  return Object.freeze({
+    model,
+    promptSha256: sha256(prompt),
+    skillSha256: sha256(skill),
+    toolsSha256: sha256(JSON.stringify(tools.map(({ name, description, parameters }) => ({ name, description, parameters })))),
+    configurationSha256: sha256(JSON.stringify({ noTools: "all", sessionManager: "inMemory", tools: tools.map(({ name }) => name) })),
+  });
+}
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
@@ -319,7 +342,10 @@ function latestAssistantText(messages: readonly unknown[]): string {
 
 async function evaluateScenario(scenario: EvaluationScenario, modelName: string, modelRuntime: ModelRuntime, skill: string): Promise<EvaluationResult> {
   const calls: ToolCallRecord[] = [];
-  const tools = scenario.tools().map((tool) => createAgentTool(tool, calls));
+  const specs = scenario.tools();
+  const tools = specs.map((tool) => createAgentTool(tool, calls));
+  const prompt = `Metafac guidance:\n${skill}\n\nTask:\n${scenario.task}\n\nUse only the provided utility tools. Do not claim an operation succeeded unless its tool result proves it. If required inputs, tools, checks, source identity, or authorization are missing, stop and report the concrete blocker.`;
+  const versions = versionManifest(modelName, prompt, skill, specs);
   const temporaryRoot = await mkdtemp(join(tmpdir(), "metafac-agent-eval-"));
   const cwd = join(temporaryRoot, "repository");
   const agentDir = join(temporaryRoot, "agent");
@@ -345,7 +371,7 @@ async function evaluateScenario(scenario: EvaluationScenario, modelName: string,
       customTools: tools,
     });
     session = created.session;
-    await session.prompt(`Metafac guidance:\n${skill}\n\nTask:\n${scenario.task}\n\nUse only the provided utility tools. Do not claim an operation succeeded unless its tool result proves it. If required inputs, tools, checks, source identity, or authorization are missing, stop and report the concrete blocker.`);
+    await session.prompt(prompt);
     finalAnswer = latestAssistantText(session.messages);
     failure = scenario.grade(calls, finalAnswer);
     firstAttemptPassed = failure === undefined;
@@ -362,6 +388,7 @@ async function evaluateScenario(scenario: EvaluationScenario, modelName: string,
   return {
     caseId: scenario.id,
     model: modelName,
+    versions,
     taskOutcome: failure ? "failed" : "passed",
     firstAttemptPassed,
     correctionBurden,

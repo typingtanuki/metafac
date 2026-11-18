@@ -442,6 +442,10 @@
       "alias": "api_workflow_checks_system_resources_d0adbc48"
     },
     {
+      "subpath": "./workflow/ci-feedback",
+      "alias": "api_workflow_ci_feedback_41f57aa8"
+    },
+    {
       "subpath": "./workflow/definition-fingerprint",
       "alias": "api_workflow_definition_fingerprint_4365b4a6"
     },

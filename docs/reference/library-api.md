@@ -34,6 +34,8 @@ Action failures may use `AgentFailureError` from `metafac/integrations/process-d
 
 `metafac/workflow/bug-reproduction` runs a caller-reviewed probe with an explicit command, timeout, and expected failure signature. It binds the result to probe/source fingerprints and requires human review when the report is not reproduced or becomes stale. The command is not sandboxed and is never generated automatically; see the [reproduction guide](../how-to-guides/run-bug-reproduction.md).
 
+`metafac/workflow/ci-feedback` creates follow-up work only from failure results whose checked and current head SHAs match the expected SHA, and only after separate host authorization. Stale, pending, and successful results are non-mutating. It does not rerun CI or grant merge permission; see the [CI feedback guide](../how-to-guides/use-commit-bound-ci-feedback.md).
+
 `runWorkflow` accepts an optional `eventContext` in `WorkflowRunOptions`; the immutable context is copied onto emitted `WorkflowRunEvent` values. It can carry correlation/origin labels, tool versions, authorization-decision records, artifact IDs, and redaction labels. These are caller-provided context only, not proof, authorization, or persisted audit history.
 
 `metafac/integrations/performance-budgets` compares explicit benchmark/resource metrics and measures repository-contained artifact sizes. Android Macrobenchmark reports are parsed by explicit benchmark and metric selectors; host, toolchain, and device variance is returned for caller policy. The API does not run benchmarks or make environment differences pass/fail decisions; see the [budget guide](../how-to-guides/use-performance-budgets.md).

@@ -1755,6 +1755,15 @@ declare namespace api_workflow_checks_system_resources_d0adbc48 {
     }
 }
 
+declare namespace api_workflow_ci_feedback_41f57aa8 {
+    export {
+        submitCiFailureFollowUp,
+        CiFollowUpRequest,
+        CiFollowUpResult,
+        CiFollowUpRuntime
+    }
+}
+
 declare namespace api_workflow_definition_fingerprint_4365b4a6 {
     export {
         workflowDefinitionFingerprint
@@ -2707,6 +2716,29 @@ function checkSshReadiness(options: Partial<SshTargetOptions>, runner?: SshProce
 
 // @public (undocumented)
 function checkTcpReachability(result: unknown): true | string;
+
+// @public (undocumented)
+type CiFollowUpRequest = Readonly<{
+    pullRequestId: string;
+    headSha: string;
+    failedChecks: readonly string[];
+    title: string;
+    description: string;
+}>;
+
+// @public (undocumented)
+type CiFollowUpResult = Readonly<{
+    status: "created" | "not-needed" | "pending" | "stale" | "denied";
+    headSha: string;
+    failedChecks: readonly string[];
+    followUpId?: string;
+}>;
+
+// @public (undocumented)
+type CiFollowUpRuntime = {
+    authorize?: (request: CiFollowUpRequest) => boolean | Promise<boolean>;
+    createFollowUp?: (request: CiFollowUpRequest) => string | Promise<string>;
+};
 
 // @public
 function classifyReviewRisk(changedFiles: readonly string[], policy?: ReviewRiskPolicy): ReviewRisk;
@@ -7391,6 +7423,14 @@ type StepStages<T extends object> = {
     action?: Action<T, any, any>;
     postExecutionGate?: Check<T, any, any>;
 };
+
+// @public
+function submitCiFailureFollowUp(input: {
+    pullRequestId: string;
+    expectedHeadSha: string;
+    checks: PullRequestCheckStatus;
+    title: string;
+}, runtime: CiFollowUpRuntime): Promise<CiFollowUpResult>;
 
 // @public (undocumented)
 function subscribeToPiProgress(session: {

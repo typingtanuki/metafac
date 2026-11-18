@@ -70,6 +70,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added deterministic issue-type suggestions and similarity-ranked duplicate candidates with rationale, confidence, explicit human-review flags, and no closure authority.
 - Added source/probe-bound bug reproduction runs with expected-failure matching, bounded no-shell execution, stale-evidence detection, and human review when a failure does not reproduce.
 - Documented and tested the independent reviewer role with read-only tools, scoped feedback, seeded-defect detection, and source-unchanged verification.
+- Added commit-bound CI follow-up creation that rejects stale head results and requires separate host authorization before any task mutation.
 
 - Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.

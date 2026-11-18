@@ -30,7 +30,7 @@ Action failures may use `AgentFailureError` from `metafac/integrations/process-d
 
 Plugin steps/checks are regular TypeScript operations with serializable inputs and structured results; their optional workflow adapters do not own the underlying behavior. See the [plugin API reference](plugin-api.md).
 
-`metafac/workflow/work-items` provides `createWorkItem`, `readWorkItem`, and `updateWorkItem` for schema-validated JSON work-item state that survives process restarts. This is separate from workflow-run diagnostics and does not execute or automatically resume a graph. See the [work-item guide](../how-to-guides/use-work-items.md) for storage, revision, privacy, and single-writer limits.
+`metafac/workflow/work-items` provides `createWorkItem`, `readWorkItem`, `updateWorkItem`, `requestWorkItemApproval`, and `decideWorkItemApproval` for schema-validated JSON work state that survives process restarts. Approval requests persist a pause, evidence digest, and exact work-item revision; stale/mismatched decisions fail, approvals resume as active, and rejections fail the item. This is not an automatic graph-resume engine; reviewer identity and authorization belong to the host. See the [work-item guide](../how-to-guides/use-work-items.md) for storage, revision, privacy, and single-writer limits.
 
 `metafac/workflow/intake` accepts manual/scheduled requests and issue-opened or PR-comment GitHub webhooks into the durable work-item store. The host must verify webhook signatures and independently authorize the normalized request before dispatch. See the [factory intake guide](../how-to-guides/use-factory-intake.md).
 

@@ -2235,7 +2235,12 @@ declare namespace api_workflow_work_items_d420a705 {
         createWorkItem,
         readWorkItem,
         updateWorkItem,
+        requestWorkItemApproval,
+        decideWorkItemApproval,
         WorkItemJsonValue,
+        WorkItemApproval,
+        RequestWorkItemApprovalOptions,
+        DecideWorkItemApprovalOptions,
         WorkItemSchemas,
         WorkItem,
         WorkItemLookup,
@@ -2249,6 +2254,38 @@ type ApkSetBuildSelection = Omit<AndroidApkSetBuildOptions, "repositoryPath">;
 
 // @public (undocumented)
 type ApkSetInstallSelection = Omit<AndroidApkSetInstallOptions, "repositoryPath">;
+
+// @public (undocumented)
+const approvalSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    id: z.ZodUUID;
+    status: z.ZodLiteral<"pending">;
+    evidenceDigest: z.ZodString;
+    boundRevision: z.ZodNumber;
+    requestedAt: z.ZodISODateTime;
+    requestedBy: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>, z.ZodObject<{
+    id: z.ZodUUID;
+    status: z.ZodEnum<{
+        approved: "approved";
+        rejected: "rejected";
+    }>;
+    evidenceDigest: z.ZodString;
+    boundRevision: z.ZodNumber;
+    requestedAt: z.ZodISODateTime;
+    requestedBy: z.ZodOptional<z.ZodString>;
+    decision: z.ZodObject<{
+        decidedAt: z.ZodISODateTime;
+        decidedBy: z.ZodString;
+    }, z.core.$strict>;
+}, z.core.$strict>, z.ZodObject<{
+    id: z.ZodUUID;
+    status: z.ZodLiteral<"superseded">;
+    evidenceDigest: z.ZodString;
+    boundRevision: z.ZodNumber;
+    requestedAt: z.ZodISODateTime;
+    requestedBy: z.ZodOptional<z.ZodString>;
+    supersededAt: z.ZodISODateTime;
+}, z.core.$strict>], "status">;
 
 // @public (undocumented)
 const approveFindingsStep: Step<ReviewBeadOptions>;
@@ -3497,6 +3534,17 @@ type CreateWorkItemOptions<TInputs extends JsonObject, TArtifacts extends Record
     stage: string;
     inputs: TInputs;
     schemas: WorkItemSchemas<TInputs, TArtifacts>;
+};
+
+// @public
+function decideWorkItemApproval<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>>(id: string, expectedRevision: number, decision: DecideWorkItemApprovalOptions, schemas: WorkItemSchemas<TInputs, TArtifacts>): Promise<WorkItem<TInputs, TArtifacts>>;
+
+// @public (undocumented)
+type DecideWorkItemApprovalOptions = {
+    approvalId: string;
+    evidenceDigest: string;
+    decision: "approved" | "rejected";
+    decidedBy: string;
 };
 
 // @public (undocumented)
@@ -6332,6 +6380,15 @@ const REQUEST_REVIEW_FEEDBACK = "requestReviewFeedback";
 // @public (undocumented)
 const REQUEST_REVIEW_SOURCE = "requestReviewSourceFingerprint";
 
+// @public
+function requestWorkItemApproval<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>>(id: string, expectedRevision: number, request: RequestWorkItemApprovalOptions, schemas: WorkItemSchemas<TInputs, TArtifacts>): Promise<WorkItem<TInputs, TArtifacts>>;
+
+// @public (undocumented)
+type RequestWorkItemApprovalOptions = {
+    evidenceDigest: string;
+    requestedBy?: string;
+};
+
 // @public (undocumented)
 function requireClosedBead(options: Partial<ReviewBeadOptions>): ClosedBead;
 
@@ -7657,10 +7714,14 @@ type WorkItem<TInputs extends JsonObject, TArtifacts extends Record<string, Json
     stage: string;
     inputs: TInputs;
     artifacts: Partial<TArtifacts>;
+    approvals: WorkItemApproval[];
     revision: number;
     createdAt: string;
     updatedAt: string;
 };
+
+// @public (undocumented)
+type WorkItemApproval = z.infer<typeof approvalSchema>;
 
 // @public (undocumented)
 type WorkItemJsonValue = null | boolean | number | string | WorkItemJsonValue[] | {

@@ -16,6 +16,39 @@ const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
   ]),
 );
 const jsonObjectSchema = z.record(z.string(), jsonValueSchema);
+const approvalRequestSchema = z.object({
+  id: z.uuid(),
+  status: z.literal("pending"),
+  evidenceDigest: z.string().regex(/^[a-f0-9]{64}$/),
+  boundRevision: z.number().int().positive(),
+  requestedAt: z.iso.datetime(),
+  requestedBy: z.string().trim().min(1).max(200).optional(),
+}).strict();
+const approvalDecisionSchema = z.object({
+  decidedAt: z.iso.datetime(),
+  decidedBy: z.string().trim().min(1).max(200),
+}).strict();
+const approvalSchema = z.discriminatedUnion("status", [
+  approvalRequestSchema,
+  z.object({
+    id: z.uuid(),
+    status: z.enum(["approved", "rejected"]),
+    evidenceDigest: z.string().regex(/^[a-f0-9]{64}$/),
+    boundRevision: z.number().int().positive(),
+    requestedAt: z.iso.datetime(),
+    requestedBy: z.string().trim().min(1).max(200).optional(),
+    decision: approvalDecisionSchema,
+  }).strict(),
+  z.object({
+    id: z.uuid(),
+    status: z.literal("superseded"),
+    evidenceDigest: z.string().regex(/^[a-f0-9]{64}$/),
+    boundRevision: z.number().int().positive(),
+    requestedAt: z.iso.datetime(),
+    requestedBy: z.string().trim().min(1).max(200).optional(),
+    supersededAt: z.iso.datetime(),
+  }).strict(),
+]);
 const workItemRecordSchema = z.object({
   version: z.literal(1),
   id: z.uuid(),
@@ -24,6 +57,7 @@ const workItemRecordSchema = z.object({
   stage: z.string().trim().min(1).max(200),
   inputs: jsonObjectSchema,
   artifacts: jsonObjectSchema,
+  approvals: z.array(approvalSchema).max(100).default([]),
   revision: z.number().int().positive(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -33,6 +67,20 @@ export type WorkItemJsonValue = null | boolean | number | string | WorkItemJsonV
 type JsonValue = WorkItemJsonValue;
 type JsonObject = Record<string, JsonValue>;
 type WorkItemStatus = "active" | "paused" | "completed" | "failed";
+
+export type WorkItemApproval = z.infer<typeof approvalSchema>;
+
+export type RequestWorkItemApprovalOptions = {
+  evidenceDigest: string;
+  requestedBy?: string;
+};
+
+export type DecideWorkItemApprovalOptions = {
+  approvalId: string;
+  evidenceDigest: string;
+  decision: "approved" | "rejected";
+  decidedBy: string;
+};
 
 export type WorkItemSchemas<
   TInputs extends JsonObject,
@@ -53,6 +101,7 @@ export type WorkItem<
   stage: string;
   inputs: TInputs;
   artifacts: Partial<TArtifacts>;
+  approvals: WorkItemApproval[];
   revision: number;
   createdAt: string;
   updatedAt: string;
@@ -185,6 +234,42 @@ export async function readWorkItem<
   }
 }
 
+type InternalWorkItemUpdate<TArtifacts extends Record<string, JsonValue>> = {
+  update: WorkItemUpdate<TArtifacts>;
+  approvals?: WorkItemApproval[];
+};
+
+async function updateWorkItemRecord<
+  TInputs extends JsonObject,
+  TArtifacts extends Record<string, JsonValue>,
+>(
+  id: string,
+  expectedRevision: number,
+  change: InternalWorkItemUpdate<TArtifacts>,
+  schemas: WorkItemSchemas<TInputs, TArtifacts>,
+): Promise<WorkItem<TInputs, TArtifacts>> {
+  if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
+    throw new Error("Expected work-item revision must be a positive safe integer");
+  }
+  const path = recordPath(id);
+  const lookup = await readWorkItem(id, schemas);
+  if (lookup.status !== "found") throw new Error(`Cannot update work item ${lookup.status}`);
+  if (lookup.item.revision !== expectedRevision) throw new Error("Work item revision conflict");
+  const { update } = change;
+  const item = workItemRecordSchema.parse({
+    ...lookup.item,
+    ...update,
+    ...(change.approvals === undefined ? {} : { approvals: change.approvals }),
+    stage: update.stage ?? lookup.item.stage,
+    artifacts: { ...lookup.item.artifacts, ...update.artifacts },
+    revision: lookup.item.revision + 1,
+    updatedAt: new Date().toISOString(),
+  });
+  const decoded = decodeWorkItem(item, schemas);
+  await writeRecord(path, decoded as WorkItem<JsonObject, Record<string, JsonValue>>);
+  return decoded;
+}
+
 /** Updates a work item's stage, status, or artifacts after validating the stored revision. */
 export async function updateWorkItem<
   TInputs extends JsonObject,
@@ -195,22 +280,91 @@ export async function updateWorkItem<
   update: WorkItemUpdate<TArtifacts>,
   schemas: WorkItemSchemas<TInputs, TArtifacts>,
 ): Promise<WorkItem<TInputs, TArtifacts>> {
-  if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
-    throw new Error("Expected work-item revision must be a positive safe integer");
+  const lookup = await readWorkItem(id, schemas);
+  if (lookup.status !== "found") throw new Error(`Cannot update work item ${lookup.status}`);
+  const latestApproval = lookup.item.approvals.at(-1);
+  if (latestApproval?.status === "pending" && update.status === "active") {
+    throw new Error("A pending work-item approval must be explicitly decided before resuming");
   }
-  const path = recordPath(id);
+  return updateWorkItemRecord(id, expectedRevision, { update }, schemas);
+}
+
+/** Persists a pause bound to the next work-item revision and exact evidence digest. */
+export async function requestWorkItemApproval<
+  TInputs extends JsonObject,
+  TArtifacts extends Record<string, JsonValue>,
+>(
+  id: string,
+  expectedRevision: number,
+  request: RequestWorkItemApprovalOptions,
+  schemas: WorkItemSchemas<TInputs, TArtifacts>,
+): Promise<WorkItem<TInputs, TArtifacts>> {
+  const evidenceDigest = z.string().regex(/^[a-f0-9]{64}$/).parse(request.evidenceDigest);
+  const requestedBy = request.requestedBy === undefined
+    ? undefined
+    : z.string().trim().min(1).max(200).parse(request.requestedBy);
   const lookup = await readWorkItem(id, schemas);
   if (lookup.status !== "found") throw new Error(`Cannot update work item ${lookup.status}`);
   if (lookup.item.revision !== expectedRevision) throw new Error("Work item revision conflict");
-  const item = workItemRecordSchema.parse({
-    ...lookup.item,
-    ...update,
-    stage: update.stage ?? lookup.item.stage,
-    artifacts: { ...lookup.item.artifacts, ...update.artifacts },
-    revision: lookup.item.revision + 1,
-    updatedAt: new Date().toISOString(),
-  });
-  const decoded = decodeWorkItem(item, schemas);
-  await writeRecord(path, decoded as WorkItem<JsonObject, Record<string, JsonValue>>);
-  return decoded;
+  if (lookup.item.status !== "active" && lookup.item.status !== "paused") {
+    throw new Error(`Cannot request approval for a ${lookup.item.status} work item`);
+  }
+  const latestApproval = lookup.item.approvals.at(-1);
+  if (latestApproval?.status === "pending" && latestApproval.boundRevision === expectedRevision) {
+    throw new Error("Work item already has a pending approval for this revision");
+  }
+  if (lookup.item.approvals.length >= 100) throw new Error("Work item approval history limit reached");
+  const approvals = [...lookup.item.approvals];
+  const requestedAt = new Date().toISOString();
+  if (latestApproval?.status === "pending") {
+    approvals[approvals.length - 1] = { ...latestApproval, status: "superseded", supersededAt: requestedAt };
+  }
+  const approval: WorkItemApproval = {
+    id: randomUUID(),
+    status: "pending",
+    evidenceDigest,
+    boundRevision: expectedRevision + 1,
+    requestedAt,
+    ...(requestedBy === undefined ? {} : { requestedBy }),
+  };
+  return updateWorkItemRecord(id, expectedRevision, {
+    update: { status: "paused" },
+    approvals: [...approvals, approval],
+  }, schemas);
+}
+
+/** Approves or rejects only the still-current paused revision and matching evidence. */
+export async function decideWorkItemApproval<
+  TInputs extends JsonObject,
+  TArtifacts extends Record<string, JsonValue>,
+>(
+  id: string,
+  expectedRevision: number,
+  decision: DecideWorkItemApprovalOptions,
+  schemas: WorkItemSchemas<TInputs, TArtifacts>,
+): Promise<WorkItem<TInputs, TArtifacts>> {
+  const approvalId = z.uuid().parse(decision.approvalId);
+  const evidenceDigest = z.string().regex(/^[a-f0-9]{64}$/).parse(decision.evidenceDigest);
+  const decidedBy = z.string().trim().min(1).max(200).parse(decision.decidedBy);
+  const lookup = await readWorkItem(id, schemas);
+  if (lookup.status !== "found") throw new Error(`Cannot update work item ${lookup.status}`);
+  if (lookup.item.revision !== expectedRevision) throw new Error("Work item revision conflict");
+  const approvals = [...lookup.item.approvals];
+  const pending = approvals.at(-1);
+  if (!pending || pending.status !== "pending" || pending.id !== approvalId ||
+    pending.boundRevision !== expectedRevision || lookup.item.status !== "paused") {
+    throw new Error("Approval is stale or no longer pending for this work-item revision");
+  }
+  if (pending.evidenceDigest !== evidenceDigest) {
+    throw new Error("Approval evidence digest does not match the pending request");
+  }
+  approvals[approvals.length - 1] = {
+    ...pending,
+    status: decision.decision,
+    decision: { decidedAt: new Date().toISOString(), decidedBy },
+  };
+  return updateWorkItemRecord(id, expectedRevision, {
+    update: { status: decision.decision === "approved" ? "active" : "failed" },
+    approvals,
+  }, schemas);
 }

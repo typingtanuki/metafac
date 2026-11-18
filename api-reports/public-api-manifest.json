@@ -198,6 +198,10 @@
       "alias": "api_integrations_pull_requests_049b5fa1"
     },
     {
+      "subpath": "./integrations/registry-publishing",
+      "alias": "api_integrations_registry_publishing_70a3a770"
+    },
+    {
       "subpath": "./integrations/release-manifest",
       "alias": "api_integrations_release_manifest_dd709ed6"
     },

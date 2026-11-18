@@ -59,6 +59,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added explicit local and host-transport remote execution providers with fail-closed selection, validated remote results, and no implicit fallback.
 - Added persisted human-approval suspension/resumption on work items; decisions require the exact pending revision and evidence digest, and stale requests are superseded.
 - Added an append-only per-work-item JSONL journal with ordered stage, tool, evidence, and approval events, size limits, sensitive-key redaction, and local single-writer guarantees.
+- Added `PullRequestMutationError` with explicit definitive-launch versus unknown outcomes for PR creation/merge; PR merges require confirmed readback and uncertain writes are never automatically retried.
 
 - Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.

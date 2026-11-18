@@ -17,3 +17,7 @@ Use `createPullRequestStep`, `readPullRequestStep`, `checkPullRequestStatusStep`
 The only supported `PullRequestProvider` is `github`; provider selection accepts `github` in options or `.software-factory.json`, and GitHub is the default. GitLab, Bitbucket, and other PR providers are not implemented. `gh` must be installed and authenticated. The current create-response contract requires a `https://github.com/...` URL.
 
 Use argument-safe commands and fake the CLI in tests. Caller authorization must cover the target GitHub repository for PR creation or the exact PR/head for merge; a successful check-status gate is not authorization. Do not add merge automatically to workflows that only promise local verification. See [`test/pull-requests.test.ts`](../../test/pull-requests.test.ts).
+
+## Recovering uncertain mutations
+
+Creation and merge errors after mutation dispatch throw `PullRequestMutationError` with `operation`, `outcome`, and (when known) `resourceReference`. A definite `failed` launch means `gh` could not start; fix the local executable/permission issue before a new attempt. An `unknown` result means GitHub may have applied the request; inspect PR state before retrying. For create, check repository PRs and the intended head. For merge, check the exact PR and head. A successful merge is returned only after a read confirms `MERGED`; a non-merged or unavailable read remains unknown. Neither operation automatically retries.

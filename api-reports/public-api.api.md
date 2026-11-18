@@ -1163,6 +1163,9 @@ declare namespace api_integrations_pull_requests_049b5fa1 {
         checkPullRequestChecksPassed,
         PullRequestProvider,
         PullRequest,
+        PullRequestMutationOperation,
+        PullRequestMutationOutcome,
+        PullRequestMutationError,
         PullRequestCheckState,
         PullRequestCheckStatus,
         PullRequestOptions,
@@ -6097,6 +6100,23 @@ type PullRequestClient = {
     checks(options: PullRequestOptions): Promise<PullRequestCheckStatus>;
     merge(options: PullRequestOptions): Promise<PullRequest>;
 };
+
+// @public (undocumented)
+class PullRequestMutationError extends Error {
+    constructor(operation: PullRequestMutationOperation, outcome: PullRequestMutationOutcome, message: string, resourceReference?: string | undefined, options?: ErrorOptions);
+    // (undocumented)
+    readonly operation: PullRequestMutationOperation;
+    // (undocumented)
+    readonly outcome: PullRequestMutationOutcome;
+    // (undocumented)
+    readonly resourceReference?: string | undefined;
+}
+
+// @public (undocumented)
+type PullRequestMutationOperation = "create" | "merge";
+
+// @public (undocumented)
+type PullRequestMutationOutcome = "failed" | "unknown";
 
 // @public (undocumented)
 type PullRequestOptions = {

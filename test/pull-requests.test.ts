@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkPullRequestChecksPassed, createPullRequestClient, type PullRequestRuntime } from "../src/integrations/pull-requests.js";
+import {
+  checkPullRequestChecksPassed,
+  createPullRequestClient,
+  PullRequestMutationError,
+  type PullRequestRuntime,
+} from "../src/integrations/pull-requests.js";
 import { mergePullRequestStep } from "../src/workflow/steps/release/pull-requests.js";
 import { PULL_REQUEST_CHECK_STATUS } from "../src/workflow/actions/pull-requests.js";
 import { pullRequestChecksPassed } from "../src/workflow/checks/pull-requests.js";
@@ -14,13 +19,14 @@ function pr(sha = SHA, state = "OPEN") {
   return JSON.stringify({ number: 12, title: "Add feature", state, url: URL, headRefOid: sha, baseRepository: { nameWithOwner: "acme/app" } });
 }
 function successfulRuntime(onCall?: (args: string[], timeout: number) => void): PullRequestRuntime {
+  let merged = false;
   return { run: async (_file, args, _cwd, timeout) => {
     onCall?.(args, timeout);
     if (args[0] === "api" && args[1]?.includes("/check-runs?")) return JSON.stringify({ total_count: 1, check_runs: [{ name: "CI", status: "completed", conclusion: "success" }] });
     if (args[0] === "api") return JSON.stringify({ state: "success", total_count: 0, statuses: [] });
     if (args[1] === "create") return URL;
-    if (args[1] === "merge") return "";
-    return pr();
+    if (args[1] === "merge") { merged = true; return ""; }
+    return pr(SHA, merged ? "MERGED" : "OPEN");
   } };
 }
 
@@ -154,7 +160,13 @@ test("an unresolved merge error preserves the original failure without retrying 
 
   await assert.rejects(
     client.merge({ repositoryPath: "/repo", pullRequestId: "12" }),
-    /merge response was lost/u,
+    (error: unknown) => {
+      assert.ok(error instanceof PullRequestMutationError);
+      assert.equal(error.operation, "merge");
+      assert.equal(error.outcome, "unknown");
+      assert.match(error.message, /inspect the GitHub target before retrying/u);
+      return true;
+    },
   );
   assert.equal(viewCalls, 4);
   assert.equal(mergeCalls, 1);
@@ -180,4 +192,60 @@ test("pull request client rejects invalid input and malformed CLI output", async
   await assert.rejects(malformed.read({ repositoryPath: "/repo", pullRequestId: "1" }), /incomplete/);
   await assert.rejects(client.merge({ repositoryPath: "/repo", pullRequestId: "1", mergeMethod: "bad" as "merge" }), /Invalid/);
   await assert.rejects(client.read({ repositoryPath: "/repo", pullRequestId: "1", timeoutMs: 300_001 }), /timeout/);
+});
+
+test("ambiguous PR creation exposes unknown outcome and never retries", async () => {
+  let createCalls = 0;
+  const client = createPullRequestClient({ run: async (_file, args) => {
+    if (args[1] === "create") {
+      createCalls++;
+      throw new Error("connection reset after request dispatch");
+    }
+    return "";
+  } });
+  await assert.rejects(
+    client.create({ repositoryPath: "/repo", title: "Add feature" }),
+    (error: unknown) => {
+      assert.ok(error instanceof PullRequestMutationError);
+      assert.equal(error.operation, "create");
+      assert.equal(error.outcome, "unknown");
+      assert.match(error.message, /inspect the GitHub target before retrying/u);
+      return true;
+    },
+  );
+  assert.equal(createCalls, 1);
+});
+
+test("PR creation reports a command launch failure as definitive", async () => {
+  const launchFailure = Object.assign(new Error("gh missing"), { code: "ENOENT" });
+  const client = createPullRequestClient({ run: async () => { throw launchFailure; } });
+  await assert.rejects(
+    client.create({ repositoryPath: "/repo", title: "Add feature" }),
+    (error: unknown) => {
+      assert.ok(error instanceof PullRequestMutationError);
+      assert.equal(error.outcome, "failed");
+      assert.match(error.message, /correct the launch failure before retrying/u);
+      return true;
+    },
+  );
+});
+
+test("successful merge command with unconfirmed readback stays unknown", async () => {
+  let mergeCalls = 0;
+  const client = createPullRequestClient({ run: async (_file, args) => {
+    if (args[0] === "api" && args[1]?.includes("/check-runs?")) return JSON.stringify({ total_count: 1, check_runs: [{ name: "CI", status: "completed", conclusion: "success" }] });
+    if (args[0] === "api") return JSON.stringify({ state: "success", total_count: 0, statuses: [] });
+    if (args[1] === "merge") { mergeCalls++; return ""; }
+    return pr();
+  } });
+  await assert.rejects(
+    client.merge({ repositoryPath: "/repo", pullRequestId: "12" }),
+    (error: unknown) => {
+      assert.ok(error instanceof PullRequestMutationError);
+      assert.equal(error.outcome, "unknown");
+      assert.match(error.message, /inspect the pull request before retrying/u);
+      return true;
+    },
+  );
+  assert.equal(mergeCalls, 1);
 });

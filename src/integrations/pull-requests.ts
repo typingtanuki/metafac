@@ -7,6 +7,20 @@ const execFileAsync = promisify(execFile);
 const MAX_TIMEOUT_MS = 300_000;
 export type PullRequestProvider = "github";
 export type PullRequest = { id: string; title: string; state: string; url: string; headSha?: string; baseRepository?: string };
+export type PullRequestMutationOperation = "create" | "merge";
+export type PullRequestMutationOutcome = "failed" | "unknown";
+export class PullRequestMutationError extends Error {
+  constructor(
+    readonly operation: PullRequestMutationOperation,
+    readonly outcome: PullRequestMutationOutcome,
+    message: string,
+    readonly resourceReference?: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = "PullRequestMutationError";
+  }
+}
 export type PullRequestCheckState = "success" | "failure" | "pending";
 export type PullRequestCheckStatus = { state: PullRequestCheckState; checkedSha: string; currentHeadSha: string; checks: { name: string; state: PullRequestCheckState }[]; reason?: string };
 export type PullRequestOptions = {
@@ -45,8 +59,27 @@ async function run(file: string, args: string[], cwd: string, timeoutMs: number)
   } catch (error) {
     const details = error as NodeJS.ErrnoException & { killed?: boolean };
     const reason = details.killed ? "timed out" : details.code === "ENOENT" ? `${file} is not installed` : "failed";
-    throw new Error(`${file} ${reason}`);
+    const wrapped = new Error(`${file} ${reason}`, { cause: error }) as NodeJS.ErrnoException;
+    wrapped.code = details.code;
+    throw wrapped;
   }
+}
+
+function mutationError(
+  operation: PullRequestMutationOperation,
+  cause: unknown,
+  resourceReference?: string,
+  outcome: PullRequestMutationOutcome = isLaunchFailure(cause) ? "failed" : "unknown",
+): PullRequestMutationError {
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  const recovery = outcome === "unknown" ? "inspect the GitHub target before retrying" : "correct the launch failure before retrying";
+  return new PullRequestMutationError(operation, outcome, `${operation} pull request ${outcome}: ${reason}; ${recovery}`, resourceReference, { cause });
+}
+
+function isLaunchFailure(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === "ENOENT" || code === "EACCES" || code === "ENOEXEC";
 }
 async function resolveProvider(options: PullRequestOptions): Promise<PullRequestProvider> {
   if (options.provider) return options.provider;
@@ -112,10 +145,21 @@ export function createPullRequestClient(runtime: PullRequestRuntime = {}): PullR
       const args = ["pr", "create", "--title", title, "--body", options.body ?? ""];
       if (options.base) args.push("--base", required(options.base, "Base branch"));
       if (options.head) args.push("--head", required(options.head, "Head branch"));
-      const url = await invoke("gh", args, options.repositoryPath, timeout(options));
-      if (!/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/\d+$/.test(url)) throw new Error("GitHub CLI did not return a valid pull request URL");
-      const json = await invoke("gh", ["pr", "view", url, "--json", "number,title,state,url,headRefOid,baseRepository"], options.repositoryPath, timeout(options));
-      return parsePullRequest(json);
+      let url: string;
+      try {
+        url = await invoke("gh", args, options.repositoryPath, timeout(options));
+      } catch (error) {
+        throw mutationError("create", error);
+      }
+      if (!/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/\d+$/.test(url)) {
+        throw new PullRequestMutationError("create", "unknown", "GitHub CLI did not return a valid pull request URL after creation; inspect repository PRs before retrying");
+      }
+      try {
+        const json = await invoke("gh", ["pr", "view", url, "--json", "number,title,state,url,headRefOid,baseRepository"], options.repositoryPath, timeout(options));
+        return parsePullRequest(json);
+      } catch (error) {
+        throw mutationError("create", error, url, "unknown");
+      }
     },
     async read(options) {
       const id = required(options.pullRequestId, "Pull request ID");
@@ -165,11 +209,20 @@ export function createPullRequestClient(runtime: PullRequestRuntime = {}): PullR
           const recovered = await this.read(options);
           if (recovered.state.toUpperCase() === "MERGED") return recovered;
         } catch {
-          // Preserve the merge error when the follow-up read cannot determine the remote state.
+          // The follow-up read cannot establish the remote result.
         }
-        throw error;
+        throw mutationError("merge", error, id);
       }
-      return this.read(options);
+      let recovered: PullRequest;
+      try {
+        recovered = await this.read(options);
+      } catch (error) {
+        throw mutationError("merge", error, id, "unknown");
+      }
+      if (recovered.state.toUpperCase() !== "MERGED") {
+        throw new PullRequestMutationError("merge", "unknown", "Merge command completed but GitHub did not confirm the merged state; inspect the pull request before retrying", id);
+      }
+      return recovered;
     },
   };
 }

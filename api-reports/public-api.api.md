@@ -828,6 +828,15 @@ declare namespace api_integrations_container_release_1ffffced {
     }
 }
 
+declare namespace api_integrations_coverage_evidence_630907ea {
+    export {
+        parseCoverageEvidence,
+        ChangedCoverageLines,
+        CoverageEvidenceOptions,
+        CoverageEvidenceResult
+    }
+}
+
 declare namespace api_integrations_dependency_policy_0d0f5506 {
     export {
         normalizeDependencyPolicyResult,
@@ -2825,6 +2834,9 @@ type CargoDenyStepResult = Omit<CargoDenyResult, "passed"> & {
 };
 
 // @public (undocumented)
+type ChangedCoverageLines = Readonly<Record<string, readonly number[]>>;
+
+// @public (undocumented)
 const changeGitBranchAction: Action<GitWorkflowOptions, z.ZodObject<{
     repositoryPath: z.ZodOptional<z.ZodString>;
     branch: z.ZodOptional<z.ZodString>;
@@ -3568,6 +3580,33 @@ function copyFileToRemote(options: Partial<SshTransferOptions>, runner?: SshProc
 
 // @public (undocumented)
 const copyFileToRemoteAction: Action<SshTransferOptions, typeof transferInputSchema, typeof contextSchema_19>;
+
+// @public (undocumented)
+type CoverageEvidenceOptions = {
+    repositoryPath: string;
+    reportPath: string;
+    sourceFingerprint: string;
+    changedLines?: ChangedCoverageLines;
+};
+
+// @public (undocumented)
+type CoverageEvidenceResult = {
+    format: "lcov";
+    metric: "line-total";
+    sourceFingerprint: string;
+    reportSha256: string;
+    scope: string[];
+    lineCoverage: {
+        covered: number;
+        total: number;
+        percentage: number;
+    };
+    changedLineCoverage?: {
+        covered: number;
+        total: number;
+        percentage: number;
+    };
+};
 
 // @public
 function createAgentContextManifest(repositoryPath: string, inputs: readonly AgentContextInput[]): Promise<AgentContextManifest>;
@@ -6420,6 +6459,9 @@ function packDotnetProject(options: DotnetPackOptions, runtime?: DotnetArtifactR
 
 // @public (undocumented)
 function parseClosedBeads(output: string): ClosedBeadsIssue[];
+
+// @public
+function parseCoverageEvidence(options: CoverageEvidenceOptions): Promise<CoverageEvidenceResult>;
 
 // @public
 function parseGoMutationSummary(output: string): GoMutationSummary;

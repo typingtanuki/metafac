@@ -198,6 +198,48 @@ test("KMP malformed task output carries a typed failure classification", async (
 	}
 });
 
+test("KMP target with missing declared toolchain is unavailable without running Gradle", async () => {
+	const root = await repository();
+	try {
+		const workflowContext = context();
+		const calls: string[] = [];
+		const runtime = {
+			async run(file: string) {
+				calls.push(file);
+				return { exitCode: 127, launchErrorCode: "ENOENT" as const };
+			},
+		};
+		await assert.rejects(
+			async () =>
+				invokeAction(
+					createKmpTestSteps(
+						[
+							{
+								target: "iOS Simulator",
+								task: "iosSimulatorArm64Test",
+								prerequisites: ["xcodebuild"],
+							},
+						],
+						runtime,
+					)[0]!.action!,
+					{ repositoryPath: root },
+					workflowContext,
+				),
+			/no-available-targets/u,
+		);
+		const results = workflowContext.metadata.get(KMP_TEST_RESULTS) as {
+			targets: { status: string; prerequisites: { command: string; available: boolean }[] }[];
+		}[];
+		assert.deepEqual(calls, ["xcodebuild"]);
+		assert.equal(results[0]!.targets[0]!.status, "unavailable");
+		assert.deepEqual(results[0]!.targets[0]!.prerequisites, [
+			{ command: "xcodebuild", available: false, exitCode: null, output: "xcodebuild is not installed" },
+		]);
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
 test("KMP tests fail rather than pass when every selected target task is unavailable", async () => {
 	const root = await repository();
 	try {

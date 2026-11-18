@@ -5605,6 +5605,14 @@ type KmpMavenPublicationPlan = Readonly<{
 }>;
 
 // @public (undocumented)
+type KmpPrerequisiteEvidence = {
+    command: string;
+    available: boolean;
+    exitCode: number | null;
+    output?: string;
+};
+
+// @public (undocumented)
 type KmpPublicationAuthorizationRequest = Readonly<{
     destinationUrl: string;
     tasks: readonly string[];
@@ -5667,6 +5675,7 @@ type KmpTargetResult = {
     status: KmpTestStatus;
     exitCode: number | null;
     args: string[];
+    prerequisites?: KmpPrerequisiteEvidence[];
     outputFile?: string;
     lineCount?: number;
     gradleOutcome?: KmpTaskOutcome;
@@ -5693,6 +5702,7 @@ type KmpTestStatus = "executed" | "skipped" | "unavailable" | "failed";
 type KmpTestTarget = {
     target: string;
     task: string;
+    prerequisites?: string[];
 };
 
 // @public (undocumented)

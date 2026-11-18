@@ -19,7 +19,11 @@ import type { Action, Step } from "../../types.js";
 import type { FactoryOptions } from "../types.js";
 
 export const KMP_TEST_RESULTS = "kmpTestResults";
-export type KmpTestTarget = { target: string; task: string };
+export type KmpTestTarget = {
+	target: string;
+	task: string;
+	prerequisites?: string[];
+};
 type KmpTestStatus = "executed" | "skipped" | "unavailable" | "failed";
 type KmpTaskOutcome =
 	| "UP-TO-DATE"
@@ -27,6 +31,12 @@ type KmpTaskOutcome =
 	| "SKIPPED"
 	| "NO-SOURCE"
 	| "FAILED";
+type KmpPrerequisiteEvidence = {
+	command: string;
+	available: boolean;
+	exitCode: number | null;
+	output?: string;
+};
 type KmpTargetResult = {
 	target: string;
 	task: string;
@@ -34,6 +44,7 @@ type KmpTargetResult = {
 	status: KmpTestStatus;
 	exitCode: number | null;
 	args: string[];
+	prerequisites?: KmpPrerequisiteEvidence[];
 	outputFile?: string;
 	lineCount?: number;
 	gradleOutcome?: KmpTaskOutcome;
@@ -106,9 +117,20 @@ function validateTargets(targets: readonly KmpTestTarget[]): KmpTestTarget[] {
 			throw new Error(
 				"KMP test target labels and Gradle task paths must be unique",
 			);
+		const prerequisites = entry.prerequisites ?? [];
+		if (
+			!Array.isArray(prerequisites) ||
+			prerequisites.some(
+				(command) =>
+					typeof command !== "string" ||
+					!/^[A-Za-z0-9_.+-]+$/u.test(command),
+			) ||
+			new Set(prerequisites).size !== prerequisites.length
+		)
+			throw new Error("KMP prerequisites must be unique executable names");
 		names.add(target);
 		tasks.add(normalizedTask);
-		return { target, task };
+		return { target, task, prerequisites: [...prerequisites] };
 	});
 }
 
@@ -227,6 +249,62 @@ function createKmpTestStep(
 
 			for (const target of targets) {
 				const taskPath = gradleTaskPath(target.task);
+				const prerequisiteResults: KmpPrerequisiteEvidence[] = [];
+				let missingPrerequisite: string | undefined;
+				let prerequisiteError = false;
+				for (const prerequisite of target.prerequisites ?? []) {
+					try {
+						const check = await runTechnologyCommand(
+							prerequisite,
+							["--version"],
+							repositoryPath,
+							runtime,
+						);
+						const output = `${check.stdout ?? ""}${check.stderr ?? ""}`.trim();
+						prerequisiteResults.push({
+							command: prerequisite,
+							available: check.exitCode === 0,
+							exitCode: check.exitCode,
+							...(output ? { output: output.slice(0, 512) } : {}),
+						});
+						if (check.exitCode !== 0) {
+							missingPrerequisite = prerequisite;
+							break;
+						}
+					} catch (error) {
+						const message = error instanceof Error ? error.message : String(error);
+						const isUnavailable = error instanceof AgentFailureError && error.failureKind === "tool-not-found";
+						prerequisiteResults.push({
+							command: prerequisite,
+							available: false,
+							exitCode: null,
+							output: message.slice(0, 512),
+						});
+						if (isUnavailable) {
+							missingPrerequisite = prerequisite;
+							break;
+						}
+						failure = message;
+						failureKind = error instanceof AgentFailureError ? error.failureKind : undefined;
+						prerequisiteError = true;
+						outcome = "tool-error";
+						break;
+					}
+				}
+				if (prerequisiteError) continue;
+				if (missingPrerequisite) {
+					targetResults.push({
+						target: target.target,
+						task: target.task,
+						taskPath,
+						status: "unavailable",
+						exitCode: null,
+						args: [],
+						prerequisites: prerequisiteResults,
+						failure: `Required KMP toolchain command '${missingPrerequisite}' is unavailable.`,
+					});
+					continue;
+				}
 				const command = await createGradleTaskCommand(
 					target.task,
 					repositoryPath,

@@ -2189,6 +2189,19 @@ declare namespace api_workflow_types_14023905 {
     }
 }
 
+declare namespace api_workflow_work_items_d420a705 {
+    export {
+        createWorkItem,
+        readWorkItem,
+        updateWorkItem,
+        WorkItemSchemas,
+        WorkItem,
+        WorkItemLookup,
+        CreateWorkItemOptions,
+        WorkItemUpdate
+    }
+}
+
 // @public (undocumented)
 type ApkSetBuildSelection = Omit<AndroidApkSetBuildOptions, "repositoryPath">;
 
@@ -3422,6 +3435,18 @@ function createTaskTracker(provider: TaskTrackerProvider, runtime?: TaskTrackerR
 
 // @public (undocumented)
 function createTechnologySteps(technology: "java-gradle" | "pnpm" | "npm" | "jest" | "kotlin-gradle", runtime?: TechnologyCommandRuntime): Step<FactoryOptions>[];
+
+// @public
+function createWorkItem<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>>(options: CreateWorkItemOptions<TInputs, TArtifacts>): Promise<WorkItem<TInputs, TArtifacts>>;
+
+// @public (undocumented)
+type CreateWorkItemOptions<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>> = {
+    id?: string;
+    title: string;
+    stage: string;
+    inputs: TInputs;
+    schemas: WorkItemSchemas<TInputs, TArtifacts>;
+};
 
 // @public (undocumented)
 const DEFAULT_ANDROID_APK_INSPECTION_TIMEOUT_MS = 60000;
@@ -4768,6 +4793,9 @@ function jpackageInstallerTypeForPlatform(format: JpackageFormat, platform: stri
 type JpackageSelection = Omit<CreateJpackageInstallerOptions, "repositoryPath">;
 
 // @public (undocumented)
+type JsonObject = Record<string, JsonValue>;
+
+// @public (undocumented)
 type JsonSchema = {
     $schema?: string;
     title?: string;
@@ -4784,6 +4812,11 @@ type JsonSchema = {
     maxLength?: number;
     pattern?: string;
     oneOf?: JsonSchema[];
+};
+
+// @public (undocumented)
+type JsonValue = null | boolean | number | string | JsonValue[] | {
+    [key: string]: JsonValue;
 };
 
 // @public (undocumented)
@@ -5933,6 +5966,9 @@ const readTaskAction: Action<TaskTrackerOptions, z.ZodObject<{
 // @public (undocumented)
 const readTaskStep: Step<TaskTrackerOptions>;
 
+// @public
+function readWorkItem<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>>(id: string, schemas: WorkItemSchemas<TInputs, TArtifacts>): Promise<WorkItemLookup<TInputs, TArtifacts>>;
+
 // @public (undocumented)
 function recentWorkflowRuns(limit?: number): Promise<PersistedWorkflowRun[]>;
 
@@ -7022,6 +7058,9 @@ const updateDocumentationAction: Action<FactoryOptions, typeof inputSchema_21, t
 const updateDocumentationStep: Step<FactoryOptions>;
 
 // @public
+function updateWorkItem<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>>(id: string, expectedRevision: number, update: WorkItemUpdate<TArtifacts>, schemas: WorkItemSchemas<TInputs, TArtifacts>): Promise<WorkItem<TInputs, TArtifacts>>;
+
+// @public
 function validateAgentToolValue(name: AgentToolName, stage: AgentToolStage, value: unknown): string[];
 
 // @public (undocumented)
@@ -7426,6 +7465,48 @@ type WorkflowStatusSuggestion = "inspect-event-source" | "inspect-persisted-run"
 
 // @public (undocumented)
 function workingTreeFingerprint(repositoryPath: string): Promise<string>;
+
+// @public (undocumented)
+type WorkItem<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>> = {
+    version: 1;
+    id: string;
+    title: string;
+    status: WorkItemStatus;
+    stage: string;
+    inputs: TInputs;
+    artifacts: Partial<TArtifacts>;
+    revision: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+// @public (undocumented)
+type WorkItemLookup<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>> = {
+    status: "found";
+    item: WorkItem<TInputs, TArtifacts>;
+} | {
+    status: "missing";
+} | {
+    status: "corrupt";
+};
+
+// @public (undocumented)
+type WorkItemSchemas<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>> = {
+    inputs: z.ZodType<TInputs>;
+    artifacts: {
+        [K in keyof TArtifacts]: z.ZodType<TArtifacts[K]>;
+    };
+};
+
+// @public (undocumented)
+type WorkItemStatus = "active" | "paused" | "completed" | "failed";
+
+// @public (undocumented)
+type WorkItemUpdate<TArtifacts extends Record<string, JsonValue>> = {
+    stage?: string;
+    status?: WorkItemStatus;
+    artifacts?: Partial<TArtifacts>;
+};
 
 // (No @packageDocumentation comment for this package)
 

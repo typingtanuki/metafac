@@ -111,6 +111,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 ## Direct integration guides
 
 - [Mutation retries and recovery](mutation-retries.md)
+- [Durable caller-owned work-item state](../how-to-guides/use-work-items.md)
 - [Compose workflows and consume structured run events](../how-to-guides/compose-workflows.md)
 - [Compare performance, artifact-size, and Android Macrobenchmark budgets](../how-to-guides/use-performance-budgets.md)
 - [Source and artifact evidence](capabilities.md#source-and-artifact-evidence)

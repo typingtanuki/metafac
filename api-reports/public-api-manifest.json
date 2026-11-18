@@ -664,6 +664,10 @@
     {
       "subpath": "./workflow/types",
       "alias": "api_workflow_types_14023905"
+    },
+    {
+      "subpath": "./workflow/work-items",
+      "alias": "api_workflow_work_items_d420a705"
     }
   ]
 }

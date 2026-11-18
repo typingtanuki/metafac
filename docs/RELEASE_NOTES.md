@@ -52,6 +52,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 
 - Added an API Extractor compatibility report covering every exported subpath; package checks flag stale reports and potential breaking declaration removals.
 - Added Go coverage summaries grouped by selected workspace and target without merging overlapping package/tag runs, plus a strict go-mutesting summary parser with no built-in score threshold.
+- Added schema-validated, revisioned local work-item persistence with cross-process reload, atomic file updates, private storage defaults, and explicit single-writer/resume boundaries.
 
 - Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.

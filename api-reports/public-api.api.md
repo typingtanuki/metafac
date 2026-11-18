@@ -1661,6 +1661,15 @@ declare namespace api_workflow_actions_update_documentation_0e2cef36 {
     }
 }
 
+declare namespace api_workflow_bug_reproduction_1d726f75 {
+    export {
+        runBugReproduction,
+        BugReproductionOptions,
+        BugReproductionResult,
+        BugReproductionRuntime
+    }
+}
+
 declare namespace api_workflow_checks_beads_enabled_75b946fd {
     export {
         beadsEnabledCheck
@@ -2504,6 +2513,36 @@ type BlobSigningOptions = {
 
 // @public (undocumented)
 const bothReviewsCoverSameSourceCheck: Check<FactoryOptions, typeof inputSchema_28, typeof contextSchema_25>;
+
+// @public (undocumented)
+type BugReproductionOptions = {
+    repositoryPath: string;
+    probePath: string;
+    executable: string;
+    args: string[];
+    expectedFailure: string;
+    timeoutMs?: number;
+};
+
+// @public (undocumented)
+type BugReproductionResult = Readonly<{
+    outcome: "reproduced" | "not-reproduced" | "blocked" | "invalidated";
+    probePath: string;
+    probeSha256: string;
+    sourceFingerprint: string;
+    sourceStable: boolean;
+    exitCode?: number;
+    timedOut: boolean;
+    outputFile?: string;
+    lineCount?: number;
+    summary: string;
+    requiresReview: boolean;
+}>;
+
+// @public (undocumented)
+type BugReproductionRuntime = {
+    run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<CommandRunResult>;
+};
 
 // @public
 function buildAndroidApkSet(options: AndroidApkSetBuildOptions, authorize: AndroidApkSetSigningAuthorizer, runtime?: AndroidApkSetRuntime): Promise<AndroidApkSetBuildResult>;
@@ -6794,6 +6833,9 @@ function runAndroidInstrumentationTests(options: AndroidInstrumentationOptions, 
 
 // @public (undocumented)
 function runAndroidManagedDeviceTests(options: AndroidManagedDeviceOptions, runtime?: TechnologyCommandRuntime): Promise<AndroidManagedDeviceTestResult>;
+
+// @public
+function runBugReproduction(options: BugReproductionOptions, runtime?: BugReproductionRuntime): Promise<BugReproductionResult>;
 
 // @public
 function runCargoDenyChecks(options: CargoDenyOptions, runtime?: CargoDenyRuntime): Promise<CargoDenyResult>;

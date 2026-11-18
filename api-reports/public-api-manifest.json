@@ -386,6 +386,10 @@
       "alias": "api_workflow_actions_update_documentation_0e2cef36"
     },
     {
+      "subpath": "./workflow/bug-reproduction",
+      "alias": "api_workflow_bug_reproduction_1d726f75"
+    },
+    {
       "subpath": "./workflow/checks/beads-enabled",
       "alias": "api_workflow_checks_beads_enabled_75b946fd"
     },

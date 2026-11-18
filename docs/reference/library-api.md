@@ -32,6 +32,8 @@ Action failures may use `AgentFailureError` from `metafac/integrations/process-d
 
 `metafac/workflow/issue-triage` uses transparent keyword rules and Jaccard token overlap to suggest issue categories and duplicate candidates with evidence/confidence. It does not query or mutate trackers; duplicate decisions and closure stay behind host policy and human review. See the [issue triage guide](../how-to-guides/use-issue-triage.md).
 
+`metafac/workflow/bug-reproduction` runs a caller-reviewed probe with an explicit command, timeout, and expected failure signature. It binds the result to probe/source fingerprints and requires human review when the report is not reproduced or becomes stale. The command is not sandboxed and is never generated automatically; see the [reproduction guide](../how-to-guides/run-bug-reproduction.md).
+
 `runWorkflow` accepts an optional `eventContext` in `WorkflowRunOptions`; the immutable context is copied onto emitted `WorkflowRunEvent` values. It can carry correlation/origin labels, tool versions, authorization-decision records, artifact IDs, and redaction labels. These are caller-provided context only, not proof, authorization, or persisted audit history.
 
 `metafac/integrations/performance-budgets` compares explicit benchmark/resource metrics and measures repository-contained artifact sizes. Android Macrobenchmark reports are parsed by explicit benchmark and metric selectors; host, toolchain, and device variance is returned for caller policy. The API does not run benchmarks or make environment differences pass/fail decisions; see the [budget guide](../how-to-guides/use-performance-budgets.md).

@@ -454,6 +454,10 @@
       "alias": "api_workflow_intake_d232e73b"
     },
     {
+      "subpath": "./workflow/issue-triage",
+      "alias": "api_workflow_issue_triage_56b72829"
+    },
+    {
       "subpath": "./workflow/metadata",
       "alias": "api_workflow_metadata_b9fa35a0"
     },

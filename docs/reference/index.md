@@ -121,6 +121,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Choose review depth from change risk](../how-to-guides/use-review-risk-policy.md)
 - [Create source-bound reviewer evidence](../how-to-guides/create-reviewer-evidence.md)
 - [Classify run failures and recovery paths](../how-to-guides/classify-run-failures.md)
+- [Suggest issue classification and duplicate candidates](../how-to-guides/use-issue-triage.md)
 - [Compose workflows and consume structured run events](../how-to-guides/compose-workflows.md)
 - [Compare performance, artifact-size, and Android Macrobenchmark budgets](../how-to-guides/use-performance-budgets.md)
 - [Source and artifact evidence](capabilities.md#source-and-artifact-evidence)

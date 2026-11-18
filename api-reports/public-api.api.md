@@ -1781,6 +1781,15 @@ declare namespace api_workflow_intake_d232e73b {
     }
 }
 
+declare namespace api_workflow_issue_triage_56b72829 {
+    export {
+        suggestIssueTriage,
+        IssueTriageInput,
+        IssueCategory,
+        IssueTriageSuggestion
+    }
+}
+
 declare namespace api_workflow_metadata_b9fa35a0 {
     export {
         getReviewFeedback,
@@ -4993,6 +5002,22 @@ const inputSchema_33: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
+const inputSchema_34: z.ZodObject<{
+    issue: z.ZodObject<{
+        id: z.ZodString;
+        title: z.ZodString;
+        body: z.ZodDefault<z.ZodString>;
+    }, z.core.$strict>;
+    candidates: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        title: z.ZodString;
+        body: z.ZodDefault<z.ZodString>;
+    }, z.core.$strict>>;
+    duplicateThreshold: z.ZodDefault<z.ZodNumber>;
+    lowConfidenceThreshold: z.ZodDefault<z.ZodNumber>;
+}, z.core.$strict>;
+
+// @public (undocumented)
 const inputSchema_4: z.ZodObject<{
     projectPath: z.ZodOptional<z.ZodString>;
     compiler: z.ZodOptional<z.ZodEnum<{
@@ -5106,6 +5131,28 @@ const intakeRequestSchema: z.ZodObject<{
     repository: z.ZodOptional<z.ZodString>;
     sourceUrl: z.ZodOptional<z.ZodURL>;
 }, z.core.$strict>;
+
+// @public (undocumented)
+type IssueCategory = "bug" | "feature" | "task" | "question";
+
+// @public (undocumented)
+type IssueTriageInput = z.input<typeof inputSchema_34>;
+
+// @public (undocumented)
+type IssueTriageSuggestion = Readonly<{
+    category: IssueCategory;
+    classificationConfidence: number;
+    classificationEvidence: readonly string[];
+    duplicates: readonly Readonly<{
+        id: string;
+        title: string;
+        similarity: number;
+        sharedTerms: readonly string[];
+        requiresHumanReview: boolean;
+    }>[];
+    requiresHumanReview: boolean;
+    closureAuthorized: false;
+}>;
 
 // @public (undocumented)
 type JarSelection = Omit<VerifyJarSignatureOptions, "repositoryPath">;
@@ -7307,6 +7354,9 @@ type StepStages<T extends object> = {
 function subscribeToPiProgress(session: {
     subscribe(listener: (event: AgentSessionEvent) => void): () => void;
 }, onResponse?: (delta: string) => void, write?: (text: string) => void): () => void;
+
+// @public
+function suggestIssueTriage(value: IssueTriageInput): IssueTriageSuggestion;
 
 // @public
 function summarizeGoCoverage(results: readonly GoTestOperationResult[]): GoCoverageTargetSummary[];

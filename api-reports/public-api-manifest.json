@@ -386,6 +386,10 @@
       "alias": "api_workflow_actions_update_documentation_0e2cef36"
     },
     {
+      "subpath": "./workflow/artifact-retention",
+      "alias": "api_workflow_artifact_retention_f6e31fd5"
+    },
+    {
       "subpath": "./workflow/bug-reproduction",
       "alias": "api_workflow_bug_reproduction_1d726f75"
     },

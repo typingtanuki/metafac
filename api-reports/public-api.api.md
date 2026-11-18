@@ -1663,6 +1663,15 @@ declare namespace api_workflow_actions_update_documentation_0e2cef36 {
     }
 }
 
+declare namespace api_workflow_artifact_retention_f6e31fd5 {
+    export {
+        planArtifactCleanup,
+        RetainedArtifact,
+        ArtifactRetentionPolicy,
+        ArtifactCleanupPlan
+    }
+}
+
 declare namespace api_workflow_bug_reproduction_1d726f75 {
     export {
         runBugReproduction,
@@ -2420,6 +2429,18 @@ const ARTIFACT_SIGNATURE_VERIFICATION_RESULTS = "artifactSignatureVerificationRe
 
 // @public (undocumented)
 const ARTIFACT_SIGNING_RESULTS = "artifactSigningResults";
+
+// @public (undocumented)
+type ArtifactCleanupPlan = Readonly<{
+    eligibleArtifactIds: readonly string[];
+    retained: Readonly<Record<string, "not-expired" | "active" | "release-evidence" | "active-reference">>;
+}>;
+
+// @public (undocumented)
+type ArtifactRetentionPolicy = Readonly<{
+    retentionMs: number;
+    now?: string;
+}>;
 
 // @public (undocumented)
 type ArtifactSignatureRuntime = {
@@ -6168,6 +6189,9 @@ const piModelKey: <Role extends ModelRole>(role: Role) => `${typeof PI_MODEL}:${
 type PiSelection = Awaited<ReturnType<typeof selectPiModel>>;
 
 // @public
+function planArtifactCleanup(artifacts: readonly RetainedArtifact[], policy: ArtifactRetentionPolicy): ArtifactCleanupPlan;
+
+// @public
 function planKmpMavenPublications(options: {
     repositoryPath: string;
     destinationUrl: string;
@@ -6822,6 +6846,15 @@ function resolveGoWorkspace(repositoryPath: string, workspacePath?: string): Pro
 
 // @public (undocumented)
 function resolveTaskTrackerProvider(repositoryPath: string, explicit?: TaskTrackerProvider): Promise<TaskTrackerProvider>;
+
+// @public (undocumented)
+type RetainedArtifact = Readonly<{
+    id: string;
+    createdAt: string;
+    active: boolean;
+    requiredForRelease: boolean;
+    referencedByActiveRun: boolean;
+}>;
 
 // @public (undocumented)
 const retryContextSchema: z.ZodObject<{

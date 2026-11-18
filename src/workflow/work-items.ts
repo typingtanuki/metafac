@@ -29,7 +29,8 @@ const workItemRecordSchema = z.object({
   updatedAt: z.iso.datetime(),
 }).strict();
 
-type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+export type WorkItemJsonValue = null | boolean | number | string | WorkItemJsonValue[] | { [key: string]: WorkItemJsonValue };
+type JsonValue = WorkItemJsonValue;
 type JsonObject = Record<string, JsonValue>;
 type WorkItemStatus = "active" | "paused" | "completed" | "failed";
 

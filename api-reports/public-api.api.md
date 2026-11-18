@@ -12,6 +12,12 @@ import { z } from 'zod';
 import type * as z_2 from 'zod';
 
 // @public
+function acceptFactoryIntake(value: FactoryIntakeRequest, authorize: FactoryIntakeAuthorizer): Promise<FactoryIntakeResult>;
+
+// @public
+function acceptGitHubWebhook(input: GitHubWebhookIntake, authorize: FactoryIntakeAuthorizer): Promise<FactoryIntakeResult>;
+
+// @public
 type Action<T extends object, InputSchema extends z_2.ZodType = z_2.ZodType, ContextSchema extends z_2.ZodType = z_2.ZodType> = Omit<MetafacStep<InputSchema, ContextSchema, null>, "run"> & {
     run(input: z_2.input<InputSchema>, context: z_2.input<ContextSchema>, runtime?: WorkflowActionRuntime): null | Promise<null>;
 };
@@ -1715,6 +1721,17 @@ declare namespace api_workflow_definition_fingerprint_4365b4a6 {
     }
 }
 
+declare namespace api_workflow_intake_d232e73b {
+    export {
+        acceptFactoryIntake,
+        acceptGitHubWebhook,
+        FactoryIntakeRequest,
+        FactoryIntakeAuthorizer,
+        FactoryIntakeResult,
+        GitHubWebhookIntake
+    }
+}
+
 declare namespace api_workflow_metadata_b9fa35a0 {
     export {
         getReviewFeedback,
@@ -2194,6 +2211,7 @@ declare namespace api_workflow_work_items_d420a705 {
         createWorkItem,
         readWorkItem,
         updateWorkItem,
+        WorkItemJsonValue,
         WorkItemSchemas,
         WorkItem,
         WorkItemLookup,
@@ -3815,6 +3833,18 @@ type ExistingFinding = {
 };
 
 // @public (undocumented)
+type FactoryIntakeAuthorizer = (request: FactoryIntakeRequest) => boolean | Promise<boolean>;
+
+// @public (undocumented)
+type FactoryIntakeRequest = z.infer<typeof intakeRequestSchema>;
+
+// @public (undocumented)
+type FactoryIntakeResult = {
+    accepted: boolean;
+    workItem: WorkItem<FactoryIntakeRequest, Record<string, WorkItemJsonValue>>;
+};
+
+// @public (undocumented)
 type FactoryOptions = {
     prompt: string;
     repositoryPath: string;
@@ -4021,6 +4051,14 @@ type GitHubReviewComments = {
     headSha: string;
     comments: GitHubReviewComment[];
     truncated: boolean;
+};
+
+// @public (undocumented)
+type GitHubWebhookIntake = {
+    eventName: "issues" | "issue_comment";
+    action: string;
+    deliveryId: string;
+    payload: unknown;
 };
 
 // @public (undocumented)
@@ -4745,6 +4783,21 @@ type InstrumentationDeviceResult = {
 type InstrumentationStatus = "passed" | "failed";
 
 // @public (undocumented)
+const intakeRequestSchema: z.ZodObject<{
+    source: z.ZodEnum<{
+        "github-issue": "github-issue";
+        "github-pr-comment": "github-pr-comment";
+        manual: "manual";
+        schedule: "schedule";
+    }>;
+    idempotencyKey: z.ZodString;
+    title: z.ZodString;
+    request: z.ZodString;
+    repository: z.ZodOptional<z.ZodString>;
+    sourceUrl: z.ZodOptional<z.ZodURL>;
+}, z.core.$strict>;
+
+// @public (undocumented)
 type JarSelection = Omit<VerifyJarSignatureOptions, "repositoryPath">;
 
 // @public (undocumented)
@@ -4815,9 +4868,7 @@ type JsonSchema = {
 };
 
 // @public (undocumented)
-type JsonValue = null | boolean | number | string | JsonValue[] | {
-    [key: string]: JsonValue;
-};
+type JsonValue = WorkItemJsonValue;
 
 // @public (undocumented)
 const KMP_APPLE_FRAMEWORK_RESULTS = "kmpAppleFrameworkResults";
@@ -7478,6 +7529,11 @@ type WorkItem<TInputs extends JsonObject, TArtifacts extends Record<string, Json
     revision: number;
     createdAt: string;
     updatedAt: string;
+};
+
+// @public (undocumented)
+type WorkItemJsonValue = null | boolean | number | string | WorkItemJsonValue[] | {
+    [key: string]: WorkItemJsonValue;
 };
 
 // @public (undocumented)

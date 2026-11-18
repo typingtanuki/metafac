@@ -1364,6 +1364,20 @@ declare namespace api_integrations_unit_tests_63578d67 {
     }
 }
 
+declare namespace api_integrations_work_item_workspaces_2813bf58 {
+    export {
+        createWorkItemWorkspace,
+        runWorkItemWorkspaceCommand,
+        removeWorkItemWorkspace,
+        WorkItemWorkspace,
+        CreateWorkItemWorkspaceOptions,
+        WorkspaceCommandOptions,
+        WorkspaceRemovalRequest,
+        WorkspaceRemovalAuthorizer,
+        WorkItemWorkspaceRuntime
+    }
+}
+
 declare namespace api_plugins_ac7f8ac2 {
     export {
         validatePluginDefinition,
@@ -2807,6 +2821,7 @@ type ContainerIsolationOptions = {
     pidsLimit?: number;
     mounts?: ContainerMount[];
     environmentCredentials?: string[];
+    workspaceWritable?: boolean;
 };
 
 // @public (undocumented)
@@ -3549,6 +3564,17 @@ type CreateWorkItemOptions<TInputs extends JsonObject, TArtifacts extends Record
     stage: string;
     inputs: TInputs;
     schemas: WorkItemSchemas<TInputs, TArtifacts>;
+};
+
+// @public
+function createWorkItemWorkspace(options: CreateWorkItemWorkspaceOptions): Promise<WorkItemWorkspace>;
+
+// @public (undocumented)
+type CreateWorkItemWorkspaceOptions = {
+    repositoryPath: string;
+    workItemId: string;
+    baseRef?: string;
+    workspaceRoot?: string;
 };
 
 // @public
@@ -5718,6 +5744,16 @@ type NugetRestoreRuntime = {
     run?: (file: string, args: string[], cwd: string, timeoutMs: number) => Promise<CommandRunResult>;
 };
 
+// @public (undocumented)
+const ownerSchema: z.ZodObject<{
+    version: z.ZodLiteral<1>;
+    workItemId: z.ZodUUID;
+    repositoryPath: z.ZodString;
+    workspaceRoot: z.ZodString;
+    workspacePath: z.ZodString;
+    baseCommit: z.ZodString;
+}, z.core.$strict>;
+
 // @public
 function packageKmpAppleFrameworkForSwiftPm(options: KmpSwiftPmPackageOptions, runtime?: KmpAppleRuntime): Promise<KmpSwiftPmPackageResult>;
 
@@ -6426,6 +6462,9 @@ const remoteInputSchema: z.ZodObject<{
     command: z.ZodString;
 }, z.core.$strip>;
 
+// @public
+function removeWorkItemWorkspace(workspaceValue: WorkItemWorkspace, authorize: WorkspaceRemovalAuthorizer): Promise<void>;
+
 // @public (undocumented)
 const REPOSITORY_PATH = "repositoryPath";
 
@@ -6665,6 +6704,9 @@ const runUnitTestsStep: Step<UnitTestOptions>;
 
 // @public (undocumented)
 function runWorkflow<T extends object>(workflow: Workflow<T>, input?: Partial<T>, runOptions?: WorkflowRunOptions): Promise<WorkflowContext>;
+
+// @public
+function runWorkItemWorkspaceCommand(workspaceValue: WorkItemWorkspace, options: WorkspaceCommandOptions, runtime?: WorkItemWorkspaceRuntime): Promise<ContainerCheckResult>;
 
 // @public (undocumented)
 const RUST_COMMAND_RESULTS = "rustCommandResults";
@@ -7816,6 +7858,37 @@ type WorkItemUpdate<TArtifacts extends Record<string, JsonValue>> = {
     status?: WorkItemStatus;
     artifacts?: Partial<TArtifacts>;
 };
+
+// @public (undocumented)
+type WorkItemWorkspace = z.infer<typeof ownerSchema>;
+
+// @public (undocumented)
+type WorkItemWorkspaceRuntime = {
+    container?: ContainerRuntime;
+};
+
+// @public (undocumented)
+type WorkspaceCommandOptions = {
+    image: string;
+    command: string[];
+    provider?: ContainerProvider;
+    timeoutMs?: number;
+    network?: "none" | "bridge";
+    memoryMb?: number;
+    cpuCount?: number;
+    pidsLimit?: number;
+    environmentCredentials?: string[];
+};
+
+// @public (undocumented)
+type WorkspaceRemovalAuthorizer = (request: WorkspaceRemovalRequest) => Promise<boolean>;
+
+// @public (undocumented)
+type WorkspaceRemovalRequest = Readonly<{
+    workItemId: string;
+    repositoryPath: string;
+    workspacePath: string;
+}>;
 
 // (No @packageDocumentation comment for this package)
 

@@ -70,6 +70,24 @@ test("opt-in isolation restricts mounts, network, resources, capabilities, and c
   }
 });
 
+test("isolated checks can make only the selected workspace mount writable", async () => {
+  let args: string[] = [];
+  await runContainerCheck({
+    repositoryPath: root,
+    provider: "docker",
+    image: "node:22",
+    command: ["npm", "test"],
+    isolation: { workspaceWritable: true },
+  }, { run: async (_file, actualArgs) => {
+    args = actualArgs;
+    return { exitCode: 0 };
+  } });
+  assert.equal(args.includes(`type=bind,source=${root.replaceAll("\\", "/")},target=/workspace`), true);
+  assert.equal(args.some((argument) => argument.includes("target=/workspace,readonly")), false);
+  assert.ok(args.includes("--read-only"));
+  assert.ok(args.includes("--network") && args[args.indexOf("--network") + 1] === "none");
+});
+
 test("isolated mounts reject paths escaping the repository, including symlink escapes", async () => {
   const outside = await mkdtemp(join(tmpdir(), "factory-container-outside-"));
   try {

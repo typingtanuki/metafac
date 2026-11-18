@@ -242,6 +242,10 @@
       "alias": "api_integrations_unit_tests_63578d67"
     },
     {
+      "subpath": "./integrations/work-item-workspaces",
+      "alias": "api_integrations_work_item_workspaces_2813bf58"
+    },
+    {
       "subpath": "./plugins",
       "alias": "api_plugins_ac7f8ac2"
     },

@@ -18,6 +18,7 @@ export type ContainerIsolationOptions = {
   pidsLimit?: number;
   mounts?: ContainerMount[];
   environmentCredentials?: string[];
+  workspaceWritable?: boolean;
 };
 export type ContainerCheckOptions = { repositoryPath: string; image: string; command: string[]; provider?: ContainerProvider; timeoutMs?: number; isolation?: ContainerIsolationOptions };
 export type ContainerCheckResult = { provider: ContainerProvider; passed: boolean; exitCode: number; summary: string; outputFile?: string; lineCount?: number };
@@ -28,10 +29,12 @@ function parseIsolation(value: unknown): ContainerIsolationOptions | undefined {
   if (value === undefined) return undefined;
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("containerCheck.isolation must be an object");
   const config = value as Record<string, unknown>;
-  const allowed = new Set(["network", "memoryMb", "cpuCount", "pidsLimit", "mounts", "environmentCredentials"]);
+  const allowed = new Set(["network", "memoryMb", "cpuCount", "pidsLimit", "mounts", "environmentCredentials", "workspaceWritable"]);
   if (Object.keys(config).some((key) => !allowed.has(key))) throw new Error("containerCheck.isolation contains an unsupported option");
   const network = config.network ?? "none";
   if (network !== "none" && network !== "bridge") throw new Error("containerCheck.isolation.network must be 'none' or 'bridge'");
+  const workspaceWritable = config.workspaceWritable ?? false;
+  if (typeof workspaceWritable !== "boolean") throw new Error("containerCheck.isolation.workspaceWritable must be boolean");
   const memoryMb = config.memoryMb ?? 2048;
   if (typeof memoryMb !== "number" || !Number.isInteger(memoryMb) || memoryMb < 64 || memoryMb > 65_536) {
     throw new Error("containerCheck.isolation.memoryMb must be an integer between 64 and 65536");
@@ -72,7 +75,7 @@ function parseIsolation(value: unknown): ContainerIsolationOptions | undefined {
     throw new Error("containerCheck.isolation.environmentCredentials must contain at most 32 environment variable names");
   }
   if (new Set(credentialsValue).size !== credentialsValue.length) throw new Error("containerCheck.isolation.environmentCredentials must be unique");
-  return { network, memoryMb, cpuCount, pidsLimit, mounts, environmentCredentials: credentialsValue as string[] };
+  return { network, memoryMb, cpuCount, pidsLimit, mounts, environmentCredentials: credentialsValue as string[], workspaceWritable };
 }
 
 async function configuredOptions(repositoryPath: string): Promise<Omit<ContainerCheckOptions, "repositoryPath"> | undefined> {
@@ -148,7 +151,7 @@ async function runArguments(root: string, options: ContainerCheckOptions, isolat
       "--memory", `${isolation.memoryMb ?? 2048}m`,
       "--cpus", String(isolation.cpuCount ?? 2),
       "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
-      "--mount", `type=bind,source=${workspace.replaceAll("\\", "/")},target=/workspace,readonly`,
+      "--mount", `type=bind,source=${workspace.replaceAll("\\", "/")},target=/workspace${isolation.workspaceWritable ? "" : ",readonly"}`,
     );
     for (const mount of isolation.mounts ?? []) {
       const unresolvedSource = resolve(workspace, mount.source);

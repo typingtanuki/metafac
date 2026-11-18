@@ -40,6 +40,8 @@ Plugin steps/checks are regular TypeScript operations with serializable inputs a
 
 `metafac/integrations/execution-providers` exposes explicit local and host-transport remote execution providers plus `selectExecutionProvider`. Missing or unreachable selected providers fail clearly; no alternate provider is selected automatically. The remote transport, authentication, worker isolation, and output retention belong to the host. See the [execution provider guide](../how-to-guides/use-execution-providers.md).
 
+`metafac/integrations/work-item-workspaces` creates separate UUID-keyed Git clones and runs commands in a constrained Docker/Podman sandbox. Resource limits, network access, and credential names are explicit; the workspace is the only writable host mount. Removal requires a host authorization callback and discards that item's uncommitted clone. This is defense in depth, not a VM boundary. See the [isolated workspace guide](../how-to-guides/use-isolated-workspaces.md).
+
 A direct integration call is preferable when sequencing adds no useful behavior. Graphs are never selected or executed automatically.
 
 ## Testing integrations

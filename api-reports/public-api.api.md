@@ -7957,6 +7957,11 @@ type TestReportOptions = {
 type TestReportResult = {
     reports: string[];
     formats: TestReportFormat[];
+    reportDigests: {
+        path: string;
+        format: TestReportFormat;
+        sha256: string;
+    }[];
     scope: TestReportScope | null;
     filters: string[];
     testCount: number;

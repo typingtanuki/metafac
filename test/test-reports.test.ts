@@ -136,6 +136,10 @@ test("selected report files aggregate across formats without hiding zero or fail
     const result = await parseTestReports({ reports: [{ path: junitPath, format: "junit-xml" }, { path: trxPath, format: "trx" }] });
     assert.deepEqual(result.formats, ["junit-xml", "trx"]);
     assert.deepEqual(result.reports, [junitPath, trxPath]);
+    assert.equal(result.reportDigests[0]!.path, junitPath);
+    assert.equal(result.reportDigests[0]!.format, "junit-xml");
+    assert.match(result.reportDigests[0]!.sha256, /^[a-f0-9]{64}$/u);
+    assert.equal(result.reportDigests[1]!.format, "trx");
     assert.equal(result.testCount, 2);
     assert.equal(result.executedTestCount, 2);
     assert.equal(result.passedTestCount, 1);

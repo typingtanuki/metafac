@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { realpath, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { SaxesParser } from "saxes";
 import { z } from "zod";
@@ -12,6 +13,7 @@ export type TestReportFailure = { testName: string; testPath: string; message: s
 export type TestReportResult = {
   reports: string[];
   formats: TestReportFormat[];
+  reportDigests: { path: string; format: TestReportFormat; sha256: string }[];
   scope: TestReportScope | null;
   filters: string[];
   testCount: number;
@@ -367,6 +369,11 @@ export async function parseTestReports(options: TestReportOptions): Promise<Test
     return canonicalPath;
   }));
   if (new Set(reportPaths).size !== reportPaths.length) throw new Error("Test report paths must be unique");
+  const reportDigests = await Promise.all(reportPaths.map(async (path, index) => ({
+    path,
+    format: input.reports[index]!.format,
+    sha256: createHash("sha256").update(await readFile(path)).digest("hex"),
+  })));
   const reports: ParsedReport[] = [];
   for (const [index, selection] of input.reports.entries()) {
     const reportPath = reportPaths[index]!;
@@ -378,6 +385,7 @@ export async function parseTestReports(options: TestReportOptions): Promise<Test
   return {
     reports: reportPaths,
     formats: input.reports.map(({ format }) => format),
+    reportDigests,
     scope: mergeScope(input.scope),
     filters: [...(input.filters ?? [])],
     ...counts,

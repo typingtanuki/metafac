@@ -1200,6 +1200,18 @@ declare namespace api_integrations_performance_budgets_9a417cc1 {
     }
 }
 
+declare namespace api_integrations_platform_signing_687ff0b7 {
+    export {
+        planPlatformSigning,
+        signPlatformArtifact,
+        PLATFORM_SIGNERS,
+        PlatformSigner,
+        PlatformSigningPlan,
+        PlatformSigningResult,
+        PlatformSigningRuntime
+    }
+}
+
 declare namespace api_integrations_platform_workers_07760305 {
     export {
         executeOnPlatformWorker,
@@ -6476,7 +6488,57 @@ function planKmpMavenPublications(options: {
 }, runtime?: KmpPublicationRuntime): Promise<KmpMavenPublicationPlan>;
 
 // @public
+function planPlatformSigning(input: z.input<typeof planSchema>): Promise<PlatformSigningPlan>;
+
+// @public
 function planRegistryPublication(input: z.input<typeof inputSchema>): Promise<RegistryPublicationPlan>;
+
+// @public (undocumented)
+const planSchema: z.ZodObject<{
+    platform: z.ZodEnum<{
+        android: "android";
+        apple: "apple";
+        jvm: "jvm";
+        windows: "windows";
+    }>;
+    repositoryPath: z.ZodString;
+    artifactPath: z.ZodString;
+    destination: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+const PLATFORM_SIGNERS: readonly ["apple", "windows", "jvm", "android"];
+
+// @public (undocumented)
+type PlatformSigner = (typeof PLATFORM_SIGNERS)[number];
+
+// @public (undocumented)
+type PlatformSigningPlan = {
+    platform: PlatformSigner;
+    repositoryPath: string;
+    artifactPath: string;
+    artifactSha256: string;
+    destination: string;
+};
+
+// @public (undocumented)
+type PlatformSigningResult = {
+    outcome: "signed" | "denied" | "incomplete" | "unknown";
+    plan: PlatformSigningPlan;
+    signedArtifactPath?: string;
+    signedArtifactSha256?: string;
+    signatureEvidence?: string;
+};
+
+// @public (undocumented)
+type PlatformSigningRuntime = {
+    authorize: (plan: PlatformSigningPlan) => Promise<boolean>;
+    sign: (plan: PlatformSigningPlan) => Promise<{
+        signedArtifactPath: string;
+        signatureEvidence: string;
+    }>;
+    verify: (plan: PlatformSigningPlan, signedArtifactPath: string, signedArtifactSha256: string, signatureEvidence: string) => Promise<boolean>;
+};
 
 // @public (undocumented)
 type PlatformWorker = Readonly<{
@@ -7762,6 +7824,9 @@ function signArtifact(options: SignArtifactOptions, authorizeSigning: ArtifactSi
 
 // @public (undocumented)
 type SignArtifactOptions = BlobSigningOptions | ContainerSigningOptions;
+
+// @public
+function signPlatformArtifact(plan: PlatformSigningPlan, runtime: PlatformSigningRuntime): Promise<PlatformSigningResult>;
 
 // @public
 function simulateWorkflow<T extends object>(workflow: Workflow<T>, gateOutcomes?: Readonly<Record<string, boolean>>): WorkflowSimulation;

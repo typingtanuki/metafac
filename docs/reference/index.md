@@ -165,6 +165,7 @@ Workflow adapters are optional schema-driven Actions and Checks plus lifecycle g
 - [Run commands on exact-OS and architecture workers](../how-to-guides/use-platform-workers.md)
 - [Compare artifacts from pinned isolated builds](../how-to-guides/verify-reproducible-builds.md)
 - [Publish package or container artifacts through a host](../how-to-guides/publish-registry-artifacts.md)
+- [Sign platform artifacts through a host](../how-to-guides/use-platform-signing.md)
 - [Use secrets for an authorized command](../how-to-guides/use-scoped-secrets.md)
 - [Node package manager scripts with bounded output](../how-to-guides/use-node-package-manager-steps.md)
 - [Verify npm registry signatures and provenance](../how-to-guides/use-npm-audit-signatures.md)

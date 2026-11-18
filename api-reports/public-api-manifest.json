@@ -182,6 +182,10 @@
       "alias": "api_integrations_performance_budgets_9a417cc1"
     },
     {
+      "subpath": "./integrations/platform-signing",
+      "alias": "api_integrations_platform_signing_687ff0b7"
+    },
+    {
       "subpath": "./integrations/platform-workers",
       "alias": "api_integrations_platform_workers_07760305"
     },

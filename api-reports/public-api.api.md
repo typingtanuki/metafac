@@ -1911,6 +1911,15 @@ declare namespace api_workflow_reviewer_evidence_32712a2b {
     }
 }
 
+declare namespace api_workflow_run_budget_4daf7ee7 {
+    export {
+        evaluateExecutionBudget,
+        ExecutionBudgetLimits,
+        ExecutionBudgetUsage,
+        ExecutionBudgetResult
+    }
+}
+
 declare namespace api_workflow_run_journal_47c3ab5c {
     export {
         appendWorkItemRunEvent,
@@ -4089,6 +4098,9 @@ const emptySchema_3: z.ZodObject<{}, z.core.$strip>;
 // @public (undocumented)
 const emptySchema_4: z.ZodObject<{}, z.core.$strip>;
 
+// @public
+function evaluateExecutionBudget(limits: ExecutionBudgetLimits, usage: ExecutionBudgetUsage): ExecutionBudgetResult;
+
 // @public (undocumented)
 const eventSchema: z.ZodObject<{
     version: z.ZodLiteral<1>;
@@ -4166,6 +4178,26 @@ const evidenceManifestSchema: z.ZodObject<{
 
 // @public (undocumented)
 function executeRemoteCommand(options: Partial<RemoteCommandOptions>, runner?: SshProcessRunner): Promise<RemoteCommandResult>;
+
+// @public (undocumented)
+type ExecutionBudgetLimits = Readonly<{
+    maxElapsedMs: number;
+    maxCostUsd: number;
+}>;
+
+// @public (undocumented)
+type ExecutionBudgetResult = Readonly<{
+    status: "within-budget" | "exceeded" | "unknown";
+    mayContinue: boolean;
+    missingUsage: readonly ("elapsedMs" | "costUsd")[];
+    exceeded: readonly ("elapsedMs" | "costUsd")[];
+}>;
+
+// @public (undocumented)
+type ExecutionBudgetUsage = Readonly<{
+    elapsedMs?: number;
+    costUsd?: number;
+}>;
 
 // @public (undocumented)
 type ExecutionProvider = {

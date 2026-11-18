@@ -1820,6 +1820,15 @@ declare namespace api_workflow_review_bead_types_fa7cad05 {
     }
 }
 
+declare namespace api_workflow_run_journal_47c3ab5c {
+    export {
+        appendWorkItemRunEvent,
+        readWorkItemRunEvents,
+        WorkItemRunEvent,
+        WorkItemRunEventType
+    }
+}
+
 declare namespace api_workflow_run_store_d2852ba4 {
     export {
         sanitizeError,
@@ -2254,6 +2263,9 @@ type ApkSetBuildSelection = Omit<AndroidApkSetBuildOptions, "repositoryPath">;
 
 // @public (undocumented)
 type ApkSetInstallSelection = Omit<AndroidApkSetInstallOptions, "repositoryPath">;
+
+// @public
+function appendWorkItemRunEvent(workItemId: string, type: WorkItemRunEventType, payload?: Record<string, unknown>): Promise<WorkItemRunEvent>;
 
 // @public (undocumented)
 const approvalSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
@@ -3871,6 +3883,26 @@ const emptySchema_3: z.ZodObject<{}, z.core.$strip>;
 
 // @public (undocumented)
 const emptySchema_4: z.ZodObject<{}, z.core.$strip>;
+
+// @public (undocumented)
+const eventSchema: z.ZodObject<{
+    version: z.ZodLiteral<1>;
+    id: z.ZodUUID;
+    workItemId: z.ZodUUID;
+    sequence: z.ZodNumber;
+    occurredAt: z.ZodISODateTime;
+    type: z.ZodEnum<{
+        "approval.decided": "approval.decided";
+        "approval.requested": "approval.requested";
+        "evidence.reference": "evidence.reference";
+        "stage.transition": "stage.transition";
+        "tool.invocation": "tool.invocation";
+    }>;
+    payload: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+const eventTypes: readonly ["stage.transition", "tool.invocation", "evidence.reference", "approval.requested", "approval.decided"];
 
 // @public (undocumented)
 type EvidenceManifest = z.infer<typeof evidenceManifestSchema>;
@@ -6193,6 +6225,9 @@ const readTaskStep: Step<TaskTrackerOptions>;
 // @public
 function readWorkItem<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>>(id: string, schemas: WorkItemSchemas<TInputs, TArtifacts>): Promise<WorkItemLookup<TInputs, TArtifacts>>;
 
+// @public
+function readWorkItemRunEvents(workItemId: string): Promise<WorkItemRunEvent[]>;
+
 // @public (undocumented)
 function recentWorkflowRuns(limit?: number): Promise<PersistedWorkflowRun[]>;
 
@@ -7737,6 +7772,12 @@ type WorkItemLookup<TInputs extends JsonObject, TArtifacts extends Record<string
 } | {
     status: "corrupt";
 };
+
+// @public (undocumented)
+type WorkItemRunEvent = z.infer<typeof eventSchema>;
+
+// @public (undocumented)
+type WorkItemRunEventType = typeof eventTypes[number];
 
 // @public (undocumented)
 type WorkItemSchemas<TInputs extends JsonObject, TArtifacts extends Record<string, JsonValue>> = {

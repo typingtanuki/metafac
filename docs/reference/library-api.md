@@ -36,6 +36,8 @@ Plugin steps/checks are regular TypeScript operations with serializable inputs a
 
 `metafac/workflow/queue` provides a durable single-process scheduler with bounded leases, retries, and cancellation requests. It fences queue state updates by lease token but cannot stop an expired worker or make external effects exactly once. See the [queue guide](../how-to-guides/use-factory-queue.md).
 
+`metafac/workflow/run-journal` provides append-only, per-work-item JSONL events for stage transitions, tool invocations, evidence references, and approval events. Appends are fsynced, bounded, validated on read, and redact sensitive-keyed values. The API does not observe workflow execution automatically and is not tamper-proof; use one writer process per work item. See the [run journal guide](../how-to-guides/use-run-journal.md).
+
 `metafac/integrations/execution-providers` exposes explicit local and host-transport remote execution providers plus `selectExecutionProvider`. Missing or unreachable selected providers fail clearly; no alternate provider is selected automatically. The remote transport, authentication, worker isolation, and output retention belong to the host. See the [execution provider guide](../how-to-guides/use-execution-providers.md).
 
 A direct integration call is preferable when sequencing adds no useful behavior. Graphs are never selected or executed automatically.

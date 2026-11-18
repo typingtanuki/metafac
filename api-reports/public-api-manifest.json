@@ -38,6 +38,10 @@
       "alias": "api_integrations_cargo_deny_1e47d052"
     },
     {
+      "subpath": "./integrations/ci-status",
+      "alias": "api_integrations_ci_status_9cb09778"
+    },
+    {
       "subpath": "./integrations/command-output",
       "alias": "api_integrations_command_output_621f625e"
     },

@@ -54,6 +54,10 @@
       "alias": "api_integrations_container_check_b51b29ed"
     },
     {
+      "subpath": "./integrations/container-release",
+      "alias": "api_integrations_container_release_1ffffced"
+    },
+    {
       "subpath": "./integrations/dependency-policy",
       "alias": "api_integrations_dependency_policy_0d0f5506"
     },

@@ -819,6 +819,15 @@ declare namespace api_integrations_container_check_b51b29ed {
     }
 }
 
+declare namespace api_integrations_container_release_1ffffced {
+    export {
+        releaseContainerImage,
+        ContainerReleasePlan,
+        ContainerReleaseResult,
+        ContainerReleaseRuntime
+    }
+}
+
 declare namespace api_integrations_dependency_policy_0d0f5506 {
     export {
         normalizeDependencyPolicyResult,
@@ -3196,6 +3205,45 @@ type ContainerMount = {
 
 // @public (undocumented)
 type ContainerProvider = "docker" | "podman";
+
+// @public (undocumented)
+type ContainerReleasePlan = {
+    sourceRevision: string;
+    destination: string;
+    buildDefinition: string;
+};
+
+// @public (undocumented)
+type ContainerReleaseResult = {
+    outcome: "published" | "denied" | "unknown";
+    sourceRevision: string;
+    destination: string;
+    imageDigest: string;
+    sbomDigest: string;
+    signatureEvidence: string;
+    pushedDigest?: string;
+};
+
+// @public (undocumented)
+type ContainerReleaseRuntime = {
+    build: (plan: ContainerReleasePlan) => Promise<{
+        sourceRevision: string;
+        imageDigest: string;
+        sbomDigest: string;
+    }>;
+    scan: (imageDigest: string, sbomDigest: string) => Promise<{
+        passed: boolean;
+        scannedDigest: string;
+    }>;
+    sign: (imageDigest: string) => Promise<{
+        signedDigest: string;
+        signatureEvidence: string;
+    }>;
+    authorize: (plan: ContainerReleasePlan, imageDigest: string, sbomDigest: string) => Promise<boolean>;
+    push: (plan: ContainerReleasePlan, imageDigest: string) => Promise<{
+        pushedDigest: string;
+    }>;
+};
 
 // @public (undocumented)
 type ContainerRuntime = {
@@ -7078,6 +7126,9 @@ type ReleaseCheckEvidence = {
     evidenceSha256: string;
     artifactSha256?: string;
 };
+
+// @public
+function releaseContainerImage(input: ContainerReleasePlan, runtime: ContainerReleaseRuntime): Promise<ContainerReleaseResult>;
 
 // @public (undocumented)
 type ReleaseManifest = z.infer<typeof releaseManifestSchema>;

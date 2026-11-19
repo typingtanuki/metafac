@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
-export type CheckGateId = "typecheck" | "development" | "build" | "package" | "docs";
+export type CheckGateId = "typecheck" | "development" | "fixtures" | "build" | "package" | "docs";
 export type CheckPipelineName = "fast" | "ci";
 export type CheckGateResult = { exitCode: number; output?: string; error?: string };
 export type CheckGateExecutor = (gate: (typeof CHECK_GATES)[CheckGateId]) => CheckGateResult | Promise<CheckGateResult>;
@@ -12,14 +12,15 @@ const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 export const CHECK_GATES = {
   typecheck: { name: "TypeScript examples and source", file: pnpm, args: ["typecheck"] },
   development: { name: "Tests and lint", file: pnpm, args: ["--dir", ".metafac", "check"] },
+  fixtures: { name: "Offline agent fixture and grader checks (no model request)", file: pnpm, args: ["eval:agent", "--", "--smoke"] },
   build: { name: "Build", file: pnpm, args: ["build"] },
   package: { name: "Package, API, and CLI consumer", file: pnpm, args: ["check:package"] },
   docs: { name: "Documentation links and executable examples", file: pnpm, args: ["check:docs"] },
 } as const;
 
 export const CHECK_PIPELINES: Readonly<Record<CheckPipelineName, readonly CheckGateId[]>> = {
-  fast: ["development"],
-  ci: ["typecheck", "development", "build", "package", "docs"],
+  fast: ["development", "fixtures"],
+  ci: ["typecheck", "development", "fixtures", "build", "package", "docs"],
 };
 
 function executeGate(gate: (typeof CHECK_GATES)[CheckGateId]): CheckGateResult {

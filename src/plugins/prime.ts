@@ -10,7 +10,7 @@ const MAX_JSON_BYTES = 1024 * 1024;
 export const PRIME_TOOL_GUIDANCE = [
   "Metafac provides bounded utilities and caller-owned workflow composition; it does not select or execute a default workflow.",
   "Use the installed Metafac package's docs/reference/capabilities.md to select built-in utilities, and docs/reference/library-api.md for exact exported types and tool schemas. The generated docs/reference/capability-registry.json lists public entrypoints and declared agent-tool contracts; it does not wire tools or grant authorization.",
-  "For this repository, run `pnpm check:fast` for tests and lint; `pnpm check:ci` runs typecheck, tests, lint, build, package/API/CLI checks, and documentation checks in the shared CI pipeline. A fast check does not imply the CI gates ran.",
+  "For this repository, run `pnpm check:fast` for tests, lint, and offline fixture/grader checks (no model requests); `pnpm check:ci` adds typecheck, build, package/API/CLI, and documentation gates. CI reports fixture verification separately from model-backed evidence.",
   "This report lists installed, user-trusted plugin entries only. An empty plugin list means no such plugin entries are available; it says nothing about built-in utilities or host-wired tools.",
   "Use `metafac --version` to identify the CLI package version and entrypoint SHA-256. Use `metafac --help` to check supported commands; linked development installs can point at an older build.",
   "Plugin descriptions communicate capability metadata, not authorization. A host must explicitly wire operations, validate schemas, and authorize every effect independently.",

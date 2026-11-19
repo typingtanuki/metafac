@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { confirm } from "@inquirer/prompts";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { installPlugin, listPlugins, removePlugin, updatePlugins } from "./plugins/manager.js";
 import type { RegistryPluginSummary } from "./plugins/registry.js";
@@ -31,6 +32,18 @@ try {
 async function main(args: string[]): Promise<void> {
   const [command, ...rest] = args;
   const projectDirectory = resolveProjectDirectory(process.cwd());
+
+  if (command === "--version" || command === "-v") {
+    if (rest.length) throw new Error(`--version accepts no arguments\n\n${usage}`);
+    const packageManifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as { version?: unknown };
+    if (typeof packageManifest.version !== "string") throw new Error("Metafac package version is unavailable");
+    const executable = process.argv[1];
+    if (!executable) throw new Error("Metafac executable path is unavailable");
+    const digest = createHash("sha256").update(await readFile(resolve(executable))).digest("hex");
+    console.log(`metafac ${packageManifest.version} (entrypoint sha256:${digest})`);
+    return;
+  }
+
   if (!command || command === "help" || command === "--help" || command === "-h") {
     console.log(usage);
     return;
@@ -132,7 +145,7 @@ function displayList(values: readonly string[]): string {
 }
 
 async function promptTrust(summary: RegistryPluginSummary): Promise<boolean> {
-  return confirm({ message: `Trust ${summary.packageName}@${summary.version} and install/update this package?`, default: false });
+  return confirm(`Trust ${summary.packageName}@${summary.version} and install/update this package?`);
 }
 
 function printDiscovery(plugin: RegistryPluginSummary): void {

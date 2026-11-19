@@ -8,10 +8,12 @@ const MAX_MARKDOWN_BYTES = 128 * 1024;
 const MAX_JSON_BYTES = 1024 * 1024;
 
 export const PRIME_TOOL_GUIDANCE = [
-  "Metafac provides fixed, purpose-built pipelines and wrappers. For supported work, use them instead of ad hoc native commands; they constrain arguments, configuration, and error interpretation to reduce conflicting reports.",
-  "Prefer tools that print a concise final summary and retain verbose output in a temporary log; inspect the full log only when diagnosing a failure.",
-  "Metafac tools primarily target reliable AI-agent use. CI/CD use is secondary, but behavior should match CI configuration where practical.",
-  "New agent-facing tools require a dedicated skill and usage guide; update agent instructions so the tool replaces the usual native alternative for supported tasks.",
+  "Metafac provides bounded utilities and caller-owned workflow composition; it does not select or execute a default workflow.",
+  "Use the installed Metafac package's docs/reference/capabilities.md to select built-in utilities, and docs/reference/library-api.md for exact exported types and tool schemas. The generated docs/reference/capability-registry.json lists public entrypoints and declared agent-tool contracts; it does not wire tools or grant authorization.",
+  "For this repository, run `pnpm --dir .metafac check` for tests and lint. Use the project CI workflow for the complete cross-platform, type, package, and API gates; a local check does not imply those gates ran.",
+  "This report lists installed, user-trusted plugin entries only. An empty plugin list means no such plugin entries are available; it says nothing about built-in utilities or host-wired tools.",
+  "Use `metafac --version` to identify the CLI package version and entrypoint SHA-256. Use `metafac --help` to check supported commands; linked development installs can point at an older build.",
+  "Plugin descriptions communicate capability metadata, not authorization. A host must explicitly wire operations, validate schemas, and authorize every effect independently.",
 ].join("\n");
 
 export type PrimePluginEntry = {

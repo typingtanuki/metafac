@@ -62,8 +62,14 @@ function checkInstalledConsumer(tarballName, tempDirectory, packageManifest) {
 
   const cli = run(pnpmCommand, ["exec", "metafac", "--help"], consumerDirectory, "installed CLI smoke test");
   assert.match(cli.stdout, /Usage: metafac <command>/u);
-  assert.match(cli.stdout, /prime \[--json\]/u);
-
+  assert.match(cli.stdout, /discover <canonical-package-name/u);
+  assert.match(cli.stdout, /init \[--agent codex\|claude\|cursor\] \[--check\]/u);
+  const version = run(pnpmCommand, ["exec", "metafac", "--version"], consumerDirectory, "installed CLI version smoke test");
+  assert.match(version.stdout, /^metafac \d+\.\d+\.\d+ \(entrypoint sha256:[a-f0-9]{64}\)\r?\n?$/u);
+  const prime = run(pnpmCommand, ["exec", "metafac", "prime", "--json"], consumerDirectory, "installed CLI capability smoke test");
+  const report = JSON.parse(prime.stdout);
+  assert.match(report.toolGuidance, /docs\/reference\/capabilities\.md/u);
+  assert.match(report.toolGuidance, /does not wire tools or grant authorization/u);
   const runtimeSmoke = [
     'import assert from "node:assert/strict";',
     'import { createNugetRestoreCommand, runNugetRestore } from "metafac/integrations/nuget-restore";',

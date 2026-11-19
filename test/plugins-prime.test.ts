@@ -114,8 +114,9 @@ test("prime describes only trusted compatible plugins and never invokes operatio
   ]);
 
   const markdown = renderPrimeMarkdown(report);
-  assert.match(markdown, /constrain arguments, configuration, and error interpretation/);
-  assert.match(markdown, /dedicated skill and usage guide/);
+  assert.match(markdown, /caller-owned workflow composition/);
+  assert.match(markdown, /docs\/reference\/capabilities\.md/u);
+  assert.match(markdown, /does not wire tools or grant authorization/u);
   assert.match(markdown, /Alpha step 1/);
   assert.match(markdown, /Input: `object/);
   assert.match(markdown, /Text\\-operation inputs/);

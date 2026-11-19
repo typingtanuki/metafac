@@ -26,9 +26,9 @@ pnpm --dir .metafac exec metafac update --plugins
 pnpm --dir .metafac exec metafac remove @acme/metafac-plugin-example
 ```
 
-`pnpm --dir .metafac exec metafac prime` builds current capability context from trusted, API-compatible plugin descriptions; it does not run operations.
+`pnpm --dir .metafac exec metafac prime` reports currently installed, user-trusted plugin entries; an empty list does not mean built-in utilities are unavailable. To select built-in operations, read [`docs/reference/capabilities.md`](docs/reference/capabilities.md), [`docs/reference/library-api.md`](docs/reference/library-api.md), and the generated [`capability registry`](docs/reference/capability-registry.json). Those documents describe callable APIs and schemas, not host wiring or authorization.
 
-Use `pnpm --dir .metafac exec metafac discover @scope/metafac-plugin-name` to inspect npm registry metadata before installation. Results show package integrity, declared API/effects, repository, publication time, maintainers, and whether provenance-attestation metadata is reported. Discovery is informational: it does not verify provenance, establish trust, or install the package. `install` still validates package compatibility and requires explicit trust.
+Use `metafac --version` to identify the package version and CLI entrypoint SHA-256; use `metafac --help` to check supported commands. A linked checkout's CLI runs from `dist/`, so rebuild with `pnpm run build` after changing source before using it through `.metafac`.
 
 ## Initialize a repository
 
@@ -78,13 +78,14 @@ This installs the current Metafac package as a local development dependency insi
 
 ## Development
 
-pnpm is the supported package manager. The package exposes typed subpath exports and is currently private. Run `pnpm run deploy:local` to rebuild the package and install this checkout into pnpm's global space as `metafac`. Remove that global install with `pnpm remove --global metafac`.
+pnpm is the supported package manager. The package exposes typed subpath exports and is currently private. `pnpm --dir .metafac exec metafac` runs the linked checkout's built CLI from `dist/`; rebuild after changing source, then inspect its identity:
 
 ```sh
 pnpm install
 pnpm typecheck
 pnpm test
 pnpm run build
+pnpm --dir .metafac exec metafac --version
 pnpm eval:agent -- --smoke
 ```
 

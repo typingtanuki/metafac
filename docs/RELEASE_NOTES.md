@@ -132,3 +132,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Aligned validation tool schemas and offline fixtures with actual test scopes, caller-selected coverage policy, executed-check evidence, and explicit `no-checks` outcomes.
 - Added an explicitly labeled offline fixture/grader CI gate; required-validation and denied-authorization transcripts now exercise shipped MCP schemas and adapter routing, with negative transcripts checked by the graders.
 - Bound the issue-to-reviewed-PR sample's publication gate to configured project checks and current source fingerprints from both reviews; its offline fixture covers missing checks, stale evidence, and host-authorization denial.
+- Checkpointed bounded per-check validation evidence as work progresses; interrupted runs retain passed, failed, not-run, and not-configured statuses, source scope, applied policy, and Lighthouse results without marking partial checks validated.

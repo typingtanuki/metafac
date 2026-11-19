@@ -1,13 +1,31 @@
 import { detectCompiler, runCompiler, type CompileResult, type CompilerRuntime } from "./compilers.js";
 import { workingTreeFingerprint } from "./source-snapshot.js";
-import { detectLinters, runLinter, type LintResult, type LinterRuntime } from "./linters.js";
+import { detectLinters, runLinter, type LintResult, type LinterRuntime, type LinterTool } from "./linters.js";
 import { detectTestFramework, runUnitTests, type TestFramework, type UnitTestResult, type UnitTestRuntime } from "./unit-tests.js";
 import { runConfiguredSecurityScan, type SecurityScanResult, type SecurityScannerRuntime } from "./security-scan.js";
 import { runConfiguredContainerCheck, type ContainerCheckResult, type ContainerRuntime } from "./container-check.js";
 import { runConfiguredLighthouse, type LighthouseResult, type LighthouseRuntime } from "./lighthouse.js";
+import { sanitizeDiagnosticText } from "./process-diagnostics.js";
 
 export type ProjectValidationCheck = "compile" | "lint" | "tests" | "security" | "container" | "lighthouse";
 export type ProjectValidationPolicy = { requiredChecks?: readonly ProjectValidationCheck[]; minimumChecks?: number };
+export type ProjectValidationCheckStatus = "passed" | "failed" | "not-run" | "not-configured";
+export type ProjectValidationCheckEvidence = {
+  check: ProjectValidationCheck;
+  status: ProjectValidationCheckStatus;
+  sourceFingerprint: string;
+  scope: string;
+  tool?: string;
+  summary: string;
+};
+export type ProjectValidationProgress = {
+  outcome: "checks-run" | "no-checks" | "incomplete";
+  checksRun: ProjectValidationCheck[];
+  checkEvidence: ProjectValidationCheckEvidence[];
+  policy: ProjectValidationPolicy;
+  sourceFingerprint: string;
+  sourceStable: boolean;
+};
 export type ProjectValidationResults = {
   compile?: CompileResult;
   lint?: LintResult[];
@@ -21,7 +39,15 @@ export type ProjectValidationResults = {
   sourceFingerprint: string;
   sourceStable: boolean;
 };
-export type ProjectValidationRuntime = { compiler?: CompilerRuntime; linter?: LinterRuntime; tests?: UnitTestRuntime; security?: SecurityScannerRuntime; container?: ContainerRuntime; lighthouse?: LighthouseRuntime };
+export type ProjectValidationRuntime = {
+  compiler?: CompilerRuntime;
+  linter?: LinterRuntime;
+  tests?: UnitTestRuntime;
+  security?: SecurityScannerRuntime;
+  container?: ContainerRuntime;
+  lighthouse?: LighthouseRuntime;
+  onProgress?: (progress: ProjectValidationProgress) => void | Promise<void>;
+};
 
 function unsupported(error: unknown): boolean {
   return error instanceof Error && /No supported (build configuration|linter|test framework) detected/.test(error.message);
@@ -44,6 +70,13 @@ function normalizePolicy(policy: ProjectValidationPolicy): ProjectValidationPoli
   };
 }
 
+class ProjectValidationProgressError extends Error {
+  constructor(cause: unknown) {
+    super("Could not persist project validation progress", { cause });
+    this.name = "ProjectValidationProgressError";
+  }
+}
+
 export async function runProjectValidations(
   repositoryPath: string,
   runtime: ProjectValidationRuntime = {},
@@ -52,46 +85,165 @@ export async function runProjectValidations(
   if (typeof repositoryPath !== "string" || !repositoryPath.trim()) throw new Error("Repository path is required");
   const policy = normalizePolicy(requestedPolicy);
   const sourceFingerprint = await workingTreeFingerprint(repositoryPath);
-  const results: Omit<ProjectValidationResults, "sourceFingerprint" | "sourceStable" | "outcome" | "checksRun" | "policy"> = {};
-  const checksRun: ProjectValidationCheck[] = [];
+  const checkEvidence: ProjectValidationCheckEvidence[] = PROJECT_VALIDATION_CHECKS.map((check) => ({
+    check,
+    status: "not-run",
+    sourceFingerprint,
+    scope: "repository",
+    summary: "Not run because an earlier check may have been interrupted.",
+  }));
+  const progress: ProjectValidationProgress = {
+    outcome: "incomplete",
+    checksRun: [],
+    checkEvidence,
+    policy,
+    sourceFingerprint,
+    sourceStable: false,
+  };
+  const results: Omit<ProjectValidationResults, "outcome" | "checksRun" | "policy" | "sourceFingerprint" | "sourceStable"> = {};
+  const report = async () => {
+    try {
+      await runtime.onProgress?.(progress);
+    } catch (error) {
+      throw new ProjectValidationProgressError(error);
+    }
+  };
+  const evidenceFor = (check: ProjectValidationCheck) => {
+    const existing = checkEvidence.find((item) => item.check === check && item.status === "not-run");
+    if (existing) return existing;
+    const additional: ProjectValidationCheckEvidence = {
+      check,
+      status: "not-run",
+      sourceFingerprint,
+      scope: "repository",
+      summary: "Not run because an earlier check may have been interrupted.",
+    };
+    checkEvidence.push(additional);
+    return additional;
+  };
+  const record = async (
+    check: ProjectValidationCheck,
+    tool: string,
+    passed: boolean,
+    summary: string,
+    scope = "repository",
+  ) => {
+    const evidence = evidenceFor(check);
+    evidence.status = passed ? "passed" : "failed";
+    evidence.tool = tool;
+    evidence.scope = scope;
+    evidence.summary = sanitizeDiagnosticText(summary, 500);
+    progress.checksRun.push(check);
+    await report();
+  };
+  const notConfigured = async (check: ProjectValidationCheck, summary: string) => {
+    const evidence = evidenceFor(check);
+    evidence.status = "not-configured";
+    evidence.summary = summary;
+    await report();
+  };
+  const interrupted = async (check: ProjectValidationCheck, error: unknown, tool?: string): Promise<never> => {
+    const evidence = evidenceFor(check);
+    evidence.status = "failed";
+    if (tool) evidence.tool = tool;
+    evidence.summary = sanitizeDiagnosticText(error instanceof Error ? error.message : String(error), 500);
+    progress.checksRun.push(check);
+    await report();
+    throw error;
+  };
+
+  await report();
   try {
     const compiler = await detectCompiler(repositoryPath);
     results.compile = await runCompiler({ projectPath: repositoryPath, compiler }, runtime.compiler);
-    checksRun.push("compile");
-  } catch (error) { if (!unsupported(error)) throw error; }
-  results.lint = [];
-  for (const linter of await detectLinters(repositoryPath)) {
-    results.lint.push(await runLinter({ projectPath: repositoryPath, tool: linter }, runtime.linter));
-    checksRun.push("lint");
+    await record("compile", results.compile.compiler, results.compile.passed, results.compile.summary);
+  } catch (error) {
+    if (error instanceof ProjectValidationProgressError) throw error;
+    if (!unsupported(error)) await interrupted("compile", error);
+    await notConfigured("compile", "No supported compiler or build configuration was detected.");
   }
-  if (!results.lint.length) delete results.lint;
+
+  let linters: LinterTool[];
+  try {
+    linters = await detectLinters(repositoryPath);
+  } catch (error) {
+    if (error instanceof ProjectValidationProgressError) throw error;
+    if (!unsupported(error)) await interrupted("lint", error);
+    await notConfigured("lint", "No supported linter was detected.");
+    linters = [];
+  }
+  if (!linters.length && checkEvidence.find((item) => item.check === "lint")?.status === "not-run") {
+    await notConfigured("lint", "No supported linter was detected.");
+  }
+  if (linters.length) {
+    results.lint = [];
+    for (const linter of linters) {
+      let result: LintResult;
+      try {
+        result = await runLinter({ projectPath: repositoryPath, tool: linter }, runtime.linter);
+      } catch (error) {
+        if (error instanceof ProjectValidationProgressError) throw error;
+        await interrupted("lint", error, linter);
+      }
+      results.lint.push(result!);
+      await record("lint", result!.tool, result!.passed, result!.summary);
+    }
+  }
+
   try {
     const framework = await detectTestFramework(repositoryPath);
     results.tests = await runUnitTests({ projectPath: repositoryPath, framework: framework as TestFramework }, runtime.tests);
-    checksRun.push("tests");
-  } catch (error) { if (!unsupported(error)) throw error; }
-  const security = await runConfiguredSecurityScan(repositoryPath, runtime.security);
-  if (security) {
-    results.security = security;
-    checksRun.push("security");
+    await record("tests", results.tests.framework, results.tests.passed, results.tests.summary, results.tests.scope);
+  } catch (error) {
+    if (error instanceof ProjectValidationProgressError) throw error;
+    if (!unsupported(error)) await interrupted("tests", error);
+    await notConfigured("tests", "No supported test framework was detected.");
   }
-  const container = await runConfiguredContainerCheck(repositoryPath, runtime.container);
-  if (container) {
-    results.container = container;
-    checksRun.push("container");
+
+  try {
+    const security = await runConfiguredSecurityScan(repositoryPath, runtime.security);
+    if (security) {
+      results.security = security;
+      await record("security", security.tool, security.passed, `${security.policy} policy: ${security.summary}`);
+    } else await notConfigured("security", "No security scan is configured.");
+  } catch (error) {
+    if (error instanceof ProjectValidationProgressError) throw error;
+    await interrupted("security", error, "osv-scanner");
   }
-  const lighthouse = await runConfiguredLighthouse(repositoryPath, runtime.lighthouse);
-  if (lighthouse) {
-    results.lighthouse = lighthouse;
-    checksRun.push("lighthouse");
+
+  try {
+    const container = await runConfiguredContainerCheck(repositoryPath, runtime.container);
+    if (container) {
+      results.container = container;
+      await record("container", container.provider, container.passed, container.summary);
+    } else await notConfigured("container", "No container check is configured.");
+  } catch (error) {
+    if (error instanceof ProjectValidationProgressError) throw error;
+    await interrupted("container", error);
   }
+
+  try {
+    const lighthouse = await runConfiguredLighthouse(repositoryPath, runtime.lighthouse);
+    if (lighthouse) {
+      results.lighthouse = lighthouse;
+      await record("lighthouse", lighthouse.tool, lighthouse.passed, lighthouse.summary);
+    } else await notConfigured("lighthouse", "No Lighthouse audit is configured.");
+  } catch (error) {
+    if (error instanceof ProjectValidationProgressError) throw error;
+    await interrupted("lighthouse", error, "lighthouse");
+  }
+
+  const outcome = progress.checksRun.length ? "checks-run" : "no-checks";
+  progress.outcome = outcome;
+  progress.sourceStable = sourceFingerprint === await workingTreeFingerprint(repositoryPath);
+  await report();
   return {
     ...results,
-    outcome: checksRun.length ? "checks-run" : "no-checks",
-    checksRun,
+    outcome,
+    checksRun: progress.checksRun,
     policy,
     sourceFingerprint,
-    sourceStable: sourceFingerprint === await workingTreeFingerprint(repositoryPath),
+    sourceStable: progress.sourceStable,
   };
 }
 

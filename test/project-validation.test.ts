@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { checkProjectValidations, runProjectValidations, type ProjectValidationPolicy, type ProjectValidationResults } from "../src/integrations/project-validation.js";
 import { createMcpToolAdapter } from "../src/integrations/mcp-adapter.js";
-import { createProjectValidationAction } from "../src/workflow/actions/project-validation.js";
+import { createProjectValidationAction, type ProjectValidationEvidence } from "../src/workflow/actions/project-validation.js";
 import { checkProjectValidationRetryLimit, projectValidationsPassedCheck, projectValidationRetryLimitCheck } from "../src/workflow/checks/project-validation.js";
 import { createProjectValidationStep } from "../src/workflow/steps/code/project-validation.js";
 import { PROJECT_VALIDATION_EVIDENCE, PROJECT_VALIDATION_FEEDBACK, PROJECT_VALIDATION_RETRIES, PROJECT_VALIDATION_RESULTS, VALIDATED_SOURCE } from "../src/workflow/metadata.js";
@@ -221,6 +221,90 @@ test("validation attempts persist bounded, redacted evidence without arbitrary m
     assert.equal("privateValue" in stored.metadata, false);
     assert.ok(!JSON.stringify(stored).includes("super-secret-token"));
     assert.ok(!JSON.stringify(stored).includes("do-not-persist"));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("an interrupted validator checkpoints completed, failed, and not-run evidence without validating the source", async () => {
+  const root = await project();
+  try {
+    await writeFile(join(root, "tsconfig.json"), "{}\n");
+    await writeFile(join(root, ".eslintrc"), "{}\n");
+    const ctx = context();
+    ctx.id = "interrupted-validation-test";
+    const action = createProjectValidationAction({
+      compiler: { run: async () => ({ exitCode: 0 }) },
+      linter: { run: async () => { throw new Error("eslint timed out: API_TOKEN=timeout-secret"); } },
+    }, { requiredChecks: ["compile", "lint", "tests"], minimumChecks: 3 });
+    await assert.rejects(async () => { await invokeAction(action, { repositoryPath: root }, ctx); }, /eslint timed out/u);
+
+    const rawEvidence = ctx.metadata.get(PROJECT_VALIDATION_EVIDENCE);
+    assert.ok(Array.isArray(rawEvidence));
+    const evidence = rawEvidence as ProjectValidationEvidence[];
+    const attempt = evidence.at(-1)!;
+    assert.equal(attempt.outcome, "incomplete");
+    assert.equal(attempt.scope, "repository");
+    assert.ok(attempt.sourceFingerprint);
+    assert.deepEqual(attempt.policy, { requiredChecks: ["compile", "lint", "tests"], minimumChecks: 3 });
+    const checkEvidence = attempt.checkEvidence ?? [];
+    assert.deepEqual(checkEvidence.map(({ check, status }) => [check, status]), [
+      ["compile", "passed"],
+      ["lint", "failed"],
+      ["tests", "not-run"],
+      ["security", "not-run"],
+      ["container", "not-run"],
+      ["lighthouse", "not-run"],
+    ]);
+    assert.ok(checkEvidence.every((check) => check.sourceFingerprint === attempt.sourceFingerprint));
+    assert.ok(checkEvidence.every((check) => check.scope === "repository"));
+    assert.equal(attempt.checks[0]?.tool, "tsc");
+    assert.match(attempt.checks[1]!.summary, /API_TOKEN=\[REDACTED\]/u);
+    assert.equal(ctx.metadata.has(PROJECT_VALIDATION_RESULTS), false);
+    assert.equal(ctx.metadata.has(VALIDATED_SOURCE), false);
+    assert.equal(invokeCheck(projectValidationsPassedCheck, { repositoryPath: root }, ctx), "Project validation did not produce results.");
+
+    const stored = JSON.parse(await readFile(join(testRunsDirectory, `${ctx.id}.json`), "utf8"));
+    assert.deepEqual(stored.metadata.projectValidationEvidence.at(-1), attempt);
+    assert.ok(!JSON.stringify(stored).includes("timeout-secret"));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("configured Lighthouse results are retained in bounded validation evidence", async () => {
+  const root = await project();
+  try {
+    await writeFile(join(root, ".software-factory.json"), JSON.stringify({ lighthouse: { url: "https://example.test" } }));
+    const ctx = context();
+    ctx.id = "lighthouse-validation-evidence-test";
+    await invokeAction(createProjectValidationAction({
+      lighthouse: {
+        run: async () => ({
+          exitCode: 0,
+          stdout: JSON.stringify({
+            categories: { accessibility: { score: 1 }, performance: { score: 1 }, seo: { score: 1 }, "best-practices": { score: 1 } },
+            audits: {},
+          }),
+        }),
+      },
+    }, { requiredChecks: ["lighthouse"], minimumChecks: 1 }), { repositoryPath: root }, ctx);
+    const rawEvidence = ctx.metadata.get(PROJECT_VALIDATION_EVIDENCE);
+    assert.ok(Array.isArray(rawEvidence));
+    const evidence = rawEvidence as ProjectValidationEvidence[];
+    const checkEvidence = evidence[0]!.checkEvidence ?? [];
+    const lighthouse = checkEvidence.find((check) => check.check === "lighthouse");
+    assert.deepEqual(lighthouse, {
+      check: "lighthouse",
+      status: "passed",
+      sourceFingerprint: evidence[0]!.sourceFingerprint,
+      scope: "repository",
+      tool: "lighthouse",
+      summary: "Lighthouse audit completed: accessibility 100, performance 100, seo 100, best-practices 100",
+    });
+    assert.deepEqual(evidence[0]!.checks.find((check) => check.tool === "lighthouse"), {
+      tool: "lighthouse",
+      passed: true,
+      summary: "Lighthouse audit completed: accessibility 100, performance 100, seo 100, best-practices 100",
+    });
+    const stored = JSON.parse(await readFile(join(testRunsDirectory, `${ctx.id}.json`), "utf8"));
+    assert.deepEqual(stored.metadata.projectValidationEvidence[0], evidence[0]);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

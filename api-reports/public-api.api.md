@@ -1319,6 +1319,9 @@ declare namespace api_integrations_project_validation_21406abf {
         checkProjectValidations,
         ProjectValidationCheck,
         ProjectValidationPolicy,
+        ProjectValidationCheckStatus,
+        ProjectValidationCheckEvidence,
+        ProjectValidationProgress,
         ProjectValidationResults,
         ProjectValidationRuntime,
         ProjectValidationReviewSources
@@ -3374,8 +3377,10 @@ const contextSchema_12: z.ZodObject<{
         attempt: z.ZodNumber;
         sourceFingerprint: z.ZodString;
         sourceStable: z.ZodBoolean;
+        scope: z.ZodOptional<z.ZodString>;
         outcome: z.ZodEnum<{
             "checks-run": "checks-run";
+            incomplete: "incomplete";
             "no-checks": "no-checks";
         }>;
         checksRun: z.ZodArray<z.ZodEnum<{
@@ -3395,12 +3400,33 @@ const contextSchema_12: z.ZodObject<{
                 security: "security";
                 tests: "tests";
             }>>>>;
+            minimumChecks: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>;
         checks: z.ZodArray<z.ZodObject<{
             tool: z.ZodString;
             passed: z.ZodBoolean;
             summary: z.ZodString;
         }, z.core.$strip>>;
+        checkEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            check: z.ZodEnum<{
+                compile: "compile";
+                container: "container";
+                lighthouse: "lighthouse";
+                lint: "lint";
+                security: "security";
+                tests: "tests";
+            }>;
+            status: z.ZodEnum<{
+                failed: "failed";
+                "not-configured": "not-configured";
+                "not-run": "not-run";
+                passed: "passed";
+            }>;
+            sourceFingerprint: z.ZodString;
+            scope: z.ZodString;
+            tool: z.ZodOptional<z.ZodString>;
+            summary: z.ZodString;
+        }, z.core.$strip>>>;
     }, z.core.$strip>>>;
 }, z.core.$strip>;
 
@@ -6954,11 +6980,24 @@ type ProjectPath_3 = {
 type ProjectValidationCheck = "compile" | "lint" | "tests" | "security" | "container" | "lighthouse";
 
 // @public (undocumented)
+type ProjectValidationCheckEvidence = {
+    check: ProjectValidationCheck;
+    status: ProjectValidationCheckStatus;
+    sourceFingerprint: string;
+    scope: string;
+    tool?: string;
+    summary: string;
+};
+
+// @public (undocumented)
+type ProjectValidationCheckStatus = "passed" | "failed" | "not-run" | "not-configured";
+
+// @public (undocumented)
 type ProjectValidationEvidence = {
     attempt: number;
     sourceFingerprint: string;
     sourceStable: boolean;
-    outcome: ProjectValidationResults["outcome"];
+    outcome: ProjectValidationResults["outcome"] | "incomplete";
     checksRun: ProjectValidationCheck[];
     policy: ProjectValidationPolicy;
     checks: {
@@ -6966,12 +7005,24 @@ type ProjectValidationEvidence = {
         passed: boolean;
         summary: string;
     }[];
+    scope?: "repository";
+    checkEvidence?: ProjectValidationCheckEvidence[];
 };
 
 // @public (undocumented)
 type ProjectValidationPolicy = {
     requiredChecks?: readonly ProjectValidationCheck[];
     minimumChecks?: number;
+};
+
+// @public (undocumented)
+type ProjectValidationProgress = {
+    outcome: "checks-run" | "no-checks" | "incomplete";
+    checksRun: ProjectValidationCheck[];
+    checkEvidence: ProjectValidationCheckEvidence[];
+    policy: ProjectValidationPolicy;
+    sourceFingerprint: string;
+    sourceStable: boolean;
 };
 
 // @public (undocumented)
@@ -7006,6 +7057,7 @@ type ProjectValidationRuntime = {
     security?: SecurityScannerRuntime;
     container?: ContainerRuntime;
     lighthouse?: LighthouseRuntime;
+    onProgress?: (progress: ProjectValidationProgress) => void | Promise<void>;
 };
 
 // @public (undocumented)
@@ -8609,7 +8661,7 @@ function validateWorkflow<T extends object>(workflow: Workflow<T>): void;
 
 // @public (undocumented)
 const validationContextSchema: z.ZodObject<{
-    projectValidationResults: z.ZodObject<{
+    projectValidationResults: z.ZodOptional<z.ZodObject<{
         compile: z.ZodOptional<z.ZodObject<{
             compiler: z.ZodEnum<{
                 gradle: "gradle";
@@ -8691,7 +8743,7 @@ const validationContextSchema: z.ZodObject<{
         }, z.core.$strip>;
         sourceFingerprint: z.ZodString;
         sourceStable: z.ZodBoolean;
-    }, z.core.$strip>;
+    }, z.core.$strip>>;
     qualityReviewSourceFingerprint: z.ZodOptional<z.ZodString>;
     requestReviewSourceFingerprint: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;

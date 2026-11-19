@@ -80,6 +80,7 @@ const VALIDATION_TOOLS = new Set([
 	"osv-scanner",
 	"docker",
 	"podman",
+	"lighthouse",
 ]);
 const VALIDATION_CHECK_TYPES: Record<string, true> = {
 	compile: true,
@@ -100,9 +101,7 @@ function safeValidationEvidence(value: unknown): unknown[] | undefined {
 			Number(evidence.attempt) < 1 ||
 			typeof evidence.sourceStable !== "boolean" ||
 			typeof evidence.sourceFingerprint !== "string" ||
-			!/^(?:[a-f0-9]{40}|[a-f0-9]{64}):(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(
-				evidence.sourceFingerprint,
-			) ||
+			!/^(?:[a-f0-9]{40}|[a-f0-9]{64}):(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(evidence.sourceFingerprint) ||
 			!Array.isArray(evidence.checks)
 		)
 			return [];
@@ -116,54 +115,86 @@ function safeValidationEvidence(value: unknown): unknown[] | undefined {
 				typeof item.summary !== "string"
 			)
 				return [];
-			return [
-				{
-					tool: item.tool,
-					passed: item.passed,
-					summary: sanitizeDiagnosticText(item.summary, 500),
-				},
-			];
+			return [{
+				tool: item.tool,
+				passed: item.passed,
+				summary: sanitizeDiagnosticText(item.summary, 500),
+			}];
 		});
-		const checksRun = Array.isArray(evidence.checksRun)
-			? evidence.checksRun
-					.slice(0, 20)
-					.filter(
-						(check): check is string =>
-							typeof check === "string" &&
-							VALIDATION_CHECK_TYPES[check] === true,
+		const checkEvidence = Array.isArray(evidence.checkEvidence)
+			? evidence.checkEvidence.slice(0, 20).flatMap((check) => {
+					if (!check || typeof check !== "object") return [];
+					const item = check as Record<string, unknown>;
+					if (
+						typeof item.check !== "string" ||
+						VALIDATION_CHECK_TYPES[item.check] !== true ||
+						typeof item.status !== "string" ||
+						!["passed", "failed", "not-run", "not-configured"].includes(item.status) ||
+						typeof item.sourceFingerprint !== "string" ||
+						item.sourceFingerprint !== evidence.sourceFingerprint ||
+						typeof item.scope !== "string" ||
+						item.scope.length > 200 ||
+						(item.tool !== undefined && (typeof item.tool !== "string" || !VALIDATION_TOOLS.has(item.tool))) ||
+						typeof item.summary !== "string"
 					)
+						return [];
+					return [{
+						check: item.check,
+						status: item.status,
+						sourceFingerprint: item.sourceFingerprint,
+						scope: item.scope,
+						...(typeof item.tool === "string" ? { tool: item.tool } : {}),
+						summary: sanitizeDiagnosticText(item.summary, 500),
+					}];
+			  })
+			: undefined;
+		const checksRun = Array.isArray(evidence.checksRun)
+			? evidence.checksRun.slice(0, 20).filter((check): check is string =>
+					typeof check === "string" && VALIDATION_CHECK_TYPES[check] === true,
+			  )
 			: [];
 		const outcome =
-			checksRun.length || checks.length ? "checks-run" : "no-checks";
+			evidence.outcome === "incomplete" || evidence.outcome === "no-checks" || evidence.outcome === "checks-run"
+				? evidence.outcome
+				: checksRun.length || checks.length ? "checks-run" : "no-checks";
 		const policyInput =
 			evidence.policy && typeof evidence.policy === "object"
 				? (evidence.policy as Record<string, unknown>)
 				: {};
 		const requiredChecks = Array.isArray(policyInput.requiredChecks)
-			? policyInput.requiredChecks.filter(
-					(check): check is string =>
-						typeof check === "string" && VALIDATION_CHECK_TYPES[check] === true,
-				)
+			? policyInput.requiredChecks.filter((check): check is string =>
+					typeof check === "string" && VALIDATION_CHECK_TYPES[check] === true,
+			  )
 			: [];
 		const policy = {
 			requiredChecks: [...new Set(requiredChecks)],
-			...(Number.isInteger(policyInput.minimumChecks) &&
-			Number(policyInput.minimumChecks) > 0
+			...(Number.isInteger(policyInput.minimumChecks) && Number(policyInput.minimumChecks) > 0
 				? { minimumChecks: Number(policyInput.minimumChecks) }
 				: {}),
 		};
-		return [
-			{
-				attempt: evidence.attempt,
-				sourceFingerprint: evidence.sourceFingerprint,
-				sourceStable: evidence.sourceStable,
-				outcome,
-				checksRun,
-				policy,
-				checks,
-			},
-		];
+		return [{
+			attempt: evidence.attempt,
+			sourceFingerprint: evidence.sourceFingerprint,
+			sourceStable: evidence.sourceStable,
+			...(evidence.scope === "repository" ? { scope: "repository" } : {}),
+			outcome,
+			checksRun,
+			policy,
+			checks,
+			...(checkEvidence ? { checkEvidence } : {}),
+		}];
 	});
+}
+
+function inferValidationCheck(tool: unknown): string | undefined {
+	if (typeof tool !== "string") return undefined;
+	if (["tsc", "javac", "gradle"].includes(tool)) return "compile";
+	if (["eslint", "biome", "ktlint", "prettier"].includes(tool)) return "lint";
+	if (["jest", "node", "junit"].includes(tool)) return "tests";
+	if (tool === "osv-scanner") return "security";
+	if (tool === "docker" || tool === "podman") return "container";
+	if (tool === "lighthouse") return "lighthouse";
+	return undefined;
 }
 
 function safeReviewOutcomes(value: unknown): unknown[] | undefined {

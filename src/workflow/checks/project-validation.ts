@@ -42,7 +42,7 @@ const validationContextSchema = z.object({
     }).describe("Policy used to assess validation results."),
     sourceFingerprint: z.string().describe("Fingerprint of the source tree that was validated."),
     sourceStable: z.boolean().describe("Whether the source remained stable during validation."),
-  }).describe("Results produced by the project-validation action."),
+  }).optional().describe("Results produced by the project-validation action, absent after an interrupted run."),
   [QUALITY_REVIEW_SOURCE]: z.string().optional().describe("Source fingerprint approved by the quality reviewer."),
   [REQUEST_REVIEW_SOURCE]: z.string().optional().describe("Source fingerprint approved by the request-compliance reviewer."),
 }).describe("Workflow context with validation results and review source snapshots.");

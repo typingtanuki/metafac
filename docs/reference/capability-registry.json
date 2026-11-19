@@ -971,8 +971,29 @@
             "enum": [
               "jest",
               "node",
-              "junit"
+              "junit",
+              "vitest",
+              "playwright"
             ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "unit",
+              "browser",
+              "end-to-end"
+            ]
+          },
+          "projects": {
+            "type": "array",
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
           },
           "timeoutMs": {
             "type": "integer",
@@ -995,7 +1016,17 @@
             "enum": [
               "jest",
               "node",
-              "junit"
+              "junit",
+              "vitest",
+              "playwright"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "unit",
+              "browser",
+              "end-to-end"
             ]
           },
           "passed": {
@@ -1022,6 +1053,7 @@
         },
         "required": [
           "framework",
+          "scope",
           "passed",
           "exitCode",
           "summary"
@@ -1030,7 +1062,7 @@
       }
     },
     "runProjectValidations": {
-      "description": "Run detected project checks plus configured optional security, container, or Lighthouse checks.",
+      "description": "Run detected project checks under an optional caller-selected coverage policy.",
       "effect": "local-execution",
       "credentials": [],
       "input": {
@@ -1042,6 +1074,31 @@
             "minLength": 1,
             "pattern": "\\S",
             "description": "Path to the local project or repository."
+          },
+          "policy": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "requiredChecks": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "compile",
+                    "lint",
+                    "tests",
+                    "security",
+                    "container",
+                    "lighthouse"
+                  ]
+                }
+              },
+              "minimumChecks": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
           }
         },
         "required": [
@@ -1073,7 +1130,7 @@
               },
               "summary": {
                 "type": "string",
-                "description": "Compiler result summary."
+                "description": "Bounded compiler result summary."
               },
               "outputFile": {
                 "type": "string",
@@ -1150,7 +1207,17 @@
                 "enum": [
                   "jest",
                   "node",
-                  "junit"
+                  "junit",
+                  "vitest",
+                  "playwright"
+                ]
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "unit",
+                  "browser",
+                  "end-to-end"
                 ]
               },
               "passed": {
@@ -1161,7 +1228,7 @@
               },
               "summary": {
                 "type": "string",
-                "description": "Test result summary."
+                "description": "Bounded test result summary."
               },
               "outputFile": {
                 "type": "string",
@@ -1177,6 +1244,7 @@
             },
             "required": [
               "framework",
+              "scope",
               "passed",
               "exitCode",
               "summary"
@@ -1292,6 +1360,55 @@
             ],
             "additionalProperties": false
           },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "checks-run",
+              "no-checks"
+            ]
+          },
+          "checksRun": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "compile",
+                "lint",
+                "tests",
+                "security",
+                "container",
+                "lighthouse"
+              ]
+            }
+          },
+          "policy": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "requiredChecks": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "compile",
+                    "lint",
+                    "tests",
+                    "security",
+                    "container",
+                    "lighthouse"
+                  ]
+                }
+              },
+              "minimumChecks": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "requiredChecks"
+            ]
+          },
           "sourceFingerprint": {
             "type": "string",
             "minLength": 1,
@@ -1303,6 +1420,9 @@
           }
         },
         "required": [
+          "outcome",
+          "checksRun",
+          "policy",
           "sourceFingerprint",
           "sourceStable"
         ],

@@ -129,3 +129,4 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 
 - Added one project-owned gate definition for fast local checks and the full cross-platform CI pipeline, with explicit pass, fail, and not-run status output.
 - Expanded typechecking to caller-facing examples, evaluation code, and check scripts; fixed the documented workflow start field and added a packaged, checked Node package-manager sample.
+- Aligned validation tool schemas and offline fixtures with actual test scopes, caller-selected coverage policy, executed-check evidence, and explicit `no-checks` outcomes.

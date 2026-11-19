@@ -7,6 +7,8 @@ export type JsonSchema = {
   required?: string[];
   additionalProperties?: boolean;
   items?: JsonSchema;
+  maxItems?: number;
+  uniqueItems?: boolean;
   enum?: readonly (string | number | boolean | null)[];
   minimum?: number;
   maximum?: number;
@@ -41,6 +43,18 @@ const passedResult = (properties: Record<string, JsonSchema>, required: string[]
   additionalProperties: false,
 });
 const stringResult = (description: string): JsonSchema => ({ type: "string", description });
+const testFrameworkSchema: JsonSchema = { type: "string", enum: ["jest", "node", "junit", "vitest", "playwright"] };
+const testScopeSchema: JsonSchema = { type: "string", enum: ["unit", "browser", "end-to-end"] };
+const projectValidationCheckSchema: JsonSchema = { type: "string", enum: ["compile", "lint", "tests", "security", "container", "lighthouse"] };
+const projectValidationPolicySchema = schema({
+  type: "object",
+  properties: {
+    requiredChecks: { type: "array", items: projectValidationCheckSchema },
+    minimumChecks: { type: "integer", minimum: 1 },
+  },
+  additionalProperties: false,
+});
+const normalizedProjectValidationPolicySchema: JsonSchema = { ...projectValidationPolicySchema, required: ["requiredChecks"] };
 
 /**
  * JSON Schema contracts for operations suitable for an LLM tool boundary.
@@ -85,35 +99,57 @@ export const agentToolContracts = {
     credentials: [],
     input: schema({
       type: "object",
-      properties: { projectPath, framework: { type: "string", enum: ["jest", "node", "junit"] }, ...optionalTimeout },
+      properties: {
+        projectPath,
+        framework: testFrameworkSchema,
+        scope: testScopeSchema,
+        projects: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+        },
+        ...optionalTimeout,
+      },
       required: ["projectPath"], additionalProperties: false,
     }),
     result: passedResult({
-      framework: { type: "string", enum: ["jest", "node", "junit"] },
+      framework: testFrameworkSchema,
+      scope: testScopeSchema,
       passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Bounded test result summary."),
       ...commandOutputProperties,
-    }, ["framework", "passed", "exitCode", "summary"]),
+    }, ["framework", "scope", "passed", "exitCode", "summary"]),
   },
   runProjectValidations: {
-    description: "Run detected project checks plus configured optional security, container, or Lighthouse checks.",
+    description: "Run detected project checks under an optional caller-selected coverage policy.",
     effect: "local-execution",
     credentials: [],
     input: schema({
-      type: "object", properties: { repositoryPath: projectPath }, required: ["repositoryPath"], additionalProperties: false,
+      type: "object",
+      properties: {
+        repositoryPath: projectPath,
+        policy: projectValidationPolicySchema,
+      },
+      required: ["repositoryPath"],
+      additionalProperties: false,
     }),
     result: schema({
       type: "object",
       properties: {
-        compile: passedResult({ compiler: { type: "string", enum: ["tsc", "javac", "gradle"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Compiler result summary."), ...commandOutputProperties }, ["compiler", "passed", "exitCode", "summary"]),
+        compile: passedResult({ compiler: { type: "string", enum: ["tsc", "javac", "gradle"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Bounded compiler result summary."), ...commandOutputProperties }, ["compiler", "passed", "exitCode", "summary"]),
         lint: { type: "array", items: passedResult({ tool: { type: "string", enum: ["eslint", "biome", "ktlint", "prettier"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Linter result summary."), ...commandOutputProperties }, ["tool", "passed", "exitCode", "summary"]) },
-        tests: passedResult({ framework: { type: "string", enum: ["jest", "node", "junit"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Test result summary."), ...commandOutputProperties }, ["framework", "passed", "exitCode", "summary"]),
+        tests: passedResult({ framework: testFrameworkSchema, scope: testScopeSchema, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Bounded test result summary."), ...commandOutputProperties }, ["framework", "scope", "passed", "exitCode", "summary"]),
         security: passedResult({ tool: { type: "string", enum: ["osv-scanner"] }, policy: { type: "string", enum: ["blocking", "advisory"] }, passed: { type: "boolean" }, vulnerabilityCount: { type: "integer", minimum: 0 }, affectedPackageCount: { type: "integer", minimum: 0 }, summary: stringResult("Security scan summary.") }, ["tool", "policy", "passed", "vulnerabilityCount", "affectedPackageCount", "summary"]),
         container: passedResult({ provider: { type: "string", enum: ["docker", "podman"] }, passed: { type: "boolean" }, exitCode: { type: "integer" }, summary: stringResult("Container check summary."), ...commandOutputProperties }, ["provider", "passed", "exitCode", "summary"]),
         lighthouse: passedResult({ tool: { type: "string", enum: ["lighthouse"] }, passed: { type: "boolean" }, summary: stringResult("Lighthouse result summary.") }, ["tool", "passed", "summary"]),
+        outcome: { type: "string", enum: ["checks-run", "no-checks"] },
+        checksRun: { type: "array", items: projectValidationCheckSchema },
+        policy: normalizedProjectValidationPolicySchema,
         sourceFingerprint: nonEmptyString("Fingerprint of the source checked."),
         sourceStable: { type: "boolean" },
       },
-      required: ["sourceFingerprint", "sourceStable"], additionalProperties: false,
+      required: ["outcome", "checksRun", "policy", "sourceFingerprint", "sourceStable"],
+      additionalProperties: false,
     }),
   },
   getDiskUsage: {

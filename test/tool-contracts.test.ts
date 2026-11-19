@@ -67,18 +67,63 @@ test("agent tool result schemas reject malformed operation results", () => {
   }), []);
 });
 
-test("project validation result schema checks the per-tool result shapes", () => {
+test("project validation result schema preserves executed checks and caller policy", () => {
+  assert.deepEqual(validateAgentToolValue("runProjectValidations", "input", {
+    repositoryPath: "/workspace/project",
+    policy: { requiredChecks: ["compile", "tests"], minimumChecks: 2 },
+  }), []);
   assert.deepEqual(validateAgentToolValue("runProjectValidations", "result", {
+    outcome: "checks-run",
+    checksRun: ["compile", "tests"],
+    policy: { requiredChecks: ["compile", "tests"], minimumChecks: 2 },
     sourceFingerprint: "head:tree",
     sourceStable: true,
     compile: { compiler: "tsc", passed: true, exitCode: 0, summary: "tsc build passed", outputFile: "/tmp/compile.log", lineCount: 2 },
-    lint: [{ tool: "eslint", passed: false, exitCode: 1, summary: "eslint reported issues", outputFile: "/tmp/lint.log", lineCount: 5 }],
+    tests: { framework: "playwright", scope: "end-to-end", passed: true, exitCode: 0, summary: "browser tests passed" },
+  }), []);
+  assert.deepEqual(validateAgentToolValue("runProjectValidations", "result", {
+    outcome: "no-checks",
+    checksRun: [],
+    policy: { requiredChecks: [] },
+    sourceFingerprint: "head:tree",
+    sourceStable: true,
   }), []);
   assert.ok(validateAgentToolValue("runProjectValidations", "result", {
+    outcome: "no-checks",
+    policy: { requiredChecks: [] },
+    sourceFingerprint: "head:tree",
+    sourceStable: true,
+  }).some((error) => error.includes("$.checksRun is required")));
+  assert.ok(validateAgentToolValue("runProjectValidations", "result", {
+    outcome: "checks-run",
+    checksRun: ["compile"],
+    policy: { requiredChecks: [] },
     sourceFingerprint: "head:tree",
     sourceStable: true,
     compile: { compiler: "tsc", passed: true, exitCode: 0 },
   }).some((error) => error.includes("$.compile.summary is required")));
+});
+
+test("standalone unit-test contract includes supported scope and project selectors", () => {
+  assert.deepEqual(validateAgentToolValue("runUnitTests", "input", {
+    projectPath: "/workspace/project",
+    framework: "playwright",
+    scope: "end-to-end",
+    projects: ["chromium"],
+  }), []);
+  assert.deepEqual(validateAgentToolValue("runUnitTests", "result", {
+    framework: "playwright",
+    scope: "end-to-end",
+    passed: true,
+    exitCode: 0,
+    summary: "browser tests passed",
+  }), []);
+  assert.ok(validateAgentToolValue("runUnitTests", "result", {
+    framework: "playwright",
+    passed: true,
+    exitCode: 0,
+    summary: "browser tests passed",
+  }).some((error) => error.includes("$.scope is required")));
 });
 
 test("remote command contracts reject empty commands and preserve the remote-write boundary", () => {

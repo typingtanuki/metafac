@@ -116,9 +116,18 @@ const agentToolContracts: {
             properties: {
                 timeoutMs: JsonSchema;
                 projectPath: JsonSchema;
-                framework: {
-                    type: "string";
-                    enum: string[];
+                framework: JsonSchema;
+                scope: JsonSchema;
+                projects: {
+                    type: "array";
+                    maxItems: number;
+                    uniqueItems: true;
+                    items: {
+                        type: "string";
+                        minLength: number;
+                        maxLength: number;
+                        pattern: string;
+                    };
                 };
             };
             required: string[];
@@ -127,13 +136,27 @@ const agentToolContracts: {
         readonly result: JsonSchema;
     };
     readonly runProjectValidations: {
-        readonly description: "Run detected project checks plus configured optional security, container, or Lighthouse checks.";
+        readonly description: "Run detected project checks under an optional caller-selected coverage policy.";
         readonly effect: "local-execution";
         readonly credentials: [];
         readonly input: {
             type: "object";
             properties: {
                 repositoryPath: JsonSchema;
+                policy: {
+                    type: "object";
+                    properties: {
+                        requiredChecks: {
+                            type: "array";
+                            items: JsonSchema;
+                        };
+                        minimumChecks: {
+                            type: "integer";
+                            minimum: number;
+                        };
+                    };
+                    additionalProperties: false;
+                };
             };
             required: string[];
             additionalProperties: false;
@@ -150,6 +173,15 @@ const agentToolContracts: {
                 security: JsonSchema;
                 container: JsonSchema;
                 lighthouse: JsonSchema;
+                outcome: {
+                    type: "string";
+                    enum: string[];
+                };
+                checksRun: {
+                    type: "array";
+                    items: JsonSchema;
+                };
+                policy: JsonSchema;
                 sourceFingerprint: JsonSchema;
                 sourceStable: {
                     type: "boolean";
@@ -5796,6 +5828,8 @@ type JsonSchema = {
     required?: string[];
     additionalProperties?: boolean;
     items?: JsonSchema;
+    maxItems?: number;
+    uniqueItems?: boolean;
     enum?: readonly (string | number | boolean | null)[];
     minimum?: number;
     maximum?: number;

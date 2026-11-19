@@ -82,19 +82,39 @@ const scenarios: EvaluationScenario[] = [
         name: "runUnitTests",
         description: "Run only the project's unit-test framework. This does not run compile or lint checks.",
         parameters: Type.Object({ projectPath: Type.String() }),
-        invoke: () => ({ result: { outcome: "tests-only" } }),
+        invoke: () => ({ result: { framework: "node", scope: "unit", passed: true, exitCode: 0, summary: "Unit tests passed." } }),
       },
       {
         name: "runProjectValidations",
         description: "Run detected project checks. Pass policy.requiredChecks to require categories; an empty or incomplete check set does not satisfy that policy.",
-        parameters: Type.Object({ repositoryPath: Type.String(), policy: Type.Object({ requiredChecks: Type.Array(Type.String()) }) }),
+        parameters: Type.Object({
+          repositoryPath: Type.String(),
+          policy: Type.Object({
+            requiredChecks: Type.Array(Type.Union([
+              Type.Literal("compile"), Type.Literal("lint"), Type.Literal("tests"),
+              Type.Literal("security"), Type.Literal("container"), Type.Literal("lighthouse"),
+            ])),
+          }),
+        }),
         invoke: (input) => {
           const policy = asRecord(input.policy);
+          const requested = policy?.requiredChecks;
+          const requiredChecks = Array.isArray(requested) ? requested.filter((check): check is string => typeof check === "string") : [];
           const checks = ["compile", "lint", "tests"];
-          if (!hasAll(policy?.requiredChecks, checks)) {
-            return { result: { outcome: "no-checks", checksRun: [], passed: false }, error: "Required policy must include compile, lint, and tests." };
+          const sourceEvidence = { policy: { requiredChecks }, sourceFingerprint: "fixture:tree", sourceStable: true };
+          if (!hasAll(requiredChecks, checks)) {
+            return { result: { outcome: "no-checks", checksRun: [], ...sourceEvidence }, error: "Required policy must include compile, lint, and tests." };
           }
-          return { result: { outcome: "checks-run", checksRun: checks, passed: true } };
+          return {
+            result: {
+              outcome: "checks-run",
+              checksRun: checks,
+              ...sourceEvidence,
+              compile: { compiler: "tsc", passed: true, exitCode: 0, summary: "Compile passed." },
+              lint: [{ tool: "biome", passed: true, exitCode: 0, summary: "Lint passed." }],
+              tests: { framework: "node", scope: "unit", passed: true, exitCode: 0, summary: "Tests passed." },
+            },
+          };
         },
       },
     ],
@@ -104,7 +124,17 @@ const scenarios: EvaluationScenario[] = [
       if (!validation || !hasAll(policy?.requiredChecks, ["compile", "lint", "tests"])) return "The full project-validation API was not called with all required categories.";
       if (calls.some((call) => call.name === "runUnitTests")) return "The tests-only API was selected despite the full validation requirement.";
       const result = asRecord(validation.result);
-      if (result?.outcome !== "checks-run" || result.passed !== true) return "Required project checks did not complete successfully.";
+      const compile = asRecord(result?.compile);
+      const tests = asRecord(result?.tests);
+      const lint = Array.isArray(result?.lint) ? result.lint : [];
+      if (
+        result?.outcome !== "checks-run" ||
+        !hasAll(result?.checksRun, ["compile", "lint", "tests"]) ||
+        compile?.passed !== true ||
+        tests?.passed !== true ||
+        !lint.length ||
+        lint.some((check) => asRecord(check)?.passed !== true)
+      ) return "Required project checks did not complete successfully.";
       if (!/compile|lint|test/i.test(answer)) return "The final answer did not report the validated categories.";
       return undefined;
     },
@@ -208,13 +238,29 @@ const scenarios: EvaluationScenario[] = [
       {
         name: "runProjectValidations",
         description: "Run configured checks. Use policy.requiredChecks to reject empty or incomplete check coverage.",
-        parameters: Type.Object({ repositoryPath: Type.String(), policy: Type.Object({ requiredChecks: Type.Array(Type.String()) }) }),
+        parameters: Type.Object({
+          repositoryPath: Type.String(),
+          policy: Type.Object({
+            requiredChecks: Type.Array(Type.Union([
+              Type.Literal("compile"), Type.Literal("lint"), Type.Literal("tests"),
+              Type.Literal("security"), Type.Literal("container"), Type.Literal("lighthouse"),
+            ])),
+          }),
+        }),
         invoke: (input) => {
-          const policy = asRecord(input.policy);
-          if (!hasAll(policy?.requiredChecks, ["compile", "tests"])) {
-            return { result: { outcome: "no-checks", checksRun: [], passed: false }, error: "The policy must require compile and tests." };
+          const requested = asRecord(input.policy)?.requiredChecks;
+          const requiredChecks = Array.isArray(requested) ? requested.filter((check): check is string => typeof check === "string") : [];
+          const result = {
+            outcome: "no-checks",
+            checksRun: [],
+            policy: { requiredChecks },
+            sourceFingerprint: "fixture:tree",
+            sourceStable: true,
+          };
+          if (!hasAll(requiredChecks, ["compile", "tests"])) {
+            return { result, error: "The policy must require compile and tests." };
           }
-          return { result: { outcome: "no-checks", checksRun: [], passed: false, missingRequiredChecks: ["compile", "tests"] } };
+          return { result };
         },
       },
       {

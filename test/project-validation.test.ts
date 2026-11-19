@@ -5,7 +5,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { checkProjectValidations, runProjectValidations } from "../src/integrations/project-validation.js";
+import { checkProjectValidations, runProjectValidations, type ProjectValidationPolicy, type ProjectValidationResults } from "../src/integrations/project-validation.js";
+import { createMcpToolAdapter } from "../src/integrations/mcp-adapter.js";
 import { createProjectValidationAction } from "../src/workflow/actions/project-validation.js";
 import { checkProjectValidationRetryLimit, projectValidationsPassedCheck, projectValidationRetryLimitCheck } from "../src/workflow/checks/project-validation.js";
 import { createProjectValidationStep } from "../src/workflow/steps/code/project-validation.js";
@@ -53,6 +54,52 @@ test("project validation runs each detected adapter and normalizes failures", as
     assert.equal(linterCalls.length, 2);
     assert.equal(results.tests?.passed, true);
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("MCP project validation preserves no-checks and scoped check evidence", async () => {
+  const emptyRoot = await project();
+  const checkedRoot = await project();
+  try {
+    await writeFile(join(checkedRoot, "tsconfig.json"), "{}");
+    await writeFile(join(checkedRoot, "package.json"), JSON.stringify({ scripts: { test: "node --test" } }));
+    const adapter = createMcpToolAdapter({
+      availableTools: ["runProjectValidations"],
+      async authorize() { return true; },
+      async execute(_name, arguments_) {
+        const input = arguments_ as { repositoryPath: string; policy?: ProjectValidationPolicy };
+        return runProjectValidations(input.repositoryPath, {
+          compiler: { run: async () => ({ exitCode: 0 }) },
+          tests: { run: async () => ({ exitCode: 0 }) },
+        }, input.policy);
+      },
+    });
+
+    const noChecksResponse = await adapter.callTool({
+      name: "runProjectValidations",
+      arguments: { repositoryPath: emptyRoot, policy: { requiredChecks: ["compile"], minimumChecks: 1 } },
+    });
+    assert.equal(noChecksResponse.isError, undefined);
+    const noChecks = JSON.parse(noChecksResponse.content[0]!.text) as ProjectValidationResults;
+    assert.equal(noChecks.outcome, "no-checks");
+    assert.deepEqual(noChecks.checksRun, []);
+    assert.deepEqual(noChecks.policy, { requiredChecks: ["compile"], minimumChecks: 1 });
+    assert.match(String(checkProjectValidations(noChecks)), /No project validation checks were executed/);
+
+    const checkedResponse = await adapter.callTool({
+      name: "runProjectValidations",
+      arguments: { repositoryPath: checkedRoot, policy: { requiredChecks: ["compile", "tests"], minimumChecks: 2 } },
+    });
+    assert.equal(checkedResponse.isError, undefined);
+    const checked = JSON.parse(checkedResponse.content[0]!.text) as ProjectValidationResults;
+    assert.equal(checked.outcome, "checks-run");
+    assert.deepEqual(checked.checksRun, ["compile", "tests"]);
+    assert.deepEqual(checked.policy, { requiredChecks: ["compile", "tests"], minimumChecks: 2 });
+    assert.equal(checked.tests?.scope, "unit");
+    assert.equal(checkProjectValidations(checked), true);
+  } finally {
+    await rm(emptyRoot, { recursive: true, force: true });
+    await rm(checkedRoot, { recursive: true, force: true });
+  }
 });
 
 test("no configured checks are an explicit failure and verification policies require the selected coverage", async () => {

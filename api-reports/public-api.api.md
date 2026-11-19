@@ -6321,8 +6321,9 @@ type McpToolAdapter = {
 
 // @public (undocumented)
 type McpToolAdapterOptions = {
+    availableTools: readonly AgentToolName[];
     authorize: (request: McpToolAuthorization) => Promise<boolean>;
-    execute: (name: string, arguments_: unknown) => Promise<unknown>;
+    execute: (name: AgentToolName, arguments_: unknown) => Promise<unknown>;
 };
 
 // @public (undocumented)

@@ -1,5 +1,5 @@
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { agentToolContracts, type ToolOperationContract } from "./tool-contracts.js";
+import { agentToolContracts, type AgentToolName, type ToolOperationContract } from "./tool-contracts.js";
 
 export type McpToolDefinition = {
   name: string;
@@ -18,37 +18,51 @@ export type McpToolAdapter = {
   callTool(request: McpToolCall): Promise<{ content: { type: "text"; text: string }[]; isError?: boolean }>;
 };
 export type McpToolAdapterOptions = {
+  availableTools: readonly AgentToolName[];
   authorize: (request: McpToolAuthorization) => Promise<boolean>;
-  execute: (name: string, arguments_: unknown) => Promise<unknown>;
+  execute: (name: AgentToolName, arguments_: unknown) => Promise<unknown>;
 };
 
-/** Creates an opt-in MCP-compatible tool handler; host authorization precedes every dispatch. */
+function isAgentToolName(name: string): name is AgentToolName {
+  return Object.hasOwn(agentToolContracts, name);
+}
+
+/** Creates an MCP-compatible handler for only the operations explicitly wired by the host. */
 export function createMcpToolAdapter(options: McpToolAdapterOptions): McpToolAdapter {
+  if (!Array.isArray(options.availableTools)) throw new Error("availableTools must be an array of declared tool names");
+  const contracts = new Map<AgentToolName, ToolOperationContract>();
+  for (const name of options.availableTools) {
+    if (!isAgentToolName(name)) throw new Error(`Unknown MCP tool contract: ${String(name)}`);
+    if (contracts.has(name)) throw new Error(`Duplicate MCP tool wiring: ${name}`);
+    contracts.set(name, agentToolContracts[name]);
+  }
+
   const ajv = new Ajv2020({ allErrors: true, strict: false });
-  const contracts = agentToolContracts;
   const validators = new Map(
-    Object.entries(contracts).map(([name, contract]) => [
+    [...contracts].map(([name, contract]) => [
       name,
       { input: ajv.compile(contract.input), result: ajv.compile(contract.result) },
     ]),
   );
   return {
     listTools() {
-      return Object.entries(contracts).map(([name, contract]) => ({
+      return [...contracts].map(([name, contract]) => ({
         name,
         description: contract.description,
         inputSchema: contract.input,
       }));
     },
-    async callTool(request) {
-      const contract = contracts[request.name as keyof typeof contracts];
-      const validator = validators.get(request.name);
-      if (!contract || !validator) return { content: [{ type: "text", text: `Unknown tool: ${request.name}` }], isError: true };
+    async callTool(request: McpToolCall) {
+      const { name } = request;
+      if (!isAgentToolName(name)) return { content: [{ type: "text", text: `Tool is not wired: ${name}` }], isError: true };
+      const contract = contracts.get(name);
+      const validator = validators.get(name);
+      if (!contract || !validator) return { content: [{ type: "text", text: `Tool is not wired: ${name}` }], isError: true };
       if (!validator.input(request.arguments)) return { content: [{ type: "text", text: "Tool arguments do not match the declared schema" }], isError: true };
       let authorized = false;
       try {
         authorized = await options.authorize({
-          name: request.name,
+          name,
           effect: contract.effect,
           credentials: [...contract.credentials],
           arguments: request.arguments,
@@ -58,7 +72,7 @@ export function createMcpToolAdapter(options: McpToolAdapterOptions): McpToolAda
       }
       if (!authorized) return { content: [{ type: "text", text: "Host denied tool operation" }], isError: true };
       try {
-        const result = await options.execute(request.name, request.arguments);
+        const result = await options.execute(name, request.arguments);
         if (!validator.result(result)) return { content: [{ type: "text", text: "Tool result does not match the declared schema" }], isError: true };
         return { content: [{ type: "text", text: JSON.stringify(result) }] };
       } catch (error) {

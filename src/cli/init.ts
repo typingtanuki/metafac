@@ -116,12 +116,16 @@ async function replaceFile(path: string, contents: string): Promise<void> {
   } finally { await rm(temporaryPath, { force: true }); }
 }
 
+function consumerSkillContents(source: string): string {
+  return source.replaceAll("../../../docs/", "../../../.metafac/node_modules/metafac/docs/");
+}
+
+
 async function installSkill(repositoryPath: string, skillName: string): Promise<void> {
-  const source = join(packageSkillsPath, skillName, "SKILL.md");
   const destinationDirectory = join(repositoryPath, ".agents", "skills", skillName);
   const destination = join(destinationDirectory, "SKILL.md");
   const ownershipPath = join(destinationDirectory, ".metafac-skill.json");
-  const contents = await readFile(source, "utf8");
+  const contents = consumerSkillContents(await readFile(join(packageSkillsPath, skillName, "SKILL.md"), "utf8"));
   const contentHash = createHash("sha256").update(contents).digest("hex");
   await ensureDirectory(join(repositoryPath, ".agents"));
   await ensureDirectory(join(repositoryPath, ".agents", "skills"));
@@ -202,6 +206,40 @@ export type AgentInstructionDrift = {
   status: "missing" | "current" | "drift";
   reason?: string;
 };
+async function inspectInstalledSkills(repositoryPath: string, agent: AgentInstructionConvention): Promise<AgentInstructionDrift | undefined> {
+  for (const skillName of metafacSkills) {
+    const destinationDirectory = join(repositoryPath, ".agents", "skills", skillName);
+    const destination = join(destinationDirectory, "SKILL.md");
+    const ownershipPath = join(destinationDirectory, ".metafac-skill.json");
+    if (!await pathExists(destination)) {
+      return { agent, path: destination, status: "missing", reason: "Managed Metafac skill is missing." };
+    }
+    const stats = await lstat(destination);
+    if (stats.isSymbolicLink() || !stats.isFile()) {
+      return { agent, path: destination, status: "drift", reason: "Managed skill path is not a regular file." };
+    }
+    const installed = await readFile(destination, "utf8");
+    const expected = consumerSkillContents(await readFile(join(packageSkillsPath, skillName, "SKILL.md"), "utf8"));
+    if (installed === expected) continue;
+    let ownedHash: string | undefined;
+    try {
+      ownedHash = await readInstalledSkillHash(ownershipPath);
+    } catch {
+      return { agent, path: destination, status: "drift", reason: "Managed skill ownership metadata is invalid." };
+    }
+    const actualHash = createHash("sha256").update(installed).digest("hex");
+    return {
+      agent,
+      path: destination,
+      status: "drift",
+      reason: ownedHash === actualHash
+        ? "Managed skill differs from the packaged version."
+        : "Managed skill has local edits; preserve it and merge updates manually.",
+    };
+  }
+  return undefined;
+}
+
 
 export async function inspectAgentInstructionDrift(
   repositoryPath: string,
@@ -225,9 +263,11 @@ export async function inspectAgentInstructionDrift(
     return { agent, path, status: "drift", reason: "Multiple managed instruction blocks exist." };
   }
   const block = contents.slice(start, end + instructionEnd.length);
-  return block === instructionBlock
-    ? { agent, path, status: "current" }
-    : { agent, path, status: "drift", reason: "Managed instruction content differs from the packaged version." };
+  if (block !== instructionBlock) {
+    return { agent, path, status: "drift", reason: "Managed instruction content differs from the packaged version." };
+  }
+  const skillDrift = await inspectInstalledSkills(repositoryPath, agent);
+  return skillDrift ?? { agent, path, status: "current" };
 }
 
 export async function findRepositoryRoot(cwd: string): Promise<string> {

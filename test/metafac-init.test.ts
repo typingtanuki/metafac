@@ -40,8 +40,9 @@ test("init installs Metafac under .metafac and leaves project package files unto
     assert.equal(result.dependencyInstalled, true);
     assert.deepEqual(dependencyInstalls, [[join(repositoryPath, ".metafac"), resolve(process.cwd())]]);
     assert.equal(result.instructionsPath, instructionsPath);
-    assert.equal(await readFile(join(repositoryPath, ".agents/skills/metafac/SKILL.md"), "utf8"), await readFile(skillSourcePath, "utf8"));
-    assert.equal(await readFile(join(repositoryPath, ".agents/skills/metafac-workflow-author/SKILL.md"), "utf8"), await readFile(authorSkillSourcePath, "utf8"));
+    const installedSkill = await readFile(join(repositoryPath, ".agents/skills/metafac/SKILL.md"), "utf8");
+    assert.equal(installedSkill, (await readFile(skillSourcePath, "utf8")).replaceAll("../../../docs/", "../../../.metafac/node_modules/metafac/docs/"));
+    assert.equal(await readFile(join(repositoryPath, ".agents/skills/metafac-workflow-author/SKILL.md"), "utf8"), (await readFile(authorSkillSourcePath, "utf8")).replaceAll("../../../docs/", "../../../.metafac/node_modules/metafac/docs/"));
     assert.equal(JSON.parse(await readFile(join(repositoryPath, ".metafac/package.json"), "utf8")).private, true);
     assert.equal(JSON.parse(await readFile(join(repositoryPath, ".metafac/package.json"), "utf8")).type, "module");
     await assert.rejects(readFile(join(repositoryPath, "package.json")), { code: "ENOENT" });
@@ -53,6 +54,36 @@ test("init installs Metafac under .metafac and leaves project package files unto
     const secondResult = await initializeRepository({ cwd: repositoryPath, installDependency });
     assert.equal(secondResult.dependencyInstalled, false);
     assert.equal(dependencyInstalls.length, 1);
+    assert.equal(await readFile(instructionsPath, "utf8"), instructions);
+  } finally {
+    await rm(repositoryPath, { recursive: true, force: true });
+  }
+});
+
+test("init check reports skill drift without modifying installed guidance", async () => {
+  const repositoryPath = await createGitRepository();
+  const installDependency = async () => {};
+  const skillPath = join(repositoryPath, ".agents/skills/metafac/SKILL.md");
+  const instructionsPath = join(repositoryPath, "AGENTS.md");
+  try {
+    await initializeRepository({ cwd: repositoryPath, installDependency });
+    const instructions = await readFile(instructionsPath, "utf8");
+    assert.equal((await inspectAgentInstructionDrift(repositoryPath)).status, "current");
+
+    const installedSkill = await readFile(skillPath, "utf8");
+    const editedSkill = `${installedSkill}\nUser addition.\n`;
+    await writeFile(skillPath, editedSkill);
+    const edited = await inspectAgentInstructionDrift(repositoryPath);
+    assert.equal(edited.status, "drift");
+    assert.equal(edited.path, skillPath);
+    assert.match(edited.reason ?? "", /local edits/u);
+    assert.equal(await readFile(skillPath, "utf8"), editedSkill);
+    assert.equal(await readFile(instructionsPath, "utf8"), instructions);
+
+    await rm(skillPath);
+    const missing = await inspectAgentInstructionDrift(repositoryPath);
+    assert.equal(missing.status, "missing");
+    assert.equal(missing.path, skillPath);
     assert.equal(await readFile(instructionsPath, "utf8"), instructions);
   } finally {
     await rm(repositoryPath, { recursive: true, force: true });

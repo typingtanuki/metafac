@@ -38,7 +38,7 @@ From inside a Git repository, run:
 metafac init
 ```
 
-This installs the current Metafac package as a local development dependency inside `.metafac/`, without changing the project's `package.json` or lockfile. It creates `.metafac/package.json` (no pipeline is generated), copies the `metafac` and `metafac-workflow-author` skills into `.agents/skills/`, and adds managed guidance to `AGENTS.md` while preserving other instructions. Use `metafac init --agent claude` to target `CLAUDE.md`, or `--agent cursor` to target `.cursor/rules/metafac.mdc`. Run `metafac init --agent <codex|claude|cursor> --check` to report missing or drifted managed guidance without modifying files. Plugin dependencies are isolated in `.metafac/plugins/`.
+This installs the current Metafac package as a local development dependency inside `.metafac/`, without changing the project's `package.json` or lockfile. It creates `.metafac/package.json` (no pipeline is generated), copies the `metafac` and `metafac-workflow-author` skills into `.agents/skills/` with documentation links routed through the installed package, and adds managed guidance to `AGENTS.md` while preserving other instructions. Use `metafac init --agent claude` to target `CLAUDE.md`, or `--agent cursor` to target `.cursor/rules/metafac.mdc`. Run `metafac init --agent <codex|claude|cursor> --check` to report missing or drifted managed instructions or skills without modifying files.
 
 ## Documentation
 

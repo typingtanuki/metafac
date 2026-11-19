@@ -124,3 +124,8 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Extended `metafac init` to target Codex, Claude, or Cursor instruction files while preserving user-owned text; `init --check` reports missing or modified managed guidance without writing.
 - Added read-only `metafac discover` metadata inspection for plugin API/effects, integrity, maintainers, repository, publication time, deprecation, and reported npm provenance attestations; discovery does not verify provenance or grant trust.
 - Expanded the maintained issue-to-reviewed-PR workflow fixture to cover cancellation, caller authorization denial, and partial mutations after failures in addition to success and review-gate rejection.
+
+## 2026-11-19 — Shared agent check pipeline
+
+- Added one project-owned gate definition for fast local checks and the full cross-platform CI pipeline, with explicit pass, fail, and not-run status output.
+- Expanded typechecking to caller-facing examples, evaluation code, and check scripts; fixed the documented workflow start field and added a packaged, checked Node package-manager sample.

@@ -178,6 +178,7 @@ try {
     "docs/reference/plugin-api.md",
     "docs/how-to-guides/migrate-to-plugins.md",
     "examples/plugins/text-tools/package.json",
+    "examples/workflows/node-package-manager-check.ts",
     "agent/skills/metafac/SKILL.md",
   ], "npm artifact");
 

@@ -6,7 +6,8 @@
     "strict": true,
     "skipLibCheck": true,
     "types": ["node"],
-    "outDir": "dist"
+    "outDir": "dist",
+    "paths": { "metafac/*": ["./src/*"] }
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts", "examples/**/*.ts", ".metafac/scripts/**/*.ts", "eval/**/*.ts"]
 }

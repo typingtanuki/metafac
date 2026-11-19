@@ -24,9 +24,4 @@ jobs:
         with:
           version: 10
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm --dir .metafac check
-      - run: pnpm build
-      - run: pnpm check:package
-      - run: node dist/cli.js --help
-      - run: node dist/cli.js prime --json
+      - run: pnpm check:ci

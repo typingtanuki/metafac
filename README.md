@@ -79,12 +79,12 @@ This installs the current Metafac package as a local development dependency insi
 ## Development
 
 pnpm is the supported package manager. The package exposes typed subpath exports and is currently private. `pnpm --dir .metafac exec metafac` runs the linked checkout's built CLI from `dist/`; rebuild after changing source, then inspect its identity:
+`pnpm check:fast` runs tests and lint. `pnpm check:ci` runs the same development checks plus typecheck, build, package/API/CLI, and documentation gates used by cross-platform CI.
 
 ```sh
 pnpm install
-pnpm typecheck
-pnpm test
-pnpm run build
+pnpm check:fast
+pnpm check:ci
 pnpm --dir .metafac exec metafac --version
 pnpm eval:agent -- --smoke
 ```

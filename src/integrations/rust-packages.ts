@@ -5,7 +5,7 @@ import { lstat, mkdtemp, realpath, readdir, rm } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
-import { createRustCommand } from "./rust-commands.js";
+import { createRustCommand, type RustCommand } from "./rust-commands.js";
 
 const execFile = promisify(nodeExecFile);
 const DEFAULT_TIMEOUT_MS = 300_000;
@@ -92,7 +92,7 @@ async function prepare(options: RustPackageOptions, runtime: RustPackageRuntime,
   selected: SelectedPackage[];
 }> {
   if (!Array.isArray(options.packages) || options.packages.length === 0 || options.packages.length > 64) throw new Error("packages must explicitly select 1 to 64 workspace crate names");
-  let command;
+  let command: RustCommand;
   try { command = await createRustCommand("check", options.repositoryPath, { workspacePath: options.workspacePath, packages: options.packages }); }
   catch { throw new Error("repository, workspacePath, or package selection is invalid"); }
   const root = await realpath(options.repositoryPath);

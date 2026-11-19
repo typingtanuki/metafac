@@ -17,6 +17,7 @@ See the [plugin API](plugin-api.md), [authoring guide](../how-to-guides/publish-
 | --- | --- |
 | [Feature implementation](workflows/feature-workflows.md) | Reuses model-backed implementation/review steps, technology commands, and task lifecycle utilities. |
 | [Issue-to-reviewed-PR template](workflows/issue-to-reviewed-pr.md) | Versioned, editable caller-owned graph with issue triage, validation, review, and a gated PR-creation stage. |
+| [Node package manager validation](workflows/node-package-manager-check.md) | Minimal caller-owned test, build, and lint graph with a typechecked packaged source example. |
 | [Artifact acceptance](workflows/artifact-uat.md) | Builds once, runs caller-owned black-box checks against a copied artifact, and records its digest. |
 | [Closed-bead review](workflows/review-closed-bead.md) | Reuses repository review and explicit finding-approval steps. |
 | [Bounded adversarial review](workflows/adversarial-review.md) | Runs architecture, security, and test review with structured findings, finite rework, and human escalation. |

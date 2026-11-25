@@ -6,5 +6,10 @@ rust-version = "1.85"
 description = "Repository and AI-agent workflow tools"
 license = "MIT"
 
+[dependencies]
+regex = "1.11"
+tempfile = "3.13"
+wait-timeout = "0.2"
+
 [lib]
 path = "rust/src/lib.rs"

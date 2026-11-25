@@ -1,6 +1,10 @@
 //! Rust implementation of Metafac's platform and repository tooling.
 
+pub mod command_output;
+pub mod git_repository;
 pub mod platform;
+pub mod process_diagnostics;
+pub mod source_snapshot;
 
 /// Version of the Rust Metafac crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

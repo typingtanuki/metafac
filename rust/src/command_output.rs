@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -47,6 +47,76 @@ impl std::fmt::Display for CommandOutputError {
 }
 
 impl std::error::Error for CommandOutputError {}
+
+/// Injectable boundary for integrations that need to execute a command.
+pub trait CommandRunner {
+    fn run(&self, options: &CommandOutputOptions) -> Result<CommandOutput, CommandOutputError>;
+}
+
+/// Runs commands using the current host process APIs.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SystemCommandRunner;
+
+impl CommandRunner for SystemCommandRunner {
+    fn run(&self, options: &CommandOutputOptions) -> Result<CommandOutput, CommandOutputError> {
+        run_logged_command(options)
+    }
+}
+
+impl<F> CommandRunner for F
+where
+    F: Fn(&CommandOutputOptions) -> Result<CommandOutput, CommandOutputError>,
+{
+    fn run(&self, options: &CommandOutputOptions) -> Result<CommandOutput, CommandOutputError> {
+        self(options)
+    }
+}
+
+/// Parameters for bounded separate stdout and stderr capture.
+#[derive(Clone, Debug)]
+pub struct CapturedCommandOptions {
+    pub file: PathBuf,
+    pub args: Vec<String>,
+    pub cwd: PathBuf,
+    pub timeout_ms: u64,
+    pub max_output_bytes: usize,
+}
+
+/// Exit status and bounded, separate command streams.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CapturedCommand {
+    pub exit_code: i32,
+    pub stdout: String,
+    pub stderr: String,
+    pub timed_out: bool,
+    pub launch_error_code: Option<String>,
+    pub stdout_truncated: bool,
+    pub stderr_truncated: bool,
+}
+
+/// Injectable boundary for tools that require separate stdout and stderr streams.
+pub trait CapturedCommandRunner {
+    fn run(&self, options: &CapturedCommandOptions) -> Result<CapturedCommand, CommandOutputError>;
+}
+
+/// Captures bounded output streams using host process APIs.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SystemCapturedCommandRunner;
+
+impl CapturedCommandRunner for SystemCapturedCommandRunner {
+    fn run(&self, options: &CapturedCommandOptions) -> Result<CapturedCommand, CommandOutputError> {
+        run_captured_command(options)
+    }
+}
+
+impl<F> CapturedCommandRunner for F
+where
+    F: Fn(&CapturedCommandOptions) -> Result<CapturedCommand, CommandOutputError>,
+{
+    fn run(&self, options: &CapturedCommandOptions) -> Result<CapturedCommand, CommandOutputError> {
+        self(options)
+    }
+}
 
 fn validate(options: &CommandOutputOptions) -> Result<(), CommandOutputError> {
     if options.file.as_os_str().is_empty() || options.file.to_string_lossy().contains('\0') {
@@ -247,9 +317,146 @@ pub fn run_logged_command_with_env(
     })
 }
 
+fn read_capped(mut reader: impl Read, maximum_bytes: usize) -> io::Result<(Vec<u8>, bool)> {
+    let mut captured = Vec::with_capacity(maximum_bytes.min(8_192));
+    let mut buffer = [0_u8; 8_192];
+    let mut truncated = false;
+    loop {
+        let count = reader.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        let remaining = maximum_bytes.saturating_sub(captured.len());
+        let keep = count.min(remaining);
+        captured.extend_from_slice(&buffer[..keep]);
+        truncated |= keep < count;
+    }
+    Ok((captured, truncated))
+}
+
+/// Runs a command while capturing stdout and stderr separately with per-stream byte limits.
+pub fn run_captured_command(
+    options: &CapturedCommandOptions,
+) -> Result<CapturedCommand, CommandOutputError> {
+    if options.file.as_os_str().is_empty() || options.file.to_string_lossy().contains('\0') {
+        return Err(CommandOutputError("Command executable is required".into()));
+    }
+    if options.args.iter().any(|argument| argument.contains('\0')) {
+        return Err(CommandOutputError(
+            "Command arguments must not contain NUL characters".into(),
+        ));
+    }
+    if options.cwd.as_os_str().is_empty() || options.cwd.to_string_lossy().contains('\0') {
+        return Err(CommandOutputError(
+            "Command working directory is required".into(),
+        ));
+    }
+    if options.timeout_ms == 0 {
+        return Err(CommandOutputError(
+            "Command timeout must be a positive integer".into(),
+        ));
+    }
+    if options.max_output_bytes == 0 {
+        return Err(CommandOutputError(
+            "Command output limit must be positive".into(),
+        ));
+    }
+
+    let mut command = Command::new(&options.file);
+    command
+        .args(&options.args)
+        .current_dir(&options.cwd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(error) => {
+            let launch_error_code = match error.kind() {
+                io::ErrorKind::NotFound => "ENOENT",
+                io::ErrorKind::PermissionDenied => "EACCES",
+                _ => "EIO",
+            };
+            return Ok(CapturedCommand {
+                exit_code: if error.kind() == io::ErrorKind::NotFound {
+                    127
+                } else {
+                    1
+                },
+                stdout: String::new(),
+                stderr: String::new(),
+                timed_out: false,
+                launch_error_code: Some(launch_error_code.into()),
+                stdout_truncated: false,
+                stderr_truncated: false,
+            });
+        }
+    };
+
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| CommandOutputError("Could not capture command stdout".into()))?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| CommandOutputError("Could not capture command stderr".into()))?;
+    let maximum_output_bytes = options.max_output_bytes;
+    let stdout_thread = std::thread::spawn(move || read_capped(stdout, maximum_output_bytes));
+    let stderr_thread = std::thread::spawn(move || read_capped(stderr, maximum_output_bytes));
+    let mut timed_out = false;
+    let status = match child.wait_timeout(Duration::from_millis(options.timeout_ms)) {
+        Ok(Some(status)) => status,
+        Ok(None) => {
+            timed_out = true;
+            let _ = child.kill();
+            child.wait().map_err(|error| {
+                CommandOutputError(format!("Could not wait for timed-out command: {error}"))
+            })?
+        }
+        Err(error) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(CommandOutputError(format!(
+                "Could not wait for command: {error}"
+            )));
+        }
+    };
+    let (stdout, stdout_truncated) = stdout_thread
+        .join()
+        .map_err(|_| CommandOutputError("Command stdout reader panicked".into()))?
+        .map_err(|error| CommandOutputError(format!("Could not read command stdout: {error}")))?;
+    let (stderr, stderr_truncated) = stderr_thread
+        .join()
+        .map_err(|_| CommandOutputError("Command stderr reader panicked".into()))?
+        .map_err(|error| CommandOutputError(format!("Could not read command stderr: {error}")))?;
+
+    Ok(CapturedCommand {
+        exit_code: if timed_out {
+            124
+        } else {
+            status.code().unwrap_or(1)
+        },
+        stdout: String::from_utf8_lossy(&stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&stderr).into_owned(),
+        timed_out,
+        launch_error_code: None,
+        stdout_truncated,
+        stderr_truncated,
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{CommandOutputOptions, run_logged_command};
+    use super::{
+        CapturedCommandOptions, CommandOutputOptions, run_captured_command, run_logged_command,
+    };
     use std::fs;
     use std::path::PathBuf;
 
@@ -291,6 +498,52 @@ mod tests {
                 ],
             )
         }
+    }
+
+    #[test]
+    fn captures_stdout_and_stderr_separately_with_exit_status() {
+        #[cfg(unix)]
+        let (file, args) = (
+            PathBuf::from("sh"),
+            vec!["-c".into(), "printf out; printf err >&2; exit 3".into()],
+        );
+        #[cfg(windows)]
+        let (file, args) = (
+            PathBuf::from("cmd"),
+            vec!["/C".into(), "echo out & echo err 1>&2 & exit /b 3".into()],
+        );
+        let result = run_captured_command(&CapturedCommandOptions {
+            file,
+            args,
+            cwd: std::env::current_dir().expect("current directory"),
+            timeout_ms: 5_000,
+            max_output_bytes: 100,
+        })
+        .expect("command should run");
+
+        assert_eq!(result.exit_code, 3);
+        assert_eq!(result.stdout.trim(), "out");
+        assert_eq!(result.stderr.trim(), "err");
+        assert!(!result.stdout_truncated);
+        assert!(!result.stderr_truncated);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn bounds_each_captured_stream_without_blocking_the_child() {
+        let result = run_captured_command(&CapturedCommandOptions {
+            file: "sh".into(),
+            args: vec!["-c".into(), "printf abcdef; printf ghijkl >&2".into()],
+            cwd: std::env::current_dir().expect("current directory"),
+            timeout_ms: 5_000,
+            max_output_bytes: 3,
+        })
+        .expect("command should run");
+
+        assert_eq!(result.stdout, "abc");
+        assert_eq!(result.stderr, "ghi");
+        assert!(result.stdout_truncated);
+        assert!(result.stderr_truncated);
     }
 
     #[test]

@@ -1,0 +1,10 @@
+[package]
+name = "metafac"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Repository and AI-agent workflow tools"
+license = "MIT"
+
+[lib]
+path = "rust/src/lib.rs"

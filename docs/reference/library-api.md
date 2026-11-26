@@ -2,6 +2,13 @@
 
 Metafac exposes TypeScript library subpaths and a CLI for managing project-local plugin packages and generating capability context. Its library exports are `metafac/integrations/*`, `metafac/workflow/*`, and `metafac/plugins`. `metafac prime` loads trusted, compatible packages and calls `describe()`; it never runs an operation. See the [plugin-system roadmap](../PLUGIN_SYSTEM_ROADMAP.md).
 
+## Rust crate
+
+The migration target is the root Cargo package in [`Cargo.toml`](../../Cargo.toml), with crate exports in [`rust/src/lib.rs`](../../rust/src/lib.rs). Workflow graphs remain caller-owned; the Rust runner does not discover or select an application workflow. [`workflow.rs`](../../rust/src/workflow.rs) defines graph contracts, validation, execution, events, and default durable run persistence. Supporting workflow modules cover [safe previews and simulations](../../rust/src/workflow_preview.rs), [diagnostic presentation and event projections](../../rust/src/workflow_presentation.rs), [metrics](../../rust/src/workflow_metrics.rs), [budgets](../../rust/src/workflow_budget.rs), [run history](../../rust/src/workflow_run_store.rs), [work-item journal](../../rust/src/work_item_journal.rs), [work items and approvals](../../rust/src/workflow_work_items.rs), [durable queue and leases](../../rust/src/workflow_queue.rs), and the [non-authoritative fleet view](../../rust/src/workflow_fleet.rs). These modules preserve caller-owned validators and do not grant authorization or guarantee exactly-once external effects.
+
+The TypeScript API remains the current published package API while migration beads are in progress; the Rust crate is not yet a substitute package release.
+
+
 See the [agent capability index](capabilities.md) for task-oriented entry points, input/result summaries, side effects, and credential requirements, and the [plugin API](plugin-api.md) for third-party plugin authoring.
 `agentToolContracts` is a selected set of tool-boundary schemas, not a complete registry or dispatcher for every integration. Hosts must wire operations, enforce authorization, and validate results; its effect and credential metadata are hints, not grants.
 

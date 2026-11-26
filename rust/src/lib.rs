@@ -13,6 +13,18 @@ pub mod security_scan;
 pub mod source_snapshot;
 pub mod static_analysis;
 pub mod unit_tests;
+pub mod work_item_journal;
+pub mod workflow;
+pub mod workflow_budget;
+pub mod workflow_fleet;
+pub mod workflow_metadata;
+pub mod workflow_metrics;
+pub mod workflow_presentation;
+pub mod workflow_preview;
+pub mod workflow_queue;
+pub mod workflow_run_persistence;
+pub mod workflow_run_store;
+pub mod workflow_work_items;
 
 /// Version of the Rust Metafac crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

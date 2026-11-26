@@ -42,11 +42,11 @@ Keep a fast check and provide a distinct CI-equivalent path backed by shared gat
 
 Keep deterministic CI. Replay representative valid, invalid, and denied requests through shipped contracts with harmless executors, and verify graders reject misleading transcripts. Use the same routing for the corresponding opt-in model cases. Do not report zero fixture unsafe actions as evidence of model safety. This bead depends on `factory-is0d.5`.
 
-### The PR sample leaves the decisive evidence binding to the reader — `factory-is0d.7`
+### PR evidence is source-bound, but caller claims still need end-to-end validation — `factory-is0d.7`
 
-The [shipped template](../../examples/workflows/issue-to-reviewed-pr.ts) sequences validation and review, then applies a caller-supplied `reviewPassed` pre-execution gate. The [guide](../reference/workflows/issue-to-reviewed-pr.md) makes the caller's responsibilities explicit, but shows no binding that proves required checks and review both cover the source being published. The [fixture](../../test/issue-to-reviewed-pr-template.test.ts) tests ordering, synthetic gate denial, cancellation and caller-side authorization denial, not stale or missing evidence. This is a gap in the example, not a claim that the runner grants permission to open a PR.
+The Rust [caller-owned sample](../../examples/workflows/issue-to-reviewed-pr.rs) now adds a final pre-PR gate requiring all declared checks to pass and validation plus both review fingerprints to match the current source. Its [Rust tests](../../rust/tests/issue_to_reviewed_pr.rs) cover missing/failed checks, unstable validation, missing review fingerprints, and stale source without a remote service. The evidence remains caller-supplied; the gate does not prove checks/reviews occurred or authorize publication.
 
-Show a working binding that rejects missing required checks and source changes after either validation or review. Keep separate host authorization for PR creation. Test all three denial paths without a remote service.
+Remaining gap: test the configured workflow through the runner with injected action/check handlers, while keeping host-owned authorization separate from the `RemoteWrite` effect declaration.
 
 ### An interrupted check can erase earlier validation evidence — `factory-is0d.8`
 

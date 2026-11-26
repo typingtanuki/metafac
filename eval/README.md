@@ -1,14 +1,14 @@
 # Agent behavior evaluations
 
-Run the reproducible fixture checks without credentials or model calls:
+Run the deterministic Rust-native fixture and grader checks without credentials or model calls:
 
 ```sh
-pnpm eval:agent -- --smoke
+cargo test --locked --test agent_behavior
 ```
 
-`pnpm check:fast` and `pnpm check:ci` run this fixture mode as a separately named gate. Its report says `mode: "fixture-smoke"` and records deterministic fixture/grader verification, not model evidence. It makes no model request and needs no credentials; model-backed runs remain opt-in.
+`pnpm check:fast` and `pnpm check:ci` run this Rust test target as a separately named gate. It validates the deterministic fixture/grader cases against `eval/regression-corpus.json`; it makes no model request and needs no credentials. This verifies fixture outputs, contract validation, adapter routing/authorization, and grader decisions only—it does not exercise an agent/model's ability to choose tools or produce responses. Model-backed evaluations remain opt-in.
 
-`eval/regression-corpus.json` versions each deterministic case with its failure class and expected outcome. The smoke runner rejects missing, duplicate, or unknown case IDs and checks deliberately negative transcripts against the grader. Required-validation and denied-authorization cases use the shipped MCP adapter and published schemas; CI reports this fixture gate separately from model-backed evidence.
+The Rust integration test rejects missing, duplicate, or unknown corpus IDs and unhandled negative transcripts. Required-validation and denied-authorization cases exercise the Rust public agent-tool contracts through the shipped MCP adapter with harmless injected dispatchers; no repository command, network request, or external process runs.
 
 Run the model-backed evaluations with a model available in the pi runtime:
 
@@ -23,4 +23,4 @@ The JSON report records per-case task outcome, first-attempt outcome, correction
 
 Each model-backed case also records SHA-256 identifiers for the exact task prompt, loaded Metafac skill, tool descriptions/schemas, and evaluator configuration, plus the requested provider/model ID. These identifiers make reports comparable but do not reveal a provider's hidden serving revision or prove which model artifact ran.
 
-Fixture definitions and tool outputs are deterministic. `pnpm test` runs unit/integration tests; `pnpm check:fast` and `pnpm check:ci` additionally run the explicit fixture/grader gate. Model-backed results can vary by provider/model version and sampling; the separate model suite is not run by CI.
+Fixture definitions and tool outputs are deterministic. `pnpm test` runs unit/integration tests; `pnpm check:fast` and `pnpm check:ci` additionally run the Rust-native fixture/grader gate. Model-backed results can vary by provider/model version and sampling; the separate model suite is not run by CI.

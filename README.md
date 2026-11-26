@@ -34,7 +34,7 @@ metafac update --plugins
 metafac remove @acme/metafac-plugin-example
 ```
 
-`metafac prime` reports currently installed, user-trusted plugin entries; use `metafac prime --json` for machine-readable context. To select built-in operations, read [`docs/reference/capabilities.md`](docs/reference/capabilities.md), [`docs/reference/library-api.md`](docs/reference/library-api.md), and the generated [`capability registry`](docs/reference/capability-registry.json). Those documents describe callable APIs and schemas, not host wiring or authorization.
+`metafac prime` reports currently installed, user-trusted plugin entries; use `metafac prime --json` for machine-readable context. To select built-in operations, read [`docs/reference/capabilities.md`](docs/reference/capabilities.md) and [`docs/reference/library-api.md`](docs/reference/library-api.md). Those documents describe callable APIs and schemas, not host wiring or authorization.
 
 Build the native executable from source with `cargo build --release --locked`. `metafac --version` identifies the package version and executable SHA-256; `metafac --help` lists commands. Tagged releases publish native archives for Linux, Windows, and macOS.
 
@@ -51,54 +51,51 @@ Initialization creates `.metafac/package.json` without adding a local npm depend
 
 ## Documentation
 
-### Tutorials and how-to guides
-- [Compose workflows from utilities](docs/how-to-guides/compose-workflows.md).
+### Rust tutorials and how-to guides
+- [Compose caller-owned workflows](docs/how-to-guides/compose-workflows.md).
 - [Add a workflow step](docs/how-to-guides/add-a-workflow-step.md).
-- [Write a pure check](docs/how-to-guides/write-pure-checks.md).
+- [Write a pure workflow check](docs/how-to-guides/write-pure-checks.md).
 - [Write a workflow action](docs/how-to-guides/write-workflow-actions.md).
-- [Use task-tracker steps](docs/how-to-guides/use-task-tracker-steps.md).
-- [Use pull-request steps](docs/how-to-guides/use-pull-request-steps.md).
-- [Use Git workflow steps](docs/how-to-guides/use-git-workflow-steps.md).
-- [Use linter steps](docs/how-to-guides/use-linter-steps.md).
-- [Use static analysis](docs/how-to-guides/use-static-analysis.md).
-- [Use unit-test steps](docs/how-to-guides/use-unit-test-steps.md).
-- [Use the Gradle test step](docs/how-to-guides/use-gradle-test-step.md).
-- [Run commands with retained output logs](docs/how-to-guides/run-logged-command.md).
-- [Use compiler steps](docs/how-to-guides/use-compiler-steps.md).
-- [Use security scanning](docs/how-to-guides/use-security-scan-steps.md).
-- [Use container checks](docs/how-to-guides/use-container-checks.md).
-- [Use Lighthouse audits](docs/how-to-guides/use-lighthouse.md).
-- [Author and validate a plugin](docs/how-to-guides/publish-plugins.md).
-- [Migrate reusable operations to plugins](docs/how-to-guides/migrate-to-plugins.md).
+- [Run Node package-manager operations](docs/how-to-guides/use-node-package-manager-steps.md).
+- [Run static analysis](docs/how-to-guides/use-static-analysis.md).
+- [Rust source examples](examples/).
 
 ### Reference
-- [Utility and workflow sample reference](docs/reference/index.md).
+- [Rust library and workflow reference](docs/reference/index.md).
 - [Agent capability index](docs/reference/capabilities.md).
-- [Machine-readable tool contracts and library API](docs/reference/library-api.md).
-- [GitHub issue, pull-request, review, and Actions context](docs/how-to-guides/use-github-context.md).
+- [Rust library API](docs/reference/library-api.md).
 - [Mutation retry and recovery contracts](docs/reference/mutation-retries.md).
 - [Platform support](docs/reference/platform-support.md).
-- [Feature workflow sample](docs/reference/workflows/feature-workflows.md).
-- [Closed-bead review sample](docs/reference/workflows/review-closed-bead.md).
 - [Plugin API](docs/reference/plugin-api.md).
+- [Author and validate a plugin](docs/how-to-guides/publish-plugins.md).
+
+### JavaScript compatibility material
+
+The remaining JavaScript utility and workflow pages document the separate TypeScript package boundary, not Rust crate imports or operations. Use them only when maintaining that compatibility surface; Rust callers should use the [Rust library API](docs/reference/library-api.md).
+
+- [Task-tracker steps](docs/how-to-guides/use-task-tracker-steps.md), [pull-request steps](docs/how-to-guides/use-pull-request-steps.md), and [Git workflow steps](docs/how-to-guides/use-git-workflow-steps.md).
+- [Linter](docs/how-to-guides/use-linter-steps.md), [unit-test](docs/how-to-guides/use-unit-test-steps.md), [Gradle-test](docs/how-to-guides/use-gradle-test-step.md), and [compiler](docs/how-to-guides/use-compiler-steps.md) adapters.
+- [Logged commands](docs/how-to-guides/run-logged-command.md), [security scanning](docs/how-to-guides/use-security-scan-steps.md), [container checks](docs/how-to-guides/use-container-checks.md), and [Lighthouse](docs/how-to-guides/use-lighthouse.md).
+- [GitHub context](docs/how-to-guides/use-github-context.md), [feature workflow sample](docs/reference/workflows/feature-workflows.md), and [closed-bead review sample](docs/reference/workflows/review-closed-bead.md).
+- [Migrate reusable operations to plugins](docs/how-to-guides/migrate-to-plugins.md).
 
 ### Explanation
 - [Architecture and design](docs/explanation/architecture.md).
 
 ## Development
 
-Cargo builds and tests the native Rust crate and CLI. The pnpm workspace remains for TypeScript plugin-contract tests and offline agent-evaluation fixtures while those interfaces are migrated.
+Cargo builds and tests the native Rust crate, CLI, and examples. The pnpm workspace remains for JavaScript compatibility/plugin-contract tests and optional model-backed evaluation; deterministic offline behavior fixtures run as Rust integration tests.
 
 ```sh
-cargo test --locked
+cargo test --locked --all-targets
 cargo run -- --help
 cargo build --release --locked
 pnpm install
 pnpm check:fast
 pnpm check:ci
-pnpm eval:agent -- --smoke
+pnpm eval:agent -- --model provider/model-id
 ```
 
-`pnpm check:fast` runs the current TypeScript tests, lint, and offline agent fixtures without model requests. `pnpm check:ci` adds typecheck, build, package/API, and documentation gates. Cross-platform Rust checks run on Linux, Windows, and macOS.
+`pnpm check:fast` runs the JavaScript tests, lint, and Rust offline fixture/grader gate without model requests. `pnpm check:ci` adds typecheck, build, package/API, and documentation gates. Cross-platform Rust checks run on Linux, Windows, and macOS.
 
 See [agent evaluation guidance](eval/README.md) to run the model-backed behavior cases.

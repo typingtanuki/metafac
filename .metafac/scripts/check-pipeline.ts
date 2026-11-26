@@ -12,7 +12,7 @@ const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 export const CHECK_GATES = {
   typecheck: { name: "TypeScript examples and source", file: pnpm, args: ["typecheck"] },
   development: { name: "Tests and lint", file: pnpm, args: ["--dir", ".metafac", "check"] },
-  fixtures: { name: "Offline agent fixture and grader checks (no model request)", file: pnpm, args: ["eval:agent", "--", "--smoke"] },
+  fixtures: { name: "Rust-native offline agent fixture and grader checks (no model request)", file: "cargo", args: ["test", "--locked", "--test", "agent_behavior"] },
   build: { name: "Build", file: pnpm, args: ["build"] },
   package: { name: "Package and API consumer", file: pnpm, args: ["check:package"] },
   docs: { name: "Documentation links and executable examples", file: pnpm, args: ["check:docs"] },

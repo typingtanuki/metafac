@@ -1,32 +1,34 @@
-# Cross-platform integration requirement
+# Cross-platform Rust support
 
-## Requirement
-
-The built-in system-resource, disk-usage, host-diagnostic, network-diagnostic, and SSH integrations MUST run from Node.js on Linux, macOS, and Windows. New platform-dependent behavior MUST use a native implementation per OS or a supported Node.js API, validate its structured output, and have automated coverage for each branch. Do not silently treat a missing OS utility as an empty or successful result.
+Metafac's native crate and CLI target Linux, macOS, and Windows. The [cross-platform GitHub Actions workflow](../../.github/workflows/cross-platform.yml) runs a three-OS matrix with Rust 1.93.1 and Node 22.19 for the separate npm plugin boundary. Each runner checks formatting and Clippy, tests and builds all Cargo targets, runs the workflow example and CLI smoke commands, then executes `pnpm check:ci`.
 
 ## Platform behavior
 
-- **System resources and disk usage:** use Node's `node:os` and `fs.statfs` APIs; do not parse platform-specific `df` output. Report load average as unavailable (`null`) on Windows, where Node does not provide it.
-- **Host diagnostics:** use `ps -eo pid=,comm=` on Linux/macOS and `tasklist.exe /FO CSV /NH` on Windows. Include only PID and process name, never command-line arguments. Parse and validate each platform's output.
-- **Network diagnostics:** use Node DNS and TCP APIs, with bounded operations and structured error results; do not shell out to `ping` or interpolate a host into a command.
-- **SSH:** use OpenSSH `ssh`/`scp` on Linux/macOS and `ssh.exe`/`scp.exe` on Windows, with `execFile` argument arrays. OpenSSH Client must be installed and on `PATH` (on Windows it is an optional feature). Reuse the user's SSH config, agent, keys, and known-hosts file; require strict host-key checking. Transfers accept absolute POSIX paths and Windows drive paths (for example `C:/Temp/file.txt`); whitespace, shell metacharacters, and traversal segments are rejected. Remote commands run in the remote host's configured shell, so callers must supply trusted commands.
-- **KMP Apple artifacts:** `buildKmpAppleFrameworks` and `packageKmpAppleFrameworkForSwiftPm` are macOS-only and fail before running commands on Linux/Windows; macOS execution requires Xcode Command Line Tools and Swift. This is a deliberately scoped platform capability, not a cross-platform fallback.
-- **JVM installers:** `createJpackageInstaller` is host-native only: Windows produces `exe`/`msi`, macOS `dmg`/`pkg`, and Linux `deb`/`rpm`. It rejects unsupported host/format pairs before invoking `jpackage`; it does not cross-compile or sign packages.
+- **System resources:** `metafac::system_resources` uses Rust host/system APIs and returns structured CPU, memory, load, and disk information. Host values are observations, not authorization or capacity guarantees.
+- **Host diagnostics:** `metafac::host_diagnostics` uses `ps -eo pid=,comm=` on non-Windows systems and `tasklist.exe /FO CSV /NH` on Windows. It records process ID and name, not command-line arguments, and rejects malformed or incomplete output.
+- **Network diagnostics:** `metafac::network_diagnostics` performs bounded DNS and TCP probes with structured results. Probes contact the caller-selected resolver/host; the default timeout is five seconds and the maximum is thirty seconds.
+- **SSH:** `metafac::ssh` invokes OpenSSH with explicit argument boundaries, strict host-key checking, agent forwarding disabled, and bounded execution. OpenSSH must be available on `PATH`; remote commands run on the selected host and require separate caller authorization.
+- **Kotlin/Native Apple artifacts:** `metafac::kmp_apple` rejects build/package operations outside macOS before invoking tools. macOS execution requires Xcode Command Line Tools and the relevant Gradle/Swift tooling.
+- **JVM installers:** `metafac::java_artifacts` accepts only host-native `jpackage` formats: Windows `exe`/`msi`, macOS `dmg`/`pkg`, and Linux `deb`/`rpm`. It does not cross-compile or sign installers.
 
-## Verification requirement
+## Verification boundary
 
-CI MUST run `pnpm typecheck` and `pnpm test` on Linux, macOS, and Windows with the minimum supported Node.js release. Tests MUST cover both process-list parsers and executable/argument selection without contacting a remote SSH host. Network tests should use injected DNS results and loopback TCP; they must not require public DNS or internet access.
+The platform matrix exercises native Rust code on each runner; it does not establish that every optional SDK, provider, or external executable is installed. Unit tests use injected command/network boundaries where available. Live SSH, public-network probes, publication, signing, and deployment are not required for the test suite.
 
-KMP Apple artifact tests cover structured XCFramework slice parsing and the non-macOS rejection path everywhere; mocked build/package command orchestration runs on macOS CI without requiring real Xcode build output.
+Review each operation's module contract for required tools, credentials, effects, timeout, and platform restrictions. A missing executable, malformed output, unsupported host/format pair, or unavailable SDK must remain an explicit failure—not successful empty evidence.
 
-JVM artifact tests cover JAR verification evidence, native format mapping, unsupported-host rejection, destination containment, output hashing, and partial-output behavior on every CI OS using mocked tool execution.
-KMP Maven publication plans use temporary Git repositories and an injected dry-run runner across CI hosts. Secure publishing is smoke-tested against a fake POSIX wrapper on Linux/macOS; the actual shell-script smoke is skipped on Windows, where command construction follows the tested batch invocation branch.
-
-The relevant implementation and examples are in `src/integrations/` and `examples/`; `test/` contains the platform-branch and local-probe tests. The GitHub Actions matrix enforces this requirement on each pull request. Windows skips only four legacy Beads tests whose fake CLI is a POSIX shell script; the integration tests and all other workflow tests still run.
+The npm API v2 is a separate JavaScript plugin boundary hosted by Rust through Node.js. Its package tests are run by the same workflow but do not make the TypeScript package API a Rust crate API.
 
 ## References
 
-- [Node.js filesystem API](https://nodejs.org/api/fs.html#fspromisesstatfspath-options)
-- [Node.js child process API](https://nodejs.org/api/child_process.html#child_processexecfilefile-args-options-callback)
-- [OpenSSH for Windows overview](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh-overview)
-- [Windows `tasklist` command](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tasklist)
+- [Rust crate exports](../../rust/src/lib.rs)
+- [Rust cross-platform workflow](../../.github/workflows/cross-platform.yml)
+- [Host diagnostics](../../rust/src/host_diagnostics.rs)
+- [Network diagnostics](../../rust/src/network_diagnostics.rs)
+- [SSH](../../rust/src/ssh.rs)
+- [Kotlin/Native Apple artifacts](../../rust/src/kmp_apple.rs)
+- [JVM artifacts](../../rust/src/java_artifacts.rs)
+- [Host diagnostics example](../../examples/host-diagnostics.rs)
+- [Network diagnostics example](../../examples/network-diagnostics.rs)
+- [SSH example](../../examples/ssh.rs)
+- [Static-analysis example](../../examples/static-analysis.rs)

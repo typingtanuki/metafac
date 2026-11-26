@@ -1,40 +1,32 @@
-# Add a static-analysis workflow step
+# Run an explicit static analyzer
 
-**Use this guide when:** composing a feature workflow that should run an explicit static analyzer after development or tests.
+The Rust `metafac::static_analysis` module runs a caller-selected analyzer without a shell. It provides no default analyzer, installs no dependencies, and does not select commands for a project.
 
-## Add the step
+```rust
+use metafac::static_analysis::{run_static_analysis, StaticAnalysisCommand};
+use std::path::Path;
 
-`runStaticAnalysis(repositoryPath, command, runtime?)` is the directly callable operation and returns a normalized result. `createStaticAnalysisStep` in `metafac/workflow/steps/code/static-analysis` is a thin adapter that stores the result in `STATIC_ANALYSIS_RESULT` and gates on non-zero exit. It accepts a display name, executable, argument array, optional timeout, and optional runtime adapter. The default timeout is two minutes; allowed values are 1 second through 5 minutes.
-
-Analyzer output is streamed to a retained temporary log. `runStaticAnalysis` returns the log path and line count with its normalized result; workflow failures include only bounded, sanitized diagnostics and the log path.
-
-```ts
-import { createStaticAnalysisStep } from "metafac/workflow/steps/code/static-analysis";
-
-const analysis = createStaticAnalysisStep({
-  name: "ESLint",
-  file: "node",
-  args: ["node_modules/eslint/bin/eslint.js", "."],
-});
+fn main() -> Result<(), String> {
+    let result = run_static_analysis(
+        Path::new("."),
+        &StaticAnalysisCommand {
+            name: "Clippy".into(),
+            file: "cargo".into(),
+            args: vec!["clippy".into(), "--all-targets".into(), "--locked".into()],
+            timeout_ms: None,
+        },
+    )?;
+    if !result.passed {
+        return Err(result.summary);
+    }
+    Ok(())
+}
 ```
 
-Pass the step in a composed workflow's `steps` list and set its `next` edge to the appropriate next step. This step runs only when a caller explicitly includes it. Treat the executable and argument list as trusted workflow configuration; they are passed as separate arguments, not shell text.
+The operation accepts an explicit executable and argument array, uses a two-minute default timeout (maximum five minutes), retains a bounded output tail, and returns a normalized result with log reference. Treat the executable, arguments, repository, and timeout as trusted caller configuration; the process may execute project code or access the network.
 
-## Technology examples
+## Test
 
-[`examples/static-analysis-technology-examples.ts`](../../examples/static-analysis-technology-examples.ts) exports one example step configuration for each supported workflow:
+Use `run_static_analysis_with` and an injected `CommandRunner` to test command selection and failure behavior without starting an analyzer. Rust unit tests in [`rust/src/static_analysis.rs`](../../rust/src/static_analysis.rs) cover invocation, output, timeout, and invalid configuration.
 
-| Technology | Example analyzer command | Prerequisites |
-| --- | --- | --- |
-| Java Gradle | Gradle wrapper `checkstyleMain` task | Gradle wrapper and configured Checkstyle plugin/task |
-| pnpm | ESLint CLI through Node | ESLint installed in `node_modules` |
-| npm | ESLint CLI through Node | ESLint installed in `node_modules` |
-| Jest | ESLint CLI over `test` | ESLint installed in `node_modules` |
-| Kotlin Gradle | Gradle wrapper `detekt` task | Detekt Gradle plugin and task |
-| KMP Gradle | Gradle wrapper `detektAll` task | Detekt multiplatform plugin/task |
-
-These are illustrative configurations, not dependencies installed or analyzer plugins applied by the factory. Adjust the task name and arguments to match the target project's analyzer setup. For other categories of static analysis, configure the executable and arguments explicitly.
-
-## Verify behavior
-
-Inject `StaticAnalysisRuntime.run` in tests to assert the executable, arguments, working directory, and timeout without launching a tool. Cover zero exit, non-zero exit, missing executable, and invalid configuration. [`test/static-analysis.test.ts`](../../test/static-analysis.test.ts) exercises the shared step and all six example configurations.
+Add the operation to a caller-owned workflow only when sequencing is useful. Workflow effect metadata does not authorize execution.

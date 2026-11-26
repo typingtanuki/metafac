@@ -6,7 +6,15 @@ rust-version = "1.85"
 description = "Native Rust repository and AI-agent workflow tools"
 license = "MIT"
 default-run = "metafac"
-include = ["Cargo.toml", "README.md", "rust/src/**", "docs/**", "agent/skills/**"]
+include = ["Cargo.toml", "README.md", "rust/src/**", "rust/tests/**", "examples/**", "eval/regression-corpus.json", "docs/**", "agent/skills/**"]
+
+[[example]]
+name = "compose"
+path = "examples/workflows/compose.rs"
+
+[[example]]
+name = "issue-to-reviewed-pr"
+path = "examples/workflows/issue-to-reviewed-pr.rs"
 
 [dependencies]
 regex = "1.11"
@@ -29,3 +37,11 @@ path = "rust/src/main.rs"
 
 [lib]
 path = "rust/src/lib.rs"
+
+[[test]]
+name = "agent_behavior"
+path = "rust/tests/agent_behavior.rs"
+
+[[test]]
+name = "issue_to_reviewed_pr"
+path = "rust/tests/issue_to_reviewed_pr.rs"

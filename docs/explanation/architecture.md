@@ -1,29 +1,32 @@
 # Architecture and design
 
-Metafac is a TypeScript utility library for coding agents. An LLM selects focused integrations for the task; it may compose them into a caller-owned workflow when explicit sequencing, state, or transitions are useful. Metafac contains no CLI entrypoint, default workflow catalog, or built-in task-specific workflow.
+Metafac's primary product is a Rust library and CLI. The crate exposes focused repository, host, ecosystem, artifact, and workflow modules. Callers choose operations, supply runtime dependencies as required, and authorize consequential effects. Workflow graphs are caller-owned; Metafac does not select or execute a default workflow catalog.
 
 ## System context
 
 ```mermaid
 flowchart LR
-    Agent["LLM coding agent"] -->|selects subpath API| Metafac["Metafac utility package"]
+    Caller["Application or agent host"] -->|selects Rust crate operations| Metafac["Metafac Rust library"]
+    CLI["metafac CLI"] --> Metafac
     Metafac -->|bounded commands and file operations| Repository["Target repository"]
-    Metafac -->|authorized API calls| Providers["Git / Beads / task trackers / other providers"]
-    Agent -->|optional caller-owned Workflow| Runner["Generic workflow runner"]
-    Runner -->|runs actions and checks| Metafac
+    Metafac -->|host-authorized operations| Providers["Git / Beads / task trackers / other providers"]
+    Caller -->|supplies graph and execution choice| Runner["Caller-owned workflow"]
+    Runner -->|invokes selected operations| Metafac
+    Metafac -->|Node bridge for npm API v2 only| Plugins["JavaScript plugins"]
 ```
 
 ## Responsibilities and data flow
 
-- **Workflow adapters (`src/workflow/actions/`, `src/workflow/checks/`, `src/workflow/steps/`)** translate caller inputs and results into workflow context. Actions and Checks declare Zod input/context schemas, stable IDs, self-describing metadata, and `run`/`evaluate` operations. The workflow runner projects and validates declared workflow-input and metadata properties before invocation; Actions write metadata only through runtime context.
-- **Workflow graph contracts (`src/workflow/types.ts`, `src/workflow/runner.ts`)** provide graph validation, per-run context, and bounded transitions. `Step<T>` remains an orchestration node with `name`, `description`, Action/Check references, and transitions; it is not a schema-bearing executable declaration or plugin composite.
-- **Documentation samples (`docs/reference/workflows/`)** show feature implementation and closed-bead review compositions. They are not imported by production code and are not automatically selected or executed.
-- **Package exports** expose modules through `metafac/integrations/*` and `metafac/workflow/*`. There is no package root CLI or implicit workflow registration.
+- **Rust library modules** (`rust/src/*.rs`) expose focused operations and types. [`rust/src/lib.rs`](../../rust/src/lib.rs) is the authoritative module export list; modules may run local tools, inspect or change repository state, or call providers. Public exports are not automatically agent-callable.
+- **CLI** (`rust/src/main.rs`, [`rust/src/cli.rs`](../../rust/src/cli.rs)) is the Rust executable interface. It is separate from the npm plugin package contract.
+- **Workflow graph contracts and runner** ([`rust/src/workflow.rs`](../../rust/src/workflow.rs)) validate and execute a graph provided by the caller. Supporting modules provide previews, event projections, persistence, queueing, budgets, and durable work-item utilities; they do not register or choose a default application workflow.
+- **Agent tools and MCP** ([`rust/src/agent_tools.rs`](../../rust/src/agent_tools.rs), [`rust/src/mcp_adapter.rs`](../../rust/src/mcp_adapter.rs)) cover selected contracts and host-wired adaptation. They are not a complete dispatcher, MCP server, or authorization service.
+- **npm plugin bridge** ([`rust/src/plugins.rs`](../../rust/src/plugins.rs)) hosts the separate JavaScript API v2 contract through Node.js. It is not the primary Metafac library API and is not a sandbox. See the [plugin API reference](../reference/plugin-api.md#rust-host-bridge).
 
-An LLM decides whether a direct utility call or a graph best fits the requested work. Integration operations stay usable without a runner; a caller may expose them through its own CLI or other interface. Workflow context is local to a run; metadata producers must precede their consumers. Conditional transitions use pure checks and named edges. Graph cycles require a finite execution bound.
+Callers decide whether a direct operation or caller-owned graph fits the task. Workflow context and persisted run data do not establish authorization or proof of external state. TypeScript workflow adapters mentioned in some guides/examples are JavaScript-only; the Rust crate does not expose their `metafac/workflow/steps/*` package paths or claim equivalent adapter implementations.
 
 ## Failure and safety boundaries
 
-Each integration validates its own input boundary, limits child-process or HTTP execution where applicable, and reports errors through its typed result or exception contract. Callers remain responsible for choosing authorized operations, reviewing destructive actions, and supplying operator-controlled credentials. Repository-controlled configuration must not broaden credential destinations.
+Operations may require local executables, SDKs, credentials, network access, host callbacks, or provider configuration; requirements and side effects vary by module. Callers remain responsible for choosing authorized operations, reviewing destructive changes, and supplying operator-controlled credentials. Tool hosts must authorize each effect independently and avoid exposing secrets through errors or retained output.
 
-Workflow execution does not provide automatic resume, retry, or rollback. A bounded graph cycle is caller-defined control flow and can repeat a mutation; it does not make that mutation idempotent. If a caller composes mutations across multiple utilities, it must define the failure and recovery behavior for that specific task, including uncertain external success and checkpoint failure. Tests should use injected runtimes and temporary repositories rather than live credentials or provider state.
+Workflow execution does not provide automatic resume, retry, or rollback. A caller-defined bounded graph can repeat a mutation and does not make it idempotent. Applications composing mutations must define failure and recovery behavior, including uncertain external success and persistence failure. Tests and integrations should use injected runtimes and temporary repositories rather than live credentials or provider state.

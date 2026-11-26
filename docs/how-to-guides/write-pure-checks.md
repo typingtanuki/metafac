@@ -1,60 +1,36 @@
-# Write a pure workflow check
+# Write a pure Rust workflow check
 
-**Use this guide when:** a workflow needs to decide whether current inputs or context satisfy a condition. A check must not change state.
+A `WorkflowCheck` is a decision boundary: it evaluates declared JSON input and context and returns `CheckResult`. Keep collection and mutation in separate operations or actions. Use `WorkflowSchema` to declare the fields that a check consumes.
 
 ## Keep effects out of checks
 
-Checks must not write files, run state-changing commands, mutate input, or update metadata. Put result-producing work in an action, then have the check inspect the stored result. Its input and context schemas declare the properties it needs from workflow input and metadata; the runner projects and validates those values before calling `evaluate(input, context)`.
-Give each input/context schema and each property a concise `.describe()` string. Explain value meaning, units, format, and the source of metadata values; generated JSON Schema preserves these details for agent-facing operation context.
+Checks should be deterministic and side-effect-free. Do not write files, run mutating commands, prompt, mutate input, or update workflow metadata. Collect required values before the check runs; use an action for result-producing work.
 
+Metafac includes a directly callable disk-space decision helper:
 
-```ts
-import { z } from "zod";
-import type { Check } from "../../workflow/types.js";
-import { DISK_USAGE } from "../../workflow/actions/system-resources.js";
+```rust
+use metafac::system_resources::{check_minimum_available_disk_space, DiskUsage};
+use std::path::PathBuf;
 
-const inputSchema = z.object({
-  minimumAvailableBytes: z.number().int().nonnegative().describe("Minimum number of available bytes required to pass."),
-}).describe("Threshold used to evaluate collected disk capacity.");
-const contextSchema = z.object({
-  [DISK_USAGE]: z.object({
-    availableBytes: z.number().describe("Filesystem bytes available to non-privileged processes."),
-  }).describe("Disk-capacity snapshot collected earlier in the workflow."),
-}).describe("Metadata values used by the disk-capacity check.");
-
-export const enoughDiskSpaceCheck: Check<object, typeof inputSchema, typeof contextSchema> = {
-  id: "minimum-available-disk-space",
-  inputSchema,
-  contextSchema,
-  describe: () => ({
-    title: "Minimum available disk space",
-    summary: "Checks a collected disk snapshot.",
-    description: "Passes when the collected disk snapshot meets the requested minimum.",
-    resultSchema: { anyOf: [{ const: true }, { type: "string", minLength: 1 }] },
-    effects: [],
-    credentials: [],
-    requiredTools: [],
-  }),
-  evaluate({ minimumAvailableBytes }, { diskUsage }) {
-    return diskUsage.availableBytes >= minimumAvailableBytes
-      ? true
-      : "Not enough disk space is available.";
-  },
-};
+fn main() -> Result<(), String> {
+    let usage = DiskUsage {
+        path: PathBuf::from("."),
+        total_bytes: 100,
+        used_bytes: 50,
+        available_bytes: 50,
+        capacity_percent: 50.0,
+    };
+    check_minimum_available_disk_space(Some(&usage), 50)?;
+    Ok(())
+}
 ```
 
+`get_disk_usage` performs the separate host inspection. The check accepts an optional collected result and minimum byte threshold; missing or invalid data and insufficient capacity return an explanation.
 
-## Keep checks independently callable
+## Compose and test
 
-Put the decision in an exported pure function that accepts explicit serializable inputs (including any collected result it needs) and returns `true` or a non-empty explanation. The workflow `Check` is a thin adapter that reads context and calls that function. Do not make the decision depend on an implicit metadata key, hidden runner state, prompting, I/O, or mutation.
+Attach a `WorkflowCheck` as a pre-execution gate when failure must stop the step, as a switch when only that step should be skipped, or on a branch transition when routing is required. The [workflow example](../../examples/workflows/compose.rs) demonstrates validated graph construction; the [`metafac::workflow` API](../../rust/src/workflow.rs) defines handler and schema contracts.
 
-A standalone command-line wrapper should be able to call the same pure function directly and map pass/fail to its own output and exit status. Document the input/result contract and keep the evaluator deterministic; any collection needed for the decision belongs in a separate directly callable operation or action.
+Test passing, failing, missing, and invalid values without live host state. The Rust unit tests in [`system_resources.rs`](../../rust/src/system_resources.rs) exercise the reusable disk-space decision. Run `cargo test --locked --all-targets`.
 
-Return `true` to pass or a non-empty explanation string to fail. Use a `preExecutionGate` when failure must stop the workflow, a `preExecutionSwitch` when only this step should be skipped, or a conditional `next` edge to route based on the result.
-## Test and validate
-
-Cover passing and failing values, missing operation results, invalid inputs, and unchanged metadata. The pure evaluator can be called directly by a CLI; its workflow adapter reads the collected result from context. See [`src/workflow/checks/system-resources.ts`](../../src/workflow/checks/system-resources.ts) and [`test/system-resources.test.ts`](../../test/system-resources.test.ts).
-
-Run `pnpm typecheck && pnpm test && git diff --check`.
-
-A check returning `undefined`, an empty string, or another invalid value fails runtime validation. A check that runs a mutating command belongs in an action. Ensure the graph runs any metadata producer before the check.
+The caller remains responsible for operation selection, credentials, authorization, and recovery. Effect metadata describes risk but does not grant permission.

@@ -123,8 +123,16 @@ try {
     "dist/plugins/index.js",
     "docs/reference/plugin-api.md",
     "docs/how-to-guides/migrate-to-plugins.md",
+    "examples/authorized-task-host.rs",
+    "examples/host-diagnostics.rs",
+    "examples/network-diagnostics.rs",
+    "examples/node-package-manager.rs",
+    "examples/ssh.rs",
+    "examples/static-analysis.rs",
+    "examples/system-resources.rs",
+    "examples/workflows/compose.rs",
+    "examples/workflows/issue-to-reviewed-pr.rs",
     "examples/plugins/text-tools/package.json",
-    "examples/workflows/node-package-manager-check.ts",
     "agent/skills/metafac/SKILL.md",
   ], "npm artifact");
 

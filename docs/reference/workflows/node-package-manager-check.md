@@ -1,5 +1,17 @@
-# Node package manager validation workflow sample
+# Node package manager validation
 
-This caller-owned graph runs the selected package manager's `test`, `build`, and `lint` scripts in order. The packaged [source example](../../../examples/workflows/node-package-manager-check.ts) exports `createNodePackageManagerWorkflow("pnpm")`; constructing it runs no command.
+Node projects remain supported by Rust's direct package-manager API. This is not a default workflow: the caller chooses whether and when to execute project scripts. The [Rust source example](../../../examples/node-package-manager.rs) demonstrates package-manager detection without running commands.
 
-The example uses the public `metafac` subpath imports and is compiled by `pnpm typecheck`. The [usage guide](../../how-to-guides/use-node-package-manager-steps.md) shows how to compose the steps directly. Project scripts are executable code; the caller selects the repository, execution time, and authorization policy.
+```rust
+use metafac::node_package_manager::{detect_node_package_manager, PackageManagerDetection};
+use std::path::Path;
+
+fn selected_manager() -> Result<Option<&'static str>, String> {
+    Ok(match detect_node_package_manager(Path::new("."))? {
+        PackageManagerDetection::Detected(manager) => Some(manager.as_str()),
+        PackageManagerDetection::Ambiguous | PackageManagerDetection::NotFound => None,
+    })
+}
+```
+
+To run scripts, call `run_node_package_script_system` for each explicitly selected `NodePackageScript` using `NodePackageManagerOptions`. Project scripts are executable code; the caller selects the repository, execution time, and authorization policy.

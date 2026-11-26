@@ -9,9 +9,7 @@
   "files": [
     "dist",
     "docs",
-    "examples/plugins/text-tools",
-    "examples/workflows/issue-to-reviewed-pr.ts",
-    "examples/workflows/node-package-manager-check.ts",
+    "examples",
     "agent/skills/metafac",
     "agent/skills/metafac-workflow-author"
   ],
@@ -32,7 +30,7 @@
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.build.json",
     "build:rust": "cargo build --release --locked",
-    "test:rust": "cargo test --locked",
+    "test:rust": "cargo test --locked --all-targets",
     "api:report": "pnpm run build && node scripts/api-compatibility.mjs --update",
     "capability:registry": "node --import tsx scripts/generate-capability-registry.ts",
     "check:fast": "node --import tsx .metafac/scripts/check-pipeline.ts fast",

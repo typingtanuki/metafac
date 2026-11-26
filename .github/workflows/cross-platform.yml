@@ -28,8 +28,9 @@ jobs:
         run: |
           cargo fmt --all -- --check
           cargo clippy --all-targets --all-features -- -D warnings
-          cargo test --locked
-          cargo build --locked
+          cargo test --locked --all-targets
+          cargo build --locked --all-targets
+          cargo run --locked --example compose
           cargo run --locked -- --help
           cargo run --locked -- --version
       - uses: pnpm/action-setup@v4

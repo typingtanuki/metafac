@@ -17,11 +17,14 @@ const MAX_WORK_ITEM_BYTES: usize = 1_048_576;
 const MAX_APPROVALS: usize = 100;
 static WORK_ITEM_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 
+pub type PayloadValidator = Box<dyn Fn(&Value) -> Result<(), String> + Send + Sync>;
+pub type StageValidator = Box<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
+
 /// Runtime validators remain owned by the caller and are invoked on reads and writes.
 pub struct WorkItemSchemas {
-    pub inputs: Box<dyn Fn(&Value) -> Result<(), String> + Send + Sync>,
-    pub artifacts: BTreeMap<String, Box<dyn Fn(&Value) -> Result<(), String> + Send + Sync>>,
-    pub stage: Option<Box<dyn Fn(&str) -> Result<(), String> + Send + Sync>>,
+    pub inputs: PayloadValidator,
+    pub artifacts: BTreeMap<String, PayloadValidator>,
+    pub stage: Option<StageValidator>,
 }
 
 impl WorkItemSchemas {
@@ -119,6 +122,8 @@ pub enum WorkItemApproval {
     },
 }
 
+/// The work item stays inline to avoid allocating on the common read path.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum WorkItemLookup {
     Found(WorkItem),
@@ -1115,8 +1120,10 @@ mod tests {
                 )
                 .is_err()
         );
-        let mut update = WorkItemUpdate::default();
-        update.stage = Some("step-two".into());
+        let update = WorkItemUpdate {
+            stage: Some("step-two".into()),
+            ..WorkItemUpdate::default()
+        };
         let changed = store.update(&item.id, 2, update, &schemas).unwrap();
         let second = store
             .request_approval(

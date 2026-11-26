@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{LazyLock, OnceLock};
 
 const COMMAND_TIMEOUT_MS: u64 = 5_000;
 const COMMAND_OUTPUT_LIMIT: usize = 64 * 1024;
@@ -448,7 +448,8 @@ pub fn inspect_gradle_environment<R: CapturedCommandRunner>(
     let mut declarations = Vec::new();
     let mut root_properties = HashMap::new();
     let mut resolver_plugin_seen = false;
-    static RESOLVER: OnceLock<Regex> = OnceLock::new();
+    static RESOLVER: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"foojay-resolver(?:-convention)?|resolverClass\s*=").unwrap());
     for path in files {
         let metadata = match fs::symlink_metadata(&path) {
             Ok(m) => m,
@@ -475,12 +476,7 @@ pub fn inspect_gradle_environment<R: CapturedCommandRunner>(
         if relative.ends_with(".gradle") || relative.ends_with(".gradle.kts") {
             declarations.extend(parse_toolchains(&text, &relative));
         }
-        if RESOLVER
-            .get_or_init(|| {
-                Regex::new(r"foojay-resolver(?:-convention)?|resolverClass\s*=").unwrap()
-            })
-            .is_match(&text)
-        {
+        if RESOLVER.is_match(&text) {
             resolver_plugin_seen = true;
         }
     }

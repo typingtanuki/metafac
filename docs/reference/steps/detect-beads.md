@@ -1,11 +1,3 @@
 # Detect Beads
 
-## Behavior
-
-Checks the selected repository for a Beads workspace and records availability.
-
-## Requirements and parameters
-
-Runs repository-scoped `bd where --json`; `bd` unavailable/no workspace means optional tracking is disabled.
-
-Implementation: `src/workflow/steps/signal/beads-detection.ts`. This reusable component may be composed into a caller-owned workflow; see the [workflow samples](../index.md).
+The former TypeScript Beads-detection workflow step is not part of the Rust crate. Rust provides task-tracker operations through [`task_tracker`](../../../rust/src/task_tracker.rs), but does not provide the old optional tracker detection step or feature-workflow wiring. Applications choose their provider and availability policy.

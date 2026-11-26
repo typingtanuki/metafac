@@ -1,5 +1,37 @@
 # Configure versioned factory policy
 
-`parseFactoryPolicy` and `runWithFactoryPolicy` from `metafac/integrations/factory-policy` validate strict versioned JSON before workflow execution. Version 2 declares workflow defaults, approved tools, network mode/host allowlist, artifact retention days, and human review gates. Unknown fields and unsupported versions fail closed. Version 1 is explicitly migrated to v2; enabled network access without an approved host is rejected.
+Rust exposes strict JSON parsing, v1-to-v2 migration, and callback gating through `metafac::factory_policy`. `parse_factory_policy` returns a normalized `FactoryPolicy`; `run_with_factory_policy` invokes its callback only after validation succeeds.
 
-`runWithFactoryPolicy` parses and validates before invoking the supplied runner, so invalid policy cannot start the run. This is configuration validation, not an authorization engine: hosts must enforce approved tools, network policy, retention, and review gates at each operation.
+```rust
+use metafac::factory_policy::{parse_factory_policy, run_with_factory_policy};
+use serde_json::json;
+
+fn validate_policy() -> Result<(), String> {
+    let input = json!({
+        "version": 2,
+        "workflowDefaults": {
+            "maxAttempts": 3,
+            "timeoutMs": 60000,
+            "requiredChecks": ["tests"]
+        },
+        "approvedTools": ["runUnitTests"],
+        "networkPolicy": {
+            "mode": "allowlist",
+            "allowedHosts": ["registry.example"]
+        },
+        "artifactRetentionDays": 30,
+        "reviewGates": {
+            "requireHumanBeforeRelease": true,
+            "requireHumanForHighRisk": true
+        }
+    });
+    let policy = parse_factory_policy(&input)?;
+    assert_eq!(policy.value()["version"], 2);
+    run_with_factory_policy(&input, |validated| {
+        let _approved_tools = &validated.value()["approvedTools"];
+    })?;
+    Ok(())
+}
+```
+
+Parsing rejects unsupported versions, unknown keys, invalid limits, and duplicate names. Version 1 migrates to normalized version 2. The callback is a caller-provided operation; policy fields and validation do not authorize tools, network access, retention, or review decisions. The host must enforce those controls at each consequential operation.

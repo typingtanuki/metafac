@@ -96,9 +96,13 @@ fn journal_directory() -> Result<PathBuf, JournalError> {
     let directory = if let Some(directory) = configured {
         directory
     } else {
-        let home = std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .ok_or_else(|| JournalError::new("Could not determine the user's home directory"))?;
+        let home = if cfg!(windows) {
+            std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))
+        } else {
+            std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))
+        }
+        .map(PathBuf::from)
+        .ok_or_else(|| JournalError::new("Could not determine the user's home directory"))?;
         home.join(".software-factory").join("run-journal")
     };
     if directory.is_absolute() {

@@ -383,8 +383,11 @@ pub fn install_android_apk_set<
         ));
     }
     let apk = fingerprint(&root, &options.apk_set_path, "APK set", ".apks")?;
-    let selected =
-        select_connected_android_serials(&root, &[options.serial.clone()], device_runner)?;
+    let selected = select_connected_android_serials(
+        &root,
+        std::slice::from_ref(&options.serial),
+        device_runner,
+    )?;
     authorize_android_device_mutations(
         &[AndroidDeviceMutation::InstallApks {
             serial: selected[0].clone(),

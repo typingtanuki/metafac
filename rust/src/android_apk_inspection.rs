@@ -311,7 +311,7 @@ mod tests {
                     if command.file == Path::new("apkanalyzer") && command.args[0] == "apk" {
                         "com.example.app 42 1.4.2".into()
                     } else {
-                        "Signer #1 certificate SHA-256 digest: ab".repeat(1)
+                        "Signer #1 certificate SHA-256 digest: ab".into()
                     },
                 ],
                 timed_out: false,

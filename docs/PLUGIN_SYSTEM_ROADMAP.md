@@ -233,4 +233,4 @@ The implementation must avoid logging or rendering credentials and must bound de
 - [Pi settings](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/settings.md#resources) — user/project package and resource scope.
 - [Pi project trust](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/security.md#understand-project-trust) — trust gates and limits.
 - [Pi package catalog](https://pi.dev/packages) — npm package discovery and published metadata.
-- Current [workflow step/check contracts](../src/workflow/types.ts), [Metafac skill](../agent/skills/metafac/SKILL.md), and [workflow-author skill](../agent/skills/metafac-workflow-author/SKILL.md).
+- Current [plugin API contract](reference/plugin-api.md), [Metafac skill](../agent/skills/metafac/SKILL.md), and [workflow-author skill](../agent/skills/metafac-workflow-author/SKILL.md). Rust workflow graph contracts are in [`rust/src/workflow.rs`](../rust/src/workflow.rs); there is no Rust step/check adapter package.

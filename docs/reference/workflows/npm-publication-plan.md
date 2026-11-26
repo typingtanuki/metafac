@@ -1,6 +1,6 @@
 # npm publication plan — not enabled
 
-This is a decision plan, not a publishing workflow. **Do not publish or change package visibility until maintainers explicitly approve public npm distribution.** The root `package.json` is currently `private: true`; it has no `repository` field. The current GitHub Actions workflow runs cross-platform checks only. The existing protected release sample creates a source-only GitHub Release and does not publish npm packages.
+This decision plan applies only to a future standalone npm plugin package, not the Metafac repository's root release. The primary product is now a Rust crate/CLI; the root `package.json` and TypeScript library were removed. npm API v2 is a separate plugin boundary; no npm plugin publishing workflow is enabled or authorized by this plan. CI tests the Rust host and plugin bridge but does not publish npm packages.
 
 ## Recommendation after a public-release decision
 
@@ -8,7 +8,7 @@ Use a human-reviewed version PR, then npm staged publishing with an OIDC trusted
 
 1. Adopt `release-please` for release PRs. It follows Conventional Commits, maintains version/changelog updates, and creates a tag/GitHub Release after a maintainer merges the PR; it does not publish package-manager artifacts. Decide whether `CHANGELOG.md` or `docs/RELEASE_NOTES.md` is the canonical release history before configuring it. Keep release PR checks and review required.
 2. After the tagged commit is reviewed, an authorized maintainer manually dispatches a package-staging workflow against that exact `vMAJOR.MINOR.PATCH` tag. This explicit dispatch avoids relying on a tag event created by `GITHUB_TOKEN`: GitHub does not start a new workflow for most events caused by that token. Use a narrowly scoped GitHub App only if automatic tag-to-workflow handoff later becomes worth its extra credential and permission surface.
-3. In an unprivileged job, check out the exact tag, install the pinned pnpm version with the frozen lockfile, and run the same shared gates as CI with `pnpm check:ci`. Inspect the package contents and create one tarball. Retain its SHA-256 with the run evidence.
+3. In an unprivileged job, check out the exact plugin tag, install that package's pinned Node/package-manager versions according to its lockfile, and run its own declared validation gates. Inspect the package contents and create one tarball. Retain its SHA-256 with the run evidence.
 4. A separate minimal job downloads and verifies that tarball, then runs `npm stage publish <tarball>` using a GitHub-hosted runner and npm CLI 11.15.0 or newer. Grant `id-token: write` only to this job and configure the npm trusted publisher for the exact repository, workflow filename, and staging environment. Grant it **stage-publish only**, never direct `npm publish` or dist-tag permission. Do not expose a long-lived npm write token or run project build scripts in the OIDC-enabled job.
 5. A maintainer reviews the staged name, version, downloaded tarball, checksums, source tag, CI result, and provenance before approving the stage in npm with 2FA. Reject unexpected stages. Verify the registry version and provenance after approval; a failed client response is not proof that staging or approval had no remote effect, so inspect npm's current staged/published state before retrying.
 
@@ -16,10 +16,10 @@ Use a human-reviewed version PR, then npm staged publishing with an OIDC trusted
 
 ## Preconditions before enabling anything
 
-- Maintainers explicitly decide the package is public, confirm `metafac` is the intended available npm name and controlled by the right account/organization, and approve the public placeholder behavior on first staging.
-- Change `private: true` only as part of that approved release work. Add the exact public GitHub `repository.url`; npm requires it to match the publishing source for trusted publishing and provenance.
+- Maintainers explicitly decide the standalone plugin package is public, confirm its intended npm package name is available and controlled by the right account/organization, and approve the public placeholder behavior on first staging.
+- Change the plugin package's `private: true` only as part of that approved release work. Add the exact public GitHub `repository.url` to its metadata; npm requires it to match the publishing source for trusted publishing and provenance.
 - Confirm repository visibility. npm provenance from GitHub Actions is generated only for a public repository and public package. Trusted publishing itself can authenticate a workflow without a long-lived token, but it does not make a private source repository eligible for public provenance.
-- Review package contents, license, README, exported declarations, lockfile, and dependencies with `pnpm check:package` and `npm pack --dry-run`. The current package check validates the package artifact; it is not approval to publish.
+- Review plugin package contents, license, README, exported declarations, lockfile, and dependencies with that package's own quality gates and `npm pack --dry-run`. The Rust repository's gates do not validate an external plugin package artifact; neither check is approval to publish.
 - Protect `v*` tag creation and use only reviewed tags. Pin third-party GitHub Actions to full commit SHAs, disable package-manager caches in the release build, use finite job timeouts, and set least-privilege permissions. Keep OIDC unavailable to PR/test jobs.
 - Configure the npm trusted publisher only when ready to complete the first successful publish: npm says a new trusted-publisher setup must be validated by a successful publish within two days, and its workflow identity fields cannot be edited after creation. Verify the exact repository, workflow filename, and environment before creating it.
 

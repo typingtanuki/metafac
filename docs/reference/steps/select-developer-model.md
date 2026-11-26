@@ -1,11 +1,3 @@
 # Select developer model
 
-## Behavior
-
-Stores the selected pi model under the developer role for code generation.
-
-## Requirements and parameters
-
-User selects an available pi model; credentials/runtime must be configured.
-
-Implementation: `src/workflow/steps/triage/select-model.ts`. This reusable component may be composed into a caller-owned workflow; see the [workflow samples](../index.md).
+The former TypeScript Pi model-selection step is not part of the Rust crate. Rust has no packaged model selection, developer runtime, or feature workflow. Applications choose and authorize their own model integration.

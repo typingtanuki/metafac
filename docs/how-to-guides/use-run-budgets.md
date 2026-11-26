@@ -1,17 +1,22 @@
 # Gate workflow continuation on run budgets
 
-`evaluateExecutionBudget` compares caller-recorded elapsed time and model spend with explicit limits. It returns `within-budget` only when both measurements are present and at or below the limit. An exceeded limit is `exceeded`; absent usage is `unknown`. Both states set `mayContinue: false`, so missing provider token/cost data cannot be treated as success.
+`metafac::workflow_budget::evaluate_execution_budget` compares caller-recorded elapsed time and cost with explicit limits. Both metrics must be present and within limits for `may_continue` to be true; missing usage is `Unknown` and overruns are `Exceeded`.
 
-```ts
-import { evaluateExecutionBudget } from "metafac/workflow/run-budget";
+```rust
+use metafac::workflow_budget::{
+    evaluate_execution_budget, ExecutionBudgetLimits, ExecutionBudgetUsage,
+};
 
-const budget = evaluateExecutionBudget(
-  { maxElapsedMs: 15 * 60_000, maxCostUsd: 2.5 },
-  { elapsedMs: elapsedSinceRunStart, costUsd: providerReportedCostUsd },
-);
-if (!budget.mayContinue) {
-  // Pause the caller-owned work item and report budget.status and its details.
+let budget = evaluate_execution_budget(
+    ExecutionBudgetLimits { max_elapsed_ms: 15.0 * 60.0 * 1_000.0, max_cost_usd: 2.5 },
+    ExecutionBudgetUsage {
+        elapsed_ms: Some(elapsed_since_run_start),
+        cost_usd: provider_reported_cost_usd,
+    },
+)?;
+if !budget.may_continue {
+    // Pause caller-owned work and report status, missing_usage, and exceeded.
 }
 ```
 
-The utility does not run subprocesses, infer provider pricing, estimate unreported usage, or cancel an in-flight operation. Call it at workflow continuation boundaries using authoritative accumulated measurements; hosts own pause/termination and accounting policy.
+The utility does not run subprocesses, infer pricing, estimate unreported usage, or cancel in-flight work. Call it at continuation boundaries using authoritative accumulated measurements; the host owns pause/termination and accounting policy. This is a direct operation, not a workflow-step adapter.

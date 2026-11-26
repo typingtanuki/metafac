@@ -1,38 +1,52 @@
 # Accept factory work intake
 
-`metafac/workflow/intake` normalizes manual, scheduled, and selected GitHub events into durable work items. The API validates the request, invokes a host-owned authorization callback, and only then persists the item. It does not start a workflow or schedule a worker.
+`metafac::workflow_intake` exposes direct operations that validate and authorize manual/scheduled requests or authenticated GitHub webhook events before durably creating work items. It does not start workflows, host HTTP transport, or schedule workers. These are direct operations, not workflow-step adapters.
 
 ## Manual and scheduled requests
 
-Use a stable, unique idempotency key for each logical request. For recurring schedules, include the occurrence identifier, not only the schedule name:
+Supply a stable unique idempotency key for each logical request; recurring schedules should include an occurrence identifier. The store and runtime schemas remain caller-owned:
 
-```ts
-import { acceptFactoryIntake } from "metafac/workflow/intake";
+```rust
+use metafac::workflow_intake::accept_factory_intake;
+use metafac::workflow_work_items::{WorkItemSchemas, WorkItemStore};
+use serde_json::json;
 
-const result = await acceptFactoryIntake({
-  source: "schedule",
-  idempotencyKey: "nightly-dependency-review/2026-11-18T02:00:00Z",
-  title: "Nightly dependency review",
-  request: "Review the configured dependency updates.",
-  repository: "acme/service",
-}, authorizeExactRequest);
-
-// accepted=false means this delivery was already persisted.
+let schemas = WorkItemSchemas::new(|inputs| {
+    inputs.as_object().map(|_| ()).ok_or_else(|| "inputs must be an object".into())
+});
+let store = WorkItemStore::new(store_path);
+let result = accept_factory_intake(
+    &store,
+    &schemas,
+    &json!({
+        "source": "schedule",
+        "idempotencyKey": "nightly-review/2026-11-18T02:00:00Z",
+        "title": "Nightly dependency review",
+        "request": "Review configured dependency updates.",
+        "repository": "acme/service"
+    }),
+    &|_request| Ok(true), // Replace with host-owned authorization policy.
+)?;
+assert!(result.accepted);
 ```
 
-Manual input uses `source: "manual"` and a caller-generated request ID as the idempotency key. A duplicate with the same source and key returns the original item only when title, request, repository, and source URL match. Reuse with changed content is rejected.
+Manual input uses `source: "manual"` and a caller-generated request ID as the key. A duplicate source/key returns the existing item only when all request content matches; changed content is rejected.
 
 ## GitHub webhook events
 
-`acceptGitHubWebhook` accepts `issues`/`opened` and `issue_comment`/`created` events for PR comments. It uses `X-GitHub-Delivery`'s value as the idempotency key and creates a normalized intake record. It rejects other event/action pairs, malformed payloads, and comments not attached to a pull request.
+For supported `issues`/`opened` and `issue_comment`/`created` (pull-request comments) events, pass the exact raw body and `X-Hub-Signature-256` value. The operation verifies the HMAC-SHA256 signature before parsing/authorization and rejects bodies larger than 2 MiB. It does not implement an HTTP server or transport.
 
-The library does not host an HTTP endpoint or verify webhook HMAC signatures. The ingress host must verify GitHub's signature against the exact raw request body before calling this function, then authorize the repository, actor, event, and requested work in the callback. The callback must be host-owned policy, not an agent-provided function or value.
+```rust
+use metafac::workflow_intake::{accept_github_webhook, GitHubWebhookIntake};
 
-```ts
-import { acceptGitHubWebhook } from "metafac/workflow/intake";
-
-// Verify the raw webhook signature before parsing or calling this API.
-const result = await acceptGitHubWebhook({ eventName, action, deliveryId, payload }, authorizeExactRequest);
+let input = GitHubWebhookIntake {
+    event_name: event_name.into(),
+    action: action.into(),
+    delivery_id: delivery_header.into(),
+    raw_body, // Unmodified received bytes
+    signature: signature_header.into(),
+};
+let result = accept_github_webhook(&store, &schemas, &input, webhook_secret, &authorize)?;
 ```
 
-The intake record is durably written to the work-item store before the function returns. A later caller may dispatch it; this module does not provide queue leases or exactly-once execution. Each event ID maps to a deterministic UUID and duplicate concurrent creates converge on one record. Intake request bodies are untrusted data and may contain sensitive content; enforce input policy before persistence and never include credentials. See the [work-item storage contract](use-work-items.md), [GitHub context guide](use-github-context.md), and [capability index](../reference/capabilities.md).
+The delivery header is validated but is not trusted as the idempotency key: the key is derived from the event name, action, and signed raw-body bytes. The host must authorize repository, actor, event, and requested work; callbacks must be host-owned policy, never agent-provided. Intake persists the item before return. It provides neither queue leases nor exactly-once execution. Treat payloads as untrusted and potentially sensitive; see [work-item storage](use-work-items.md).

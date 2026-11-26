@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   test:
-    name: ${{ matrix.os }} / Rust 1.93.1 + Node 22.19
+    name: ${{ matrix.os }} / Rust 1.93.1
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -17,24 +17,20 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.19.0
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.93.1
           components: clippy, rustfmt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
       - name: Test and build Rust crate
         run: |
           cargo fmt --all -- --check
-          cargo clippy --all-targets --all-features -- -D warnings
+          cargo clippy --locked --all-targets --all-features -- -D warnings
           cargo test --locked --all-targets
           cargo build --locked --all-targets
           cargo run --locked --example compose
+          cargo run --locked --example issue-to-reviewed-pr
           cargo run --locked -- --help
           cargo run --locked -- --version
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check:ci

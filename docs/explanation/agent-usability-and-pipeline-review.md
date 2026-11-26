@@ -1,6 +1,6 @@
 # Metafac agent usability and pipeline review
 
-**Start with the tool boundary.** A thin MCP host that returns Metafac's real validation results cannot pass the current response schemas. In parallel, fix the first-run path: the recommended local CLI can be an older build, and skills copied into a consumer repository link to docs that `init` does not put there. An agent should be able to establish what it can call, what ran, and what remains blocked without inferring any of those from a successful exit or an empty catalog.
+**Historical baseline review.** This report records issues found against an earlier TypeScript implementation; its findings and proposed actions are not descriptions of the current Rust code. Use the Rust module references below for current contracts.
 
 Scope: repository and packaged-consumer onboarding, local and CI checks, tool discovery and MCP, validation and PR evidence, and agent evaluations. This is a baseline review, not a proposal for a default workflow catalog or a packaged execution host. Keep workflow composition and authorization with the caller. Preserve strict schema validation, bounded diagnostic output, and the distinction between observed evidence and permission to act.
 
@@ -10,11 +10,11 @@ Scope: repository and packaged-consumer onboarding, local and CI checks, tool di
 
 **Reproduced.** In a disposable local Git clone without a checked-out project, `runProjectValidations` returned `outcome: "no-checks"`, `checksRun`, `policy`, and source fields. Returning that object from the MCP dispatcher produced `isError: true` with “Tool result does not match the declared schema.” The same happened when returning a real `runUnitTests` result from an injected successful subprocess: it includes `scope: "unit"`.
 
-The closed object schemas in [`tool-contracts.ts`](../../src/integrations/tool-contracts.ts) (lines 82–117) omit those fields; the [adapter](../../src/integrations/mcp-adapter.ts) rejects extra keys before returning the result. The project-validation input accepts only `repositoryPath`; the eval instead teaches a `policy` argument. A host can project results manually, but silently dropping scope and required-check evidence is not a good default. Align the public tool contract with the real results and state whether validation policy is host-fixed or caller-selectable. Require adapter-level tests for both `checks-run` and `no-checks` and for a scoped unit result.
+At the time of review, the TypeScript MCP schemas omitted fields returned by validation and unit-test operations. The current Rust contracts are defined in [`agent_tools.rs`](../../rust/src/agent_tools.rs) and [`mcp_adapter.rs`](../../rust/src/mcp_adapter.rs); those modules, not the old package sources, are authoritative for current behavior.
 
 ### Tool listing is not host availability — `factory-is0d.4`
 
-**Reproduced.** A dispatcher exercised only for validation listed all 12 tool contracts. [`createMcpToolAdapter`](../../src/integrations/mcp-adapter.ts) uses the static contract map for both listing and name lookup; the supplied dispatcher does not declare the operations it implements. An agent can select an advertised operation that the host cannot perform. Bind discovery and dispatch to the same explicit host-owned subset. An unwired name must never reach authorization or execution; a wired name still requires authorization on every call.
+At the time of review, the TypeScript adapter could advertise operations not implemented by its supplied dispatcher. The current Rust adapter and selected contracts are documented in [`mcp_adapter.rs`](../../rust/src/mcp_adapter.rs) and [`agent_tools.rs`](../../rust/src/agent_tools.rs). A host still owns the available-tool set, dispatch, and per-call authorization.
 
 ### The recommended CLI can be out of date without saying so — `factory-is0d.1`
 
@@ -26,19 +26,19 @@ Keep plugin discovery informational. Preserve the explicit distinction between i
 
 **Baseline finding; resolved by the Rust init port (`factory-bdrr.10`).** The packaged skill originally linked to documentation absent from a freshly initialized consumer, and `init --check` did not validate all installed assets. The native [`cli_init.rs`](../../rust/src/cli_init.rs) installs packaged docs and skills with ownership hashes, checks all managed assets without modifying them, and preserves local edits. Rust tests cover missing/current/drifted states and alternate agent files.
 
-The Rust release workflow packages the executable with sibling `docs/` and `agent/skills/` assets, which the CLI resolves at runtime. The npm artifact checker now validates only the TypeScript API package; native CLI behavior is covered by Rust unit tests and cross-platform CI.
+The Rust release workflow packages the executable with sibling `docs/` and `agent/skills/` assets, which the CLI resolves at runtime. The JavaScript plugin API is a separate hosted contract; native CLI behavior is implemented in Rust.
 
 ## P2 — Make check coverage and gaps visible
 
 ### Local success is narrower than CI success — `factory-is0d.3`
 
-At review time, [the local check](../../.metafac/scripts/development-check.ts) ran tests then lint, while [CI](../../.github/workflows/cross-platform.yml) ran additional package/API checks and a built-CLI smoke. The cross-platform workflow now formats, lints, tests, builds, and smoke-tests the Rust CLI on Linux, Windows, and macOS, then runs `pnpm check:ci` for the remaining TypeScript API, package, and docs gates. The [Node package-manager guide](../how-to-guides/use-node-package-manager-steps.md) still uses `initialStep` where [`Workflow`](../../src/workflow/types.ts) requires `startStep`; that unrelated example remains an outstanding finding.
+At the time of review, local TypeScript and CI checks covered different sets of gates. Current development and cross-platform verification are Rust-oriented; this documentation does not define pnpm gates for the root library. Workflow graph contracts live in [`workflow.rs`](../../rust/src/workflow.rs), and the Node package-manager guide describes Rust operations rather than TypeScript adapters.
 
 Keep a fast check and provide a distinct CI-equivalent path backed by shared gate definitions. Report what passed, failed, or did not run. Compile supported agent-facing examples or verify their documented snippets against public types; do not count a checked link as a checked example.
 
 ### Green fixture smoke does not establish agent behavior — `factory-is0d.6`
 
-[`smokeScenario`](../../eval/agent-behavior.ts) supplies predetermined tool calls and final answers, invokes mock tools directly, and grades the transcript. This tests fixture/grader consistency, not tool selection by an agent. The separate model path creates a real session, but its manually authored tool schemas do not exercise the shipped adapter or contract registry. The mock validation `policy` input is a concrete divergence. [`eval/README.md`](../../eval/README.md) also says both that `pnpm test` runs fixture mode and that it does not execute the separate evaluation suite; name the two paths explicitly.
+At the time of review, the TypeScript fixture harness supplied predetermined calls and did not establish agent tool-selection behavior. The current [`eval/README.md`](../../eval/README.md) documents the Rust deterministic fixture/grader test and clearly distinguishes it from any model-driven evaluation hosted elsewhere.
 
 Keep deterministic CI. Replay representative valid, invalid, and denied requests through shipped contracts with harmless executors, and verify graders reject misleading transcripts. Use the same routing for the corresponding opt-in model cases. Do not report zero fixture unsafe actions as evidence of model safety. This bead depends on `factory-is0d.5`.
 
@@ -50,7 +50,7 @@ Remaining gap: test the configured workflow through the runner with injected act
 
 ### An interrupted check can erase earlier validation evidence — `factory-is0d.8`
 
-[`runProjectValidations`](../../src/integrations/project-validation.ts) accumulates results in memory. If a later check throws, [`createProjectValidationAction`](../../src/workflow/actions/project-validation.ts) never reaches the evidence append and checkpoint (lines 69–89). A failed step can therefore mean “nothing ran” or “some checks finished,” with no structured record to tell an agent which. Separately, the [run store](../../src/workflow/run-store.ts) accepts `lighthouse` as a category but drops its per-tool detail because its tool allowlist omits `lighthouse`.
+This was a finding against the earlier TypeScript validation and run-store implementation. The current Rust contracts are in [`project_validation.rs`](../../rust/src/project_validation.rs) and [`workflow_run_store.rs`](../../rust/src/workflow_run_store.rs); consult those modules for their present evidence and persistence behavior.
 
 Retain bounded per-check evidence for incomplete attempts and distinguish completed, failed, and not-run work. Preserve policy and source identity, but never set `VALIDATED_SOURCE` from incomplete evidence. This is diagnostic evidence, not permission to resume or retry.
 

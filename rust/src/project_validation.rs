@@ -17,6 +17,8 @@ use crate::unit_tests::{
     run_unit_tests_with,
 };
 use std::path::Path;
+type ProjectValidationProgressCallback<'a> =
+    dyn Fn(&ProjectValidationProgress) -> Result<(), String> + 'a;
 
 const CHECKS: [ProjectValidationCheck; 6] = [
     ProjectValidationCheck::Compile,
@@ -114,7 +116,7 @@ pub struct ProjectValidationRuntime<'a> {
     pub security: Option<&'a dyn CapturedCommandRunner>,
     pub container: Option<&'a dyn CommandRunner>,
     pub lighthouse: Option<&'a dyn CapturedCommandRunner>,
-    pub on_progress: Option<&'a dyn Fn(&ProjectValidationProgress) -> Result<(), String>>,
+    pub on_progress: Option<&'a ProjectValidationProgressCallback<'a>>,
 }
 
 #[derive(Clone, Debug, Default)]

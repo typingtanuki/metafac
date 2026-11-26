@@ -2,12 +2,5 @@
   "name": "metafac-agent-project",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
-  "scripts": {
-    "check": "pnpm --dir .. exec tsx .metafac/scripts/development-check.ts",
-    "lint": "pnpm --dir .. exec biome lint --config-path .metafac ."
-  },
-  "devDependencies": {
-    "metafac": "link:.."
-  }
+  "type": "module"
 }

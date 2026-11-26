@@ -23,7 +23,7 @@ flowchart LR
 - **Agent tools and MCP** ([`rust/src/agent_tools.rs`](../../rust/src/agent_tools.rs), [`rust/src/mcp_adapter.rs`](../../rust/src/mcp_adapter.rs)) cover selected contracts and host-wired adaptation. They are not a complete dispatcher, MCP server, or authorization service.
 - **npm plugin bridge** ([`rust/src/plugins.rs`](../../rust/src/plugins.rs)) hosts the separate JavaScript API v2 contract through Node.js. It is not the primary Metafac library API and is not a sandbox. See the [plugin API reference](../reference/plugin-api.md#rust-host-bridge).
 
-Callers decide whether a direct operation or caller-owned graph fits the task. Workflow context and persisted run data do not establish authorization or proof of external state. TypeScript workflow adapters mentioned in some guides/examples are JavaScript-only; the Rust crate does not expose their `metafac/workflow/steps/*` package paths or claim equivalent adapter implementations.
+Callers decide whether a direct operation or caller-owned graph fits the task. Workflow context and persisted run data do not establish authorization or proof of external state. Some older guide text described TypeScript workflow adapters, but those package paths are not supported root APIs; where the Rust crate has an operation counterpart, callers compose it in their own `WorkflowAction` or `WorkflowCheck`.
 
 ## Failure and safety boundaries
 

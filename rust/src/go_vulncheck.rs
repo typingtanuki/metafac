@@ -65,14 +65,9 @@ pub struct GoVulncheckOptions {
     pub package_patterns: Option<Vec<String>>,
     pub timeout_ms: Option<u64>,
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct GoVulncheckRuntime {
     pub now: Option<fn() -> chrono::DateTime<chrono::Utc>>,
-}
-impl Default for GoVulncheckRuntime {
-    fn default() -> Self {
-        Self { now: None }
-    }
 }
 
 #[derive(Default)]
@@ -234,11 +229,10 @@ pub fn run_go_vulncheck(
     }
     let parsed = parse_stream(&output.stdout)?;
     let now = runtime.now.map(|f| f()).unwrap_or_else(chrono::Utc::now);
-    let age = parsed.modified.as_ref().map(|d| {
-        (now.clone() - d.clone())
-            .num_milliseconds()
-            .div_euclid(86_400_000)
-    });
+    let age = parsed
+        .modified
+        .as_ref()
+        .map(|d| (now - *d).num_milliseconds().div_euclid(86_400_000));
     let freshness = match age {
         None => "unknown",
         Some(n) if n < 0 => "unknown",
@@ -354,5 +348,35 @@ mod operation_tests {
         assert_eq!(result.database_age_days, Some(1));
         assert_eq!(result.database_freshness, "recent");
         assert_eq!(result.workspace_path, std::path::PathBuf::from("."));
+    }
+    #[test]
+    fn future_database_timestamp_is_unknown() {
+        let dir = tempfile::tempdir().unwrap();
+        let options = GoVulncheckOptions {
+            repository_path: dir.path().into(),
+            workspace_path: None,
+            package_patterns: None,
+            timeout_ms: None,
+        };
+        let runner = |_: &CapturedCommandOptions| {
+            Ok(CapturedCommand {
+                exit_code: 0,
+                stdout: r#"{"config":{"protocol_version":"v1.0.0","db_last_modified":"2026-03-03T01:00:00Z"}}"#.into(),
+                stderr: String::new(),
+                timed_out: false,
+                launch_error_code: None,
+                stdout_truncated: false,
+                stderr_truncated: false,
+            })
+        };
+        let result = run_go_vulncheck(
+            &options,
+            &runner,
+            GoVulncheckRuntime {
+                now: Some(fixed_now),
+            },
+        )
+        .unwrap();
+        assert_eq!(result.database_freshness, "unknown");
     }
 }

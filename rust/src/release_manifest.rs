@@ -376,15 +376,9 @@ where
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ReleasePromotionOptions {
     pub timeout_ms: Option<u64>,
-}
-
-impl Default for ReleasePromotionOptions {
-    fn default() -> Self {
-        Self { timeout_ms: None }
-    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

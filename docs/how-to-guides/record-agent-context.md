@@ -1,16 +1,23 @@
 # Record the context supplied to an agent
 
-`createAgentContextManifest` snapshots an explicit list of repository-relative files as SHA-256 digests without retaining file contents. Each path records whether it was required and available at capture. `checkAgentContextFreshness` reports every declared file as current, changed, or missing and returns `incomplete` when required context is absent or no longer available.
+Rust provides explicit-file context snapshots and freshness checks in `metafac::agent_context`. Construct `AgentContextInput` values for the repository-relative paths you intend to record, call `create_agent_context_manifest`, and later pass that manifest to `check_agent_context_freshness`.
 
-```ts
-import { createAgentContextManifest, checkAgentContextFreshness } from "metafac/integrations/agent-context";
+```rust
+use metafac::agent_context::{
+    check_agent_context_freshness, create_agent_context_manifest, AgentContextInput,
+};
+use std::path::Path;
 
-const manifest = await createAgentContextManifest(repositoryPath, [
-  { path: "AGENTS.md" },
-  { path: "docs/architecture.md" },
-]);
-// Persist the manifest with the run record; recheck before relying on its review.
-const freshness = await checkAgentContextFreshness(repositoryPath, manifest);
+fn record_context(root: &Path) -> Result<(), String> {
+    let inputs = [AgentContextInput {
+        path: "src/lib.rs".into(),
+        required: Some(true),
+    }];
+    let manifest = create_agent_context_manifest(root, &inputs)?;
+    let freshness = check_agent_context_freshness(root, &manifest)?;
+    let _ = freshness;
+    Ok(())
+}
 ```
 
-Only declared files are assessed. A `current` result does not imply the agent read every repository file or that the declared list is complete; callers should record the manifest alongside prompt, tool, and policy versions and describe the review scope honestly. File paths must stay in the repository, and files larger than 2 MiB or non-regular inputs are rejected.
+The manifest hashes only explicitly selected, repository-contained regular files and does not retain their contents. Freshness is reported per entry. A fresh result does not establish that the agent read every repository file or that the declared list was complete. Record the manifest alongside prompt, tool, and policy versions and describe review scope honestly.

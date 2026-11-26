@@ -1,11 +1,3 @@
 # Enter repository path
 
-## Behavior
-
-Prompts for and passes the target checkout path.
-
-## Requirements and parameters
-
-Interactive path input; later Git/task-tracker steps require a valid repository.
-
-Implementation: `src/workflow/steps/signal/prompt-for-repository.ts`. This reusable component may be composed into a caller-owned workflow; see the [workflow samples](../index.md).
+The former TypeScript interactive repository-path prompt is not part of the Rust crate. Rust has no packaged feature workflow or repository-selection adapter. Applications must collect and validate repository input themselves; see the [Rust workflow contract](../../../rust/src/workflow.rs) for caller-owned graph composition.

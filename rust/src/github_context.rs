@@ -102,6 +102,12 @@ impl GitHubContextClient<SystemCapturedCommandRunner> {
         }
     }
 }
+
+impl Default for GitHubContextClient<SystemCapturedCommandRunner> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 impl<R: CapturedCommandRunner> GitHubContextClient<R> {
     pub fn with_runner(runner: R) -> Self {
         Self { runner }

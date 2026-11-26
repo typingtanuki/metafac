@@ -188,10 +188,10 @@ fn escaped_path(path: &str) -> String {
     for character in path.chars() {
         let encoded = character.escape_default().to_string();
         if escaped.len() + encoded.len() > 512 {
-            escaped.push_str("…");
+            escaped.push('…');
             break;
         }
-        escaped.push_str(&encoded);
+        escaped.push(character);
     }
     escaped
 }

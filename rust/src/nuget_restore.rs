@@ -131,7 +131,7 @@ fn config_policy(xml: &str, require_signers: bool) -> Result<Policy, String> {
             format!("{}/{}", stack.join("/"), name)
         };
         let a = attrs(tail);
-        if stack.len() == 0 {
+        if stack.is_empty() {
             root = name == "configuration";
             if !root {
                 return Err("NuGet configuration must have a configuration root element".into());
@@ -246,7 +246,7 @@ fn config_policy(xml: &str, require_signers: bool) -> Result<Policy, String> {
     let enforced = signature == "require"
         && !signer_certificates.is_empty()
         && signer_certificates.iter().all(|count| *count > 0);
-    if signature == "require" && !enforced || require_signers && !enforced {
+    if (signature == "require" || require_signers) && !enforced {
         return Err("NuGet trusted signer enforcement requires signatureValidationMode=require and trusted signers with valid certificate fingerprints".into());
     }
     Ok(Policy {

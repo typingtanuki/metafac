@@ -1,11 +1,3 @@
 # Detect task tracker
 
-## Behavior
-
-Selects configured tracker, Jira environment configuration, or detected Beads tracker.
-
-## Requirements and parameters
-
-Reads target `.software-factory.json` and environment. Remote providers require credentials; no tracker is a supported skip.
-
-Implementation: `src/workflow/steps/signal/task-tracker-detection.ts`. This reusable component may be composed into a caller-owned workflow; see the [workflow samples](../index.md).
+The former TypeScript tracker-detection step is not part of the Rust crate. Rust exposes provider configuration and direct operations through [`task_tracker`](../../../rust/src/task_tracker.rs), not the old feature workflow's configuration/environment detection and optional skip composition. Callers must select a provider and authorize any remote access.

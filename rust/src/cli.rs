@@ -60,7 +60,7 @@ pub fn run() -> ExitCode {
         &mut stdout.lock(),
         &services,
     ) {
-        Ok(code) => ExitCode::from(code as u8),
+        Ok(code) => ExitCode::from(code),
         Err(error) => report_error(error),
     }
 }
@@ -88,7 +88,7 @@ fn run_with(
             return Err(format!("--version accepts no arguments\n\n{USAGE}"));
         }
         let bytes = std::fs::read(services.executable)
-            .map_err(|_| "Metafac executable could not be read for identity".to_string())?;
+            .map_err(|_| "Metafac executable could not be read for identity")?;
         writeln!(
             output,
             "{}",
@@ -199,7 +199,7 @@ fn run_install(
     let manager = plugin_manager(project, services);
     manager
         .install(&spec, |summary| {
-            let _ = write!(output, "{}\n", format_trust_summary(summary));
+            let _ = writeln!(output, "{}", format_trust_summary(summary));
             if trust {
                 true
             } else {
@@ -297,7 +297,7 @@ fn run_update(
     }
     manager
         .update(|summary| {
-            let _ = write!(output, "{}\n", format_trust_summary(summary));
+            let _ = writeln!(output, "{}", format_trust_summary(summary));
             if trust {
                 true
             } else {
@@ -394,10 +394,7 @@ fn registry_lookup(
         .map(|version| format!("{}@{version}", canonical.name))
         .unwrap_or(canonical.name);
     let output = npm
-        .run(
-            &["view".into(), package_spec.into(), "--json".into()],
-            project,
-        )
+        .run(&["view".into(), package_spec, "--json".into()], project)
         .map_err(|error| error.to_string())?;
     resolve_registry_metadata(spec, &output).map_err(|error| error.to_string())
 }

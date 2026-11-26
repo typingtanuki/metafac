@@ -613,7 +613,7 @@ mod tests {
             abi: Some("x86_64".into()),
             report_paths: vec!["app/build/report.html".into()],
         };
-        let validated = validate(&[device.clone()]).unwrap();
+        let validated = validate(std::slice::from_ref(&device)).unwrap();
         assert_eq!(task_path(&validated[0].task), ":app:pixel2DebugAndroidTest");
         assert_eq!(sdk_requirements(&validated[0]).len(), 4);
         let mut invalid = device;
@@ -671,7 +671,7 @@ mod tests {
             launch_error_code: None,
         };
         let evidence = scan_evidence(&result, ":app:test", "app:test").unwrap();
-        assert_eq!(evidence.0, true);
+        assert!(evidence.0);
         assert_eq!(evidence.1.as_deref(), Some("FAILED"));
         assert_eq!(evidence.3, ManagedAndroidProvisioning::Observed);
     }

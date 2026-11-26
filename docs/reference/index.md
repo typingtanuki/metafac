@@ -6,6 +6,8 @@ Metafac's primary library and CLI are Rust. The [`metafac` crate](../../rust/src
 
 The [capability index](capabilities.md) maps Rust modules to tasks, effects, host/tool requirements, and authorization boundaries. The [ecosystem support scorecard](ecosystem-support.md) summarizes implementation coverage without claiming complete language or platform support. The [Rust library API](library-api.md) describes crate imports and boundaries.
 
+The [capability index](capabilities.md) also links focused Rust APIs for [factory policy](../../rust/src/factory_policy.rs), [coverage evidence](../../rust/src/coverage_evidence.rs), [agent context snapshots](../../rust/src/agent_context.rs), [Gradle build diagnostics](../../rust/src/gradle_build_diagnostics.rs), [platform workers](../../rust/src/platform_workers.rs), and [bug reproduction](../../rust/src/bug_reproduction.rs).
+
 ## npm plugin API
 
 The npm API v2 is a JavaScript plugin contract hosted by the Rust CLI through Node.js. It is distinct from the Rust crate API. See the [plugin API](plugin-api.md), [authoring guide](../how-to-guides/publish-plugins.md), and [migration guide](../how-to-guides/migrate-to-plugins.md) for package identity, compatibility, and runtime behavior. Plugin descriptions and effect metadata do not authorize operations; the host must validate and authorize calls independently.
@@ -14,7 +16,9 @@ The npm API v2 is a JavaScript plugin contract hosted by the Rust CLI through No
 
 Rust provides reusable workflow graph contracts and execution utilities, but applications supply and select their own graphs. There is no packaged default workflow catalog. Preview/simulation and persisted run utilities do not select a workflow or authorize effects; see the [workflow module](../../rust/src/workflow.rs), [preview module](../../rust/src/workflow_preview.rs), and [capability index](capabilities.md).
 
-Some guides and samples describe TypeScript-only workflow adapters and graphs. Those examples remain JavaScript compositions and must not be read as Rust `metafac::workflow::steps` APIs. They do not establish Rust equivalents or an automatic workflow. See the [Rust library API](library-api.md) for the boundary.
+Workflow utility guides cover [stale-SHA-bound CI failure follow-up](../how-to-guides/use-commit-bound-ci-feedback.md), [privacy-limited trace export](../how-to-guides/export-workflow-traces.md), and [flaky-test history](../how-to-guides/track-flaky-tests.md). These are Rust operations; callers compose them into their own `WorkflowAction` or `WorkflowCheck` where appropriate, without a built-in step adapter.
+
+Some legacy guide material may describe TypeScript workflow adapters; those do not exist in the Rust crate and must not be read as Rust `metafac::workflow::steps` APIs. See the [Rust library API](library-api.md) for this boundary.
 
 ## Rust source examples
 

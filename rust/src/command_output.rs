@@ -96,6 +96,14 @@ pub struct CapturedCommand {
     pub stderr_truncated: bool,
 }
 
+/// Exit status from a secret-bearing command; child output is intentionally discarded.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SecretCommandOutput {
+    pub exit_code: i32,
+    pub timed_out: bool,
+    pub launch_error_code: Option<String>,
+}
+
 /// Injectable boundary for tools that require separate stdout and stderr streams.
 pub trait CapturedCommandRunner {
     fn run(&self, options: &CapturedCommandOptions) -> Result<CapturedCommand, CommandOutputError>;
@@ -374,6 +382,14 @@ fn read_capped(
 pub fn run_captured_command(
     options: &CapturedCommandOptions,
 ) -> Result<CapturedCommand, CommandOutputError> {
+    run_captured_command_inner(options, None, true)
+}
+
+fn run_captured_command_inner(
+    options: &CapturedCommandOptions,
+    secret_environment: Option<&[(OsString, OsString)]>,
+    capture_output: bool,
+) -> Result<CapturedCommand, CommandOutputError> {
     if options.file.as_os_str().is_empty() || options.file.to_string_lossy().contains('\0') {
         return Err(CommandOutputError("Command executable is required".into()));
     }
@@ -402,9 +418,25 @@ pub fn run_captured_command(
     command
         .args(&options.args)
         .current_dir(&options.cwd)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .stdin(Stdio::null());
+    if capture_output {
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    } else {
+        command.stdout(Stdio::null()).stderr(Stdio::null());
+    }
+    if let Some(environment) = secret_environment {
+        command.env_clear();
+        #[cfg(windows)]
+        let inherited_names = ["PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT"];
+        #[cfg(not(windows))]
+        let inherited_names = ["PATH"];
+        for name in inherited_names {
+            if let Some(value) = std::env::var_os(name) {
+                command.env(name, value);
+            }
+        }
+        command.envs(environment.iter().cloned());
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -435,20 +467,24 @@ pub fn run_captured_command(
         }
     };
 
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| CommandOutputError("Could not capture command stdout".into()))?;
-    let stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| CommandOutputError("Could not capture command stderr".into()))?;
-    let maximum_output_bytes = options.max_output_bytes;
-    let capture_tail = options.capture_tail;
-    let stdout_thread =
-        std::thread::spawn(move || read_capped(stdout, maximum_output_bytes, capture_tail));
-    let stderr_thread =
-        std::thread::spawn(move || read_capped(stderr, maximum_output_bytes, capture_tail));
+    let output_readers = if capture_output {
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| CommandOutputError("Could not capture command stdout".into()))?;
+        let stderr = child
+            .stderr
+            .take()
+            .ok_or_else(|| CommandOutputError("Could not capture command stderr".into()))?;
+        let maximum_output_bytes = options.max_output_bytes;
+        let capture_tail = options.capture_tail;
+        Some((
+            std::thread::spawn(move || read_capped(stdout, maximum_output_bytes, capture_tail)),
+            std::thread::spawn(move || read_capped(stderr, maximum_output_bytes, capture_tail)),
+        ))
+    } else {
+        None
+    };
     let mut timed_out = false;
     let status = match child.wait_timeout(Duration::from_millis(options.timeout_ms)) {
         Ok(Some(status)) => status,
@@ -467,14 +503,24 @@ pub fn run_captured_command(
             )));
         }
     };
-    let (stdout, stdout_truncated) = stdout_thread
-        .join()
-        .map_err(|_| CommandOutputError("Command stdout reader panicked".into()))?
-        .map_err(|error| CommandOutputError(format!("Could not read command stdout: {error}")))?;
-    let (stderr, stderr_truncated) = stderr_thread
-        .join()
-        .map_err(|_| CommandOutputError("Command stderr reader panicked".into()))?
-        .map_err(|error| CommandOutputError(format!("Could not read command stderr: {error}")))?;
+    let (stdout, stdout_truncated, stderr, stderr_truncated) =
+        if let Some((stdout_thread, stderr_thread)) = output_readers {
+            let (stdout, stdout_truncated) = stdout_thread
+                .join()
+                .map_err(|_| CommandOutputError("Command stdout reader panicked".into()))?
+                .map_err(|error| {
+                    CommandOutputError(format!("Could not read command stdout: {error}"))
+                })?;
+            let (stderr, stderr_truncated) = stderr_thread
+                .join()
+                .map_err(|_| CommandOutputError("Command stderr reader panicked".into()))?
+                .map_err(|error| {
+                    CommandOutputError(format!("Could not read command stderr: {error}"))
+                })?;
+            (stdout, stdout_truncated, stderr, stderr_truncated)
+        } else {
+            (Vec::new(), false, Vec::new(), false)
+        };
 
     Ok(CapturedCommand {
         exit_code: if timed_out {
@@ -491,12 +537,66 @@ pub fn run_captured_command(
     })
 }
 
+/// Runs a secret-bearing command with a minimal inherited environment and no retained output.
+pub fn run_secret_command_with_env(
+    options: &CapturedCommandOptions,
+    environment: &[(OsString, OsString)],
+) -> Result<SecretCommandOutput, CommandOutputError> {
+    validate_secret_environment(environment)?;
+    let captured = run_captured_command_inner(options, Some(environment), false)?;
+    Ok(SecretCommandOutput {
+        exit_code: captured.exit_code,
+        timed_out: captured.timed_out,
+        launch_error_code: captured.launch_error_code,
+    })
+}
+
+fn validate_secret_environment(
+    environment: &[(OsString, OsString)],
+) -> Result<(), CommandOutputError> {
+    if environment.is_empty() || environment.len() > 32 {
+        return Err(CommandOutputError(
+            "Secret command requires 1 to 32 environment bindings".into(),
+        ));
+    }
+    let mut names = std::collections::HashSet::with_capacity(environment.len());
+    for (name, value) in environment {
+        let Some(name) = name.to_str() else {
+            return Err(CommandOutputError(
+                "Secret environment name is invalid".into(),
+            ));
+        };
+        let valid_name = !name.is_empty()
+            && name.len() <= 128
+            && name.bytes().enumerate().all(|(index, byte)| match index {
+                0 => byte.is_ascii_alphabetic() || byte == b'_',
+                _ => byte.is_ascii_alphanumeric() || byte == b'_',
+            });
+        let normalized = name.to_ascii_uppercase();
+        if !valid_name
+            || matches!(
+                normalized.as_str(),
+                "PATH" | "SYSTEMROOT" | "WINDIR" | "COMSPEC" | "PATHEXT"
+            )
+            || !names.insert(normalized)
+            || value.len() > 32_768
+            || value.to_string_lossy().contains('\0')
+        {
+            return Err(CommandOutputError(
+                "Secret environment binding is invalid or reserved".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
         CapturedCommandOptions, CommandOutputOptions, read_capped, run_captured_command,
-        run_logged_command,
+        run_logged_command, run_secret_command_with_env,
     };
+    use std::ffi::OsString;
     use std::fs;
     use std::path::PathBuf;
 
@@ -567,6 +667,49 @@ mod tests {
         assert_eq!(result.stderr.trim(), "err");
         assert!(!result.stdout_truncated);
         assert!(!result.stderr_truncated);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn secret_command_injects_environment_without_returning_child_output() {
+        let result = run_secret_command_with_env(
+            &CapturedCommandOptions {
+                file: "sh".into(),
+                args: vec![
+                    "-c".into(),
+                    "test \"$METAFAC_TEST_KEY\" = private-api-key && printf '%s' \"$METAFAC_TEST_KEY\" >&2".into(),
+                ],
+                cwd: std::env::current_dir().expect("current directory"),
+                timeout_ms: 5_000,
+                max_output_bytes: 256,
+                capture_tail: false,
+            },
+            &[(OsString::from("METAFAC_TEST_KEY"), OsString::from("private-api-key"))],
+        )
+        .expect("secret command should run");
+        assert_eq!(result.exit_code, 0);
+        assert!(!result.timed_out);
+        assert_eq!(result.launch_error_code, None);
+    }
+
+    #[test]
+    fn secret_command_rejects_reserved_environment_variables() {
+        let error = run_secret_command_with_env(
+            &CapturedCommandOptions {
+                file: "missing-command".into(),
+                args: vec![],
+                cwd: std::env::current_dir().expect("current directory"),
+                timeout_ms: 1_000,
+                max_output_bytes: 1,
+                capture_tail: false,
+            },
+            &[(
+                OsString::from("PATH"),
+                OsString::from("attacker-controlled"),
+            )],
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("reserved"));
     }
 
     #[cfg(unix)]

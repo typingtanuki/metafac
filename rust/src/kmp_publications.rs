@@ -14,6 +14,10 @@ use url::Url;
 pub const MAX_KMP_PUBLICATION_TIMEOUT_MS: u64 = 300_000;
 const DEFAULT_TIMEOUT_MS: u64 = 300_000;
 const TAIL_LINES: usize = 30;
+type KmpPublicationCommandRunner = dyn Fn(
+    &CommandOutputOptions,
+    &[(OsString, OsString)],
+) -> Result<CommandOutput, CommandOutputError>;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct KmpMavenPublicationPlan {
@@ -266,10 +270,7 @@ pub fn publish_kmp_maven_publications(
     bindings: &[PublicationCredentialBinding],
     authorize: &dyn Fn(&KmpMavenPublicationPlan) -> Result<bool, String>,
     secret_provider: &dyn Fn(&PublicationCredentialBinding) -> Result<Option<String>, String>,
-    runner: &dyn Fn(
-        &CommandOutputOptions,
-        &[(OsString, OsString)],
-    ) -> Result<CommandOutput, CommandOutputError>,
+    runner: &KmpPublicationCommandRunner,
 ) -> Result<KmpPublicationResult, String> {
     let (root, destination_url, tasks) = validate(
         &plan.repository_path,
@@ -430,7 +431,7 @@ mod tests {
         let plan = plan_kmp_maven_publications(
             root,
             "https://repo.example/maven",
-            &[task.clone()],
+            std::slice::from_ref(&task),
             None,
             &runner,
         )

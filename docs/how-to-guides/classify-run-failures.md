@@ -1,19 +1,24 @@
 # Classify run failures for recovery
 
-`classifyRunFailure` maps explicit `AgentFailureError` kinds and `HumanHandoffError` into a category, typed status, and recovery guidance. Unknown errors remain blocked and require inspection; the classifier never marks an ambiguous outcome safe to retry.
+`metafac::workflow_failure_taxonomy::classify_run_failure` maps known typed errors into a category, status, and recovery guidance. Unknown errors remain blocked for inspection; the classifier never marks an ambiguous outcome safe to retry.
 
-```ts
-import { classifyRunFailure, HumanHandoffError } from "metafac/workflow/failure-taxonomy";
+```rust
+use metafac::process_diagnostics::{AgentFailureError, AgentFailureKind};
+use metafac::workflow_failure_taxonomy::{
+    classify_run_failure, HumanHandoffError, RunFailureStatus,
+};
 
-try {
-  await runOperation();
-} catch (error) {
-  const disposition = classifyRunFailure(error);
-  if (disposition.status === "waiting-human") notifyAuthorizedReviewer(disposition);
-  else recordFailure(disposition);
+let error = AgentFailureError::new(AgentFailureKind::Timeout, "tool timed out");
+let disposition = classify_run_failure(&error);
+if disposition.status == RunFailureStatus::Blocked {
+    eprintln!("{}: {}", disposition.message, disposition.recovery_guidance);
 }
 
-throw new HumanHandoffError("Production rollout needs operator approval");
+let approval_needed = HumanHandoffError::new("Production rollout needs operator approval");
+let disposition = classify_run_failure(&approval_needed);
+assert_eq!(disposition.status, RunFailureStatus::WaitingHuman);
 ```
 
-Mappings are explicit: test failures and malformed output are code failures; missing tools and timeouts are environment blockers; authorization denials are policy blockers; `HumanHandoffError` is a human handoff. Arbitrary exceptions do not get guessed into a retryable category. Guidance is diagnostic, not authorization: hosts must verify provider state and require the appropriate human/policy decision before retrying or mutating.
+Mappings are explicit: test failures and malformed output are code failures; missing tools and timeouts are environment blockers; authorization denials are policy blockers; `HumanHandoffError` is a human handoff. Arbitrary errors remain `Unknown` and blocked. Guidance is diagnostic, not authorization: hosts must verify provider state and obtain the appropriate human or policy decision before retrying or mutating.
+
+These are direct Rust operations, not workflow-step adapters.

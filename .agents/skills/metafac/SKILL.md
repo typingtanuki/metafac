@@ -1,24 +1,24 @@
 ---
 name: metafac
-description: Use Metafac's typed repository, Git, diagnostics, validation, security, workflow utilities, and trusted plugin capability context from an LLM coding agent.
+description: Use Metafac's Rust library, native CLI, and trusted npm plugin boundary from an LLM coding agent.
 ---
 
-# Metafac utilities
+# Metafac Rust utilities
 
-Metafac provides a TypeScript utility library and a CLI for repository setup, trusted project-local plugin management, and capability discovery. It has no default workflow catalog. Import focused APIs from `metafac/integrations/*` or `metafac/workflow/*`; use the CLI for setup and plugin lifecycle.
+Metafac's primary library and CLI are Rust. Public modules are declared in `rust/src/lib.rs`; use canonical crate paths such as `metafac::system_resources` and `metafac::workflow`. Read the selected module's public types and implementation before use. A public Rust operation is not automatically an agent-callable tool: inspect the [capability index](../../../docs/reference/capabilities.md) and [library API](../../../docs/reference/library-api.md) for scope and boundaries.
 
-Before use, inspect the exported symbols and types for the selected module. Prefer one bounded utility call over composing a workflow when a direct integration suffices. Follow its documented input, side-effect, credential, timeout, and result contracts.
+Prefer a direct operation over a workflow when sequencing adds no value. For explicit sequencing, build a caller-owned `WorkflowDefinition` and select it deliberately; Metafac supplies no default workflow catalog. Keep credentials, host setup, tool dispatch, authorization, and recovery policy in the caller. `WorkflowEffect` metadata, capability descriptors, and persisted records do not authorize effects.
 
-For task-oriented API selection, read the [capability index](../../../docs/reference/capabilities.md); for exact schemas and boundaries, read the [library API](../../../docs/reference/library-api.md). `agentToolContracts` covers selected operations only; it is not a complete registry or dispatcher, and a host must wire tools and enforce authorization.
+Use project-provided fixed wrappers for tests, builds, and linting when available. Otherwise use the documented Rust commands and report the fallback. The cross-platform CI matrix verifies Linux, Windows, and macOS behavior.
 
-For work requiring explicit sequencing, compose a caller-owned `Workflow` from reusable steps/actions/checks and run it with `runWorkflow`. Use the [workflow samples](../../../docs/reference/workflows/) as examples, not defaults. Put caller-owned workflow composition under `.metafac/`; `metafac init` does not generate a workflow. Keep composition code out of Metafac's production source.
+## Agent tools and plugins
 
-Use `pnpm --dir .metafac exec metafac prime` to discover installed plugin capabilities; add `--json` for complete machine-readable descriptors. Prime includes only user-trusted, API-compatible packages and calls each entry's `describe()` method. Importing trusted packages executes JavaScript with the current user's permissions; Metafac does not sandbox plugins. Prime never runs a step or evaluates a check. Treat plugin descriptions as capability metadata, not authorization or safety policy.
+`metafac::agent_tools` exposes selected tool contracts, not a complete Rust export registry or dispatcher. `metafac::mcp_adapter` adapts a host-selected subset; it does not provide MCP transport, dispatch policy, or authorization. Hosts must wire each operation, validate values, authorize every consequential call, and control sensitive error output.
 
-Select a namespaced entry ID from prime output, inspect its input/result schemas and effects, and use a host that validates both values and independently authorizes effects. Prime describes capabilities; it is not an invocation command.
+The npm API v2 remains a separate JavaScript plugin boundary hosted through Node.js. It is not a Rust crate API or a sandbox. Use `metafac prime` to discover installed, trusted, API-compatible plugin entries; `metafac prime --json` emits machine-readable descriptors. Prime calls plugin `describe()` methods but never invokes an operation. Importing plugins executes JavaScript with the user's permissions.
 
-Containers are not by themselves a sandbox or authorization boundary. Opt-in container isolation is defense in depth and still shares the host kernel; review and independently authorize images, commands, mounts, network access, resource limits, and forwarded environment credentials. Never infer approval from a plugin's trust status or a container image.
+Select a namespaced plugin entry from prime output and inspect its schemas, declared effects, credentials, and required tools. Descriptions are capability metadata, not authorization. Containers are defense in depth, not a security boundary; independently review and authorize images, commands, mounts, network access, resource limits, and forwarded credentials.
 
-For commands requiring secrets, use the host-side [scoped secret guide](../../../docs/how-to-guides/use-scoped-secrets.md). The host provider must authorize the exact operation and command before returning a value. Never put secrets in arguments, workflow metadata, prompts, or retained output; output redaction is not a security boundary.
+For secrets, use a host-owned provider that authorizes the exact operation and command. Never place secrets in arguments, workflow metadata, prompts, or retained output; redaction is not a security boundary.
 
-Run `metafac init` inside a Git repository to create `.metafac/package.json`, install the local Metafac package there, copy the generic skills, and add managed `AGENTS.md` guidance. It does not modify the project's root package manifest or lockfile and does not create a workflow. After initialization, use `pnpm --dir .metafac exec metafac install <canonical-package-name>`, `pnpm --dir .metafac exec metafac list`, `pnpm --dir .metafac exec metafac update --plugins`, and `pnpm --dir .metafac exec metafac remove <canonical-package-name>` to manage plugins. Plugin state lives in `.metafac/plugins/`. Install and update require explicit user trust; `--trust` is only for authorized non-interactive use. Skills contain generic selection and safety guidance, not an inventory of plugin entries.
+Run `metafac init` inside a Git repository to create `.metafac/package.json`, install packaged docs and generic skills, and add managed agent guidance. It does not modify the root package manifest or create a workflow. Use `metafac install <canonical-package-name>`, `metafac list`, `metafac update --plugins`, and `metafac remove <canonical-package-name>` to manage npm plugins. Install and update require explicit user trust; `--trust` is only for authorized non-interactive use. Plugin state lives in `.metafac/plugins/`.

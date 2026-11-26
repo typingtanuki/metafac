@@ -1,5 +1,9 @@
 # Verify reproducible build outputs
 
-`verifyReproducibleBuild(sourceRevision, knownNondeterminism, runtime)` from `metafac/integrations/reproducible-builds` invokes the host-owned build callback twice concurrently. Each callback must build that exact full commit in a distinct isolated workspace and return `{ sourceRevision, workspacePath, artifactPath, toolchain }`. The verifier rejects revision mismatch and workspace reuse, hashes each regular artifact, and reports reproducible only when both artifact digests and toolchain maps match.
+Use `metafac::reproducible_builds::verify_reproducible_build(source_revision, known_nondeterminism, runtime)` to compare two builds of one pinned source revision. Implement `ReproducibleBuildRuntime::build` to return a `ReproducibleBuildAttempt` containing the full source revision, workspace path, artifact path, and toolchain map for each attempt.
 
-The result retains each artifact path and SHA-256, source revision, toolchain inputs, and caller-declared known-nondeterminism labels. A mismatch returns `reproducible: false`; labels never excuse a digest mismatch. The package does not create sandboxes, pin dependencies, sanitize build environments, or independently verify callback claims. The host must provide isolated environments and truthful toolchain evidence, and should authorize executing project-controlled build scripts.
+The runtime must build the exact commit in distinct isolated workspaces. The verifier rejects revision mismatch and workspace reuse, hashes each regular artifact, and reports reproducible only when both artifact digests and toolchain maps match. Known-nondeterminism labels are recorded but never excuse digest mismatches.
+
+The crate does not create sandboxes, pin dependencies, sanitize build environments, or independently verify runtime claims. The host must provide isolated environments and truthful toolchain evidence and authorize any project-controlled build scripts.
+
+See [`metafac::reproducible_builds`](../../rust/src/reproducible_builds.rs). The former TypeScript integration name is not a Rust API.

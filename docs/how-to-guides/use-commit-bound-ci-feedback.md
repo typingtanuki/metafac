@@ -1,21 +1,24 @@
 # Follow up on CI failures bound to a PR commit
 
-The pull-request client reads check runs for a specific head SHA and rereads the PR head after collection; a changed head or incomplete check list stays pending. `submitCiFailureFollowUp` accepts that status plus the expected SHA. It rejects stale observations before invoking either callback, returns without mutation for passing/pending results, and requires separate host authorization and follow-up creation callbacks for a current failure.
+`metafac::workflow_ci_feedback::submit_ci_failure_follow_up` accepts a caller-collected `CiStatusSnapshot` plus the expected PR head SHA. It returns `Stale` unless both the SHA checked and current head in the snapshot equal that expected SHA. Pending and non-failing snapshots do not create follow-up work. A current failure requires separate host authorization and creation callbacks; the operation does not fetch CI status, rerun CI, or merge the PR.
 
-```ts
-import { createPullRequestClient } from "metafac/integrations/pull-requests";
-import { submitCiFailureFollowUp } from "metafac/workflow/ci-feedback";
+```rust
+use metafac::workflow_ci_feedback::{
+    submit_ci_failure_follow_up, CiFollowUpInput, CiFollowUpRuntime,
+};
 
-const checks = await createPullRequestClient().checks({ repositoryPath, provider: "github", pullRequestId });
-const result = await submitCiFailureFollowUp({
-  pullRequestId,
-  expectedHeadSha: reviewedHeadSha,
-  checks,
-  title: "Repair failing CI checks",
-}, {
-  authorize: async (request) => hostPolicyApproves(request),
-  createFollowUp: async (request) => taskTracker.create(request),
-});
+let result = submit_ci_failure_follow_up(
+    &CiFollowUpInput {
+        pull_request_id,
+        expected_head_sha: reviewed_head_sha,
+        checks: status_snapshot,
+        title: "Repair failing CI checks".to_owned(),
+    },
+    &CiFollowUpRuntime {
+        authorize: Some(&authorize_follow_up),
+        create_follow_up: Some(&create_follow_up),
+    },
+)?;
 ```
 
-Authorization receives the exact pull request ID, checked head SHA, failed check names, title, and description. It must be a fresh host decision for that request; creation is never attempted when stale, pending, successful, or denied. The result is not a retry mechanism, does not rerun CI, and does not grant merge permission. Protect the callback with provider-side idempotency when repeated operator requests must converge.
+The authorization callback and follow-up creation callback are independent host operations. Authorization receives the request bound to the exact expected head, including the failed check names and proposed text; creation is never attempted for stale, pending, passing, or denied results. The caller must obtain a fresh status snapshot from a trusted source and authorize follow-up creation separately. This is not a retry mechanism and does not grant merge permission. For workflow composition, call the operation from a caller-owned `WorkflowAction`, or expose its result through a caller-owned `WorkflowCheck`; the Rust crate supplies no step adapter.

@@ -1,24 +1,34 @@
 # Create a source-bound reviewer evidence bundle
 
-`createReviewerEvidenceBundle` builds a concise Markdown summary linked to an HTTPS pull request, exact source revision, and caller-provided source fingerprint. The caller declares expected checks and artifacts; evidence with another fingerprint is marked stale, absent expected items are marked missing, and artifact digests are shown only when their source matches. Failures and unresolved risks remain explicit.
+`metafac::workflow_reviewer_evidence::create_reviewer_evidence_bundle` builds reviewer-facing Markdown tied to a pull-request URL, source revision, and caller-provided source fingerprint. The caller declares expected checks and artifacts; mismatched fingerprints are stale, absent expected items are missing, and artifact digests are shown only when their source matches.
 
-```ts
-import { createReviewerEvidenceBundle } from "metafac/workflow/reviewer-evidence";
+```rust
+use metafac::workflow_reviewer_evidence::{
+    create_reviewer_evidence_bundle, ArtifactEvidence, CheckEvidence, CheckResultStatus,
+    ReviewerEvidenceInput,
+};
 
-const bundle = createReviewerEvidenceBundle({
-  pullRequestUrl,
-  sourceRevision: commitSha,
-  sourceFingerprint,
-  expectedChecks: ["unit-tests", "lint"],
-  checks: [
-    { name: "unit-tests", status: "passed", sourceFingerprint },
-    { name: "lint", status: "failed", sourceFingerprint },
-  ],
-  expectedArtifacts: ["app.apk"],
-  artifacts: [{ name: "app.apk", digest: apkSha256, sourceFingerprint }],
-  failures: [],
-  unresolvedRisks: ["Publisher identity requires human review"],
-});
+let input = ReviewerEvidenceInput {
+    pull_request_url: "https://github.com/acme/service/pull/42".into(),
+    source_revision: commit_sha.into(),
+    source_fingerprint: fingerprint.into(),
+    checks: vec![CheckEvidence {
+        name: "unit-tests".into(),
+        status: CheckResultStatus::Passed,
+        source_fingerprint: fingerprint.into(),
+    }],
+    expected_checks: vec!["unit-tests".into(), "lint".into()],
+    expected_artifacts: vec!["app.apk".into()],
+    artifacts: vec![ArtifactEvidence {
+        name: "app.apk".into(),
+        digest: apk_sha256.into(),
+        source_fingerprint: fingerprint.into(),
+    }],
+    failures: vec![],
+    unresolved_risks: vec!["Publisher identity requires human review".into()],
+};
+let bundle = create_reviewer_evidence_bundle(&input)?;
+println!("{}", bundle.markdown);
 ```
 
-This is a report formatter, not evidence collection, signature verification, attestation, or PR mutation. The host must ensure the changed-path/check/artifact lists are complete, calculate fingerprints and digests from trusted sources, and ensure the revision matches the pull request. A matching fingerprint binds records only if the caller established that mapping correctly; no claim is made about artifact correctness or publisher trust.
+This is a report formatter, not evidence collection, signature verification, attestation, or PR mutation. The caller must ensure lists are complete, calculate fingerprints and digests from trusted sources, and confirm the revision matches the pull request. Matching fingerprints bind records only if the caller established that mapping correctly. These are direct operations, not workflow-step adapters.

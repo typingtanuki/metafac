@@ -246,9 +246,7 @@ fn version(command: &CommandOutput) -> Option<String> {
     let text = command.tail.join("\n");
     let value: Value = serde_json::from_str(&text).ok()?;
     let v = value.get("version")?.as_str()?;
-    (&*GENERATOR_VERSION_PATTERN)
-        .is_match(v)
-        .then(|| v.to_owned())
+    GENERATOR_VERSION_PATTERN.is_match(v).then(|| v.to_owned())
 }
 fn component_count(value: &Value, format: &SbomFormat) -> Option<usize> {
     match format {

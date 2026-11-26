@@ -1,13 +1,5 @@
-# Artifact-based acceptance sample
+# Artifact acceptance composition
 
-`.metafac/scripts/artifact-uat-sample.ts` is a caller-owned workflow composition. It builds once with an explicit Gradle task, requires the successful stable-source evidence from that build, copies the selected artifact to a temporary directory, and runs the caller's acceptance command against `/workspace/artifact` in a selected Docker or Podman container. It records the artifact SHA-256, acceptance status, output summary, and command output path in workflow metadata (`artifactUat`).
+The former `.metafac/scripts/artifact-uat-sample.ts` was removed with the TypeScript workflow implementation. Rust has no packaged artifact-UAT workflow or step adapter. The generic [`container_check`](../../../rust/src/container_check.rs) module provides a direct container command operation, but it does not build an artifact, copy it into a container, bind acceptance evidence to a prior build, or compose an artifact-UAT workflow.
 
-```ts
-import { createArtifactUatWorkflow } from "./artifact-uat-sample.js";
-
-const workflow = createArtifactUatWorkflow("assembleDebug", "8.10");
-```
-
-Supply `repositoryPath`, `artifactPath`, `image`, and `command` as the workflow input. `artifactPath` can be repository-relative or absolute. The default container provider is Docker; set `provider: "podman"` when needed. The acceptance command runs in `/workspace`, where the copied artifact is named `artifact`.
-
-The workflow does not install the artifact on a device or provision a runtime beyond the supplied image and command. The caller is responsible for pinning/trusting the image, selecting tests that exercise the artifact rather than rebuilding it, and authorizing container access. A container is not a security boundary from a privileged host daemon. The workflow compares the source fingerprint and artifact digest before and after acceptance; changed source or artifact fails the workflow. Test output files are managed by `runContainerCheck` and live under its configured temporary output directory.
+Callers who combine a build, artifact selection, and container check must supply and authorize each operation, pin/trust the image, ensure acceptance tests exercise rather than rebuild the artifact, and define source/artifact identity and recovery policy. A container is not a security boundary from a privileged host daemon. See the [Rust library API](../library-api.md) for module boundaries.

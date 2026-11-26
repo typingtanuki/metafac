@@ -25,7 +25,14 @@ pub const MAX_JSON_BYTES: usize = 1024 * 1024;
 pub const MAX_PACKAGE_JSON_BYTES: u64 = 256 * 1024;
 pub const MAX_PROCESS_OUTPUT_BYTES: usize = 8 * 1024 * 1024;
 pub const PLUGIN_PROCESS_TIMEOUT_MS: u64 = 300_000;
-pub const PRIME_TOOL_GUIDANCE: &str = "Metafac provides bounded utilities and caller-owned workflow composition; it does not select or execute a default workflow.\nUse the installed Metafac package's docs/reference/capabilities.md to select built-in utilities, and docs/reference/library-api.md for exact exported types and tool schemas. The generated docs/reference/capability-registry.json lists public entrypoints and declared agent-tool contracts; it does not wire tools or grant authorization.\nFor this repository, run `pnpm check:fast` for tests, lint, and offline fixture/grader checks (no model requests); `pnpm check:ci` adds typecheck, build, package/API/CLI, and documentation gates. CI reports fixture verification separately from model-backed evidence.\nThis report lists installed, user-trusted plugin entries only. An empty plugin list means no such plugin entries are available; it says nothing about built-in utilities or host-wired tools.\nUse `metafac --version` to identify the CLI package version and entrypoint SHA-256. Use `metafac --help` to check supported commands; linked development installs can point at an older build.\nPlugin descriptions communicate capability metadata, not authorization. A host must explicitly wire operations, validate schemas, and authorize every effect independently.";
+pub const PRIME_TOOL_GUIDANCE: &str = concat!(
+    "Metafac provides bounded utilities and caller-owned workflow composition; it does not select or execute a default workflow.\n",
+    "Use the installed Metafac package's docs/reference/capabilities.md to select built-in utilities, and docs/reference/library-api.md for exact exported types and tool schemas. The generated docs/reference/capability-registry.json lists public entrypoints and declared agent-tool contracts; it does not wire tools or grant authorization.\n",
+    "For this Rust repository, run `cargo fmt --all -- --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings`, `cargo test --locked --all-targets`, and `cargo build --locked --all-targets`. CI checks Linux, macOS, and Windows. See eval/README.md for deterministic offline fixtures versus model-backed evaluation.\n",
+    "This report lists installed, user-trusted plugin entries only. An empty plugin list means no such plugin entries are available; it says nothing about built-in utilities or host-wired tools.\n",
+    "Use `metafac --version` to identify the CLI package version and entrypoint SHA-256. Use `metafac --help` to check supported commands; linked development installs can point at an older build.\n",
+    "Plugin descriptions communicate capability metadata, not authorization. A host must explicitly wire operations, validate schemas, and authorize every effect independently."
+);
 
 pub type PluginResult<T> = Result<T, PluginError>;
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -755,6 +762,8 @@ pub trait PluginRuntime {
         let _ = kind;
         compile_plugin_result_schema(&description.result_schema)
     }
+    // Keep the runtime validation contract aligned with the plugin invocation arguments.
+    #[allow(clippy::too_many_arguments)]
     fn validate(
         &self,
         _package_root: &Path,
@@ -773,6 +782,8 @@ pub trait PluginRuntime {
         }
     }
 
+    // These arguments are the stable plugin runtime invocation contract.
+    #[allow(clippy::too_many_arguments)]
     fn invoke(
         &self,
         package_root: &Path,
@@ -2193,6 +2204,8 @@ fn validate_description(d: &PluginDescription) -> PluginResult<()> {
 
 /// Run exactly one operation after caller-owned authorization. Validation and authorization are
 /// intentionally explicit: this helper never infers permission from plugin trust or effect labels.
+/// Keep this helper's parameters explicit to match the plugin invocation contract.
+#[allow(clippy::too_many_arguments)]
 pub fn invoke_authorized(
     runtime: &dyn PluginRuntime,
     root: &Path,
@@ -2246,6 +2259,13 @@ pub fn invoke_authorized(
     Ok(output)
 }
 
+fn npm_package_lock_pointer(name: &str) -> String {
+    let key = format!("node_modules/{name}")
+        .replace('~', "~0")
+        .replace('/', "~1");
+    format!("/packages/{key}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2292,7 +2312,7 @@ mod tests {
         assert!(validate_entrypoint(t.path(), "./index.mjs").is_ok());
         assert!(validate_entrypoint(t.path(), "./../bad.mjs").is_err());
         let s = json!({"type":"object","required":["x"],"properties":{"x":{"type":"string"}}});
-        assert!(validate_plugin_schema(&s, &json!({})).len() > 0)
+        assert!(!validate_plugin_schema(&s, &json!({})).is_empty())
     }
     #[test]
     fn registry_identity_and_integrity_are_verified() {
@@ -2317,7 +2337,7 @@ mod tests {
             integrity: format!("sha512-B{}==", "A".repeat(85)),
             ..a.clone()
         };
-        assert!(has_trust_grant(&[a.clone()], &a));
+        assert!(has_trust_grant(std::slice::from_ref(&a), &a));
         assert!(!has_trust_grant(&[a], &b))
     }
     struct FakeRuntime {
@@ -2943,10 +2963,4 @@ export default {
             assert!(validate_full_plugin_schema(&external, &json!({})).is_err())
         }
     }
-}
-fn npm_package_lock_pointer(name: &str) -> String {
-    let key = format!("node_modules/{name}")
-        .replace('~', "~0")
-        .replace('/', "~1");
-    format!("/packages/{key}")
 }

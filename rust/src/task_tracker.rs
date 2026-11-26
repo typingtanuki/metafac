@@ -128,17 +128,10 @@ impl TrackerHttpClient for ReqwestTrackerHttpClient {
     }
 }
 
+#[derive(Default)]
 pub struct TaskTrackerRuntime<'a> {
     pub command_runner: Option<&'a dyn CapturedCommandRunner>,
     pub http_client: Option<&'a dyn TrackerHttpClient>,
-}
-impl Default for TaskTrackerRuntime<'_> {
-    fn default() -> Self {
-        Self {
-            command_runner: None,
-            http_client: None,
-        }
-    }
 }
 
 #[derive(Clone, Debug)]

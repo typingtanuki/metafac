@@ -1,25 +1,11 @@
 # Inspect Android APK metadata and signatures
 
-Use `inspectAndroidApk` for a direct inspection or compose `createAndroidApkInspectionStep` in a caller-owned workflow:
-
-```ts
-import { inspectAndroidApk } from "metafac/integrations/android-apk-inspection";
-import { createAndroidApkInspectionStep } from "metafac/workflow/steps/code/android-apk-inspection";
-
-const result = await inspectAndroidApk({
-  repositoryPath: "/workspace/mobile",
-  apkPath: "app/build/outputs/apk/debug/app-debug.apk",
-});
-
-const step = createAndroidApkInspectionStep({
-  apkPath: "app/build/outputs/apk/debug/app-debug.apk",
-});
-```
+The Rust operation is `metafac::android_apk_inspection::inspect_android_apk_system`, which inspects one repository-contained APK using `apkanalyzer` and `apksigner`. See the [Rust module contract](../../rust/src/android_apk_inspection.rs); this crate does not provide the former TypeScript `createAndroidApkInspectionStep` adapter.
 
 `apkanalyzer` and `apksigner` must be available on `PATH`. The APK path may be relative to or absolute within the repository; symlinks and paths resolving outside the repository are rejected. Timeout defaults to 60 seconds and is bounded to five minutes.
 
-The integration runs `apkanalyzer apk summary` and `apkanalyzer manifest print`, then `apksigner verify --print-certs`. It returns the package name, version code/name, retained manifest and signature log references, and SHA-256 of the APK inspected. It hashes the APK before and after tool execution and rejects results if the artifact changed. Full tool output remains in retained logs; manifest XML is available through `manifestOutputFile`.
+The operation runs `apkanalyzer apk summary` and `apkanalyzer manifest print`, then `apksigner verify --print-certs`. It returns the package name, version code/name, retained manifest and signature log references, and SHA-256 of the APK inspected. It hashes the APK before and after tool execution and rejects results if the artifact changed. Full tool output remains in retained logs; manifest XML is available through `manifest_output_file`.
 
-`signatureVerified` means only that `apksigner` accepted the signature. `publisherIdentity` is always `not-assessed`; the listed signer certificate SHA-256 values are fingerprints, not a trust decision. Compare them with an independently maintained trusted-certificate policy when publisher identity matters. The workflow step stores evidence under `ANDROID_APK_INSPECTION_RESULTS` and fails if signature verification fails; the direct API returns `signatureVerified: false` for an invalid signature.
+`signature_verified` means only that `apksigner` accepted the signature. `publisher_identity` is always `not-assessed`; the listed signer certificate SHA-256 values are fingerprints, not a trust decision. Compare them with an independently maintained trusted-certificate policy when publisher identity matters. For workflow composition, call the operation from a caller-owned `WorkflowAction` or expose its result through a caller-owned `WorkflowCheck`.
 
-The tools execute locally and read the selected APK. They do not install, publish, or modify it. See the [step contract](../reference/steps/android-apk-inspection.md) and [capability index](../reference/capabilities.md).
+The tools execute locally and read the selected APK. They do not install, publish, or modify it. See the [Rust module contract](../../rust/src/android_apk_inspection.rs) and [capability index](../reference/capabilities.md).

@@ -101,8 +101,7 @@ fn proxy_entries(value: Option<&str>) -> Vec<GoProxy> {
         return Vec::new();
     };
     let mut result = Vec::new();
-    let mut pieces = value.split(|c| c == ',' || c == '|').peekable();
-    while let Some(raw) = pieces.next() {
+    for raw in value.split([',', '|']) {
         let trimmed = raw.trim();
         let delimiter = value
             .get(raw.as_ptr() as usize - value.as_ptr() as usize + raw.len()..)

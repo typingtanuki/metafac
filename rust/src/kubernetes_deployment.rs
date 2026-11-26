@@ -76,12 +76,32 @@ pub enum KubernetesDeploymentAuthorizationDecision {
     },
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum KubernetesDeploymentAuthorizationError {
+    Failed,
+    TimedOut,
+    Unavailable,
+}
+
+impl std::fmt::Display for KubernetesDeploymentAuthorizationError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let message = match self {
+            Self::Failed => "Kubernetes deployment authorization failed",
+            Self::TimedOut => "Kubernetes deployment authorization timed out",
+            Self::Unavailable => "Kubernetes deployment authorization is unavailable",
+        };
+        formatter.write_str(message)
+    }
+}
+
+impl std::error::Error for KubernetesDeploymentAuthorizationError {}
+
 pub trait KubernetesDeploymentAuthorizer: Send + Sync + 'static {
     fn authorize(
         &self,
         request: &KubernetesDeploymentAuthorizationRequest,
         timeout_ms: u64,
-    ) -> Result<KubernetesDeploymentAuthorizationDecision, ()>;
+    ) -> Result<KubernetesDeploymentAuthorizationDecision, KubernetesDeploymentAuthorizationError>;
 }
 
 impl<F> KubernetesDeploymentAuthorizer for F
@@ -89,8 +109,10 @@ where
     F: Fn(
             &KubernetesDeploymentAuthorizationRequest,
             u64,
-        ) -> Result<KubernetesDeploymentAuthorizationDecision, ()>
-        + Send
+        ) -> Result<
+            KubernetesDeploymentAuthorizationDecision,
+            KubernetesDeploymentAuthorizationError,
+        > + Send
         + Sync
         + 'static,
 {
@@ -98,7 +120,8 @@ where
         &self,
         request: &KubernetesDeploymentAuthorizationRequest,
         timeout_ms: u64,
-    ) -> Result<KubernetesDeploymentAuthorizationDecision, ()> {
+    ) -> Result<KubernetesDeploymentAuthorizationDecision, KubernetesDeploymentAuthorizationError>
+    {
         self(request, timeout_ms)
     }
 }
@@ -513,8 +536,9 @@ fn bounded_authorization(
     authorizer: Arc<dyn KubernetesDeploymentAuthorizer>,
     request: KubernetesDeploymentAuthorizationRequest,
     timeout_ms: u64,
-) -> Result<KubernetesDeploymentAuthorizationDecision, ()> {
-    let slot = reserve_authorization_slot().ok_or(())?;
+) -> Result<KubernetesDeploymentAuthorizationDecision, KubernetesDeploymentAuthorizationError> {
+    let slot =
+        reserve_authorization_slot().ok_or(KubernetesDeploymentAuthorizationError::Unavailable)?;
     let (sender, receiver) = mpsc::sync_channel(1);
     std::thread::Builder::new()
         .name("kubernetes-deployment-authorization".into())
@@ -523,10 +547,16 @@ fn bounded_authorization(
             let result = authorizer.authorize(&request, timeout_ms);
             let _ = sender.send(result);
         })
-        .map_err(|_| ())?;
-    receiver
-        .recv_timeout(Duration::from_millis(timeout_ms))
-        .map_err(|_| ())?
+        .map_err(|_| KubernetesDeploymentAuthorizationError::Unavailable)?;
+    match receiver.recv_timeout(Duration::from_millis(timeout_ms)) {
+        Ok(result) => result,
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            Err(KubernetesDeploymentAuthorizationError::TimedOut)
+        }
+        Err(mpsc::RecvTimeoutError::Disconnected) => {
+            Err(KubernetesDeploymentAuthorizationError::Failed)
+        }
+    }
 }
 
 /// Deploys only after host authorization and fresh state preconditions.
@@ -921,7 +951,8 @@ mod tests {
     fn approve(
         request: &KubernetesDeploymentAuthorizationRequest,
         _: u64,
-    ) -> Result<KubernetesDeploymentAuthorizationDecision, ()> {
+    ) -> Result<KubernetesDeploymentAuthorizationDecision, KubernetesDeploymentAuthorizationError>
+    {
         Ok(KubernetesDeploymentAuthorizationDecision::Approved {
             candidate_sha256: request.candidate_sha256.clone(),
             approval_id: "approval-17".into(),
@@ -1012,7 +1043,7 @@ mod tests {
         assert!(
             calls
                 .iter()
-                .all(|call| call.file == PathBuf::from("kubectl"))
+                .all(|call| call.file.as_path() == Path::new("kubectl"))
         );
     }
 
@@ -1129,7 +1160,7 @@ mod tests {
         let calls_for_authorizer = Arc::clone(&authorizer_calls);
         let authorizer = move |_: &KubernetesDeploymentAuthorizationRequest, _: u64| {
             *calls_for_authorizer.lock().unwrap() += 1;
-            Err(())
+            Err(KubernetesDeploymentAuthorizationError::Failed)
         };
         let result = deploy_kubernetes_image(&options, Arc::new(authorizer), &runner).unwrap();
         assert_eq!(result.outcome, KubernetesDeploymentOutcome::AlreadyCurrent);
@@ -1170,7 +1201,7 @@ mod tests {
                 let _ = started_sender.send(());
                 let _ = release_receiver.lock().unwrap().recv();
                 let _ = finished_sender.send(());
-                Err(())
+                Err(KubernetesDeploymentAuthorizationError::Failed)
             },
         );
         let (result_sender, result_receiver) = mpsc::channel();

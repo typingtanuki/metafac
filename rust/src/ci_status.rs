@@ -62,6 +62,12 @@ impl CiStatusClient<SystemCapturedCommandRunner> {
         }
     }
 }
+
+impl Default for CiStatusClient<SystemCapturedCommandRunner> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 impl<R: CapturedCommandRunner> CiStatusClient<R> {
     pub fn with_runner(runner: R) -> Self {
         Self { runner }
@@ -108,7 +114,7 @@ impl<R: CapturedCommandRunner> CiStatusClient<R> {
     }
     pub fn read(&self, o: &CiStatusOptions) -> Result<CiStatusResult, CiStatusError> {
         let sha = &o.commit_sha;
-        if (sha.len() != 40 && sha.len() != 64) || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+        if !(sha.len() == 40 || sha.len() == 64) || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(CiStatusError(
                 "CI status requires an exact full commit SHA".into(),
             ));
@@ -121,12 +127,11 @@ impl<R: CapturedCommandRunner> CiStatusClient<R> {
         }
         let sha = sha.to_ascii_lowercase();
         let mut checks = Vec::new();
-        let complete;
-        match o.provider {
+        let complete = match o.provider {
             CiProvider::GithubActions => {
                 let mut p = o.repository_id.split('/');
-                if !p.next().is_some_and(|s| !s.is_empty())
-                    || !p.next().is_some_and(|s| !s.is_empty())
+                if p.next().is_none_or(|s| s.is_empty())
+                    || p.next().is_none_or(|s| s.is_empty())
                     || p.next().is_some()
                 {
                     return Err(CiStatusError(
@@ -208,7 +213,7 @@ impl<R: CapturedCommandRunner> CiStatusClient<R> {
                         state: map(v.get("state").and_then(Value::as_str).unwrap_or("")),
                     });
                 }
-                complete = run_total == runs.len() as u64 && status_total == statuses.len() as u64;
+                run_total == runs.len() as u64 && status_total == statuses.len() as u64
             }
             CiProvider::Gitlab => {
                 let project = encode(&o.repository_id);
@@ -249,9 +254,9 @@ impl<R: CapturedCommandRunner> CiStatusClient<R> {
                         });
                     }
                 }
-                complete = !list.is_empty();
+                !list.is_empty()
             }
-        }
+        };
         let state = if checks.iter().any(|c| c.state == CiState::Failure) {
             CiState::Failure
         } else if !complete

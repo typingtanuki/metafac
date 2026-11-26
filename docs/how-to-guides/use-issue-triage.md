@@ -1,17 +1,24 @@
 # Suggest issue categories and duplicates
 
-`suggestIssueTriage` from `metafac/workflow/issue-triage` uses explicit keyword rules and token-set similarity over caller-supplied issue text. It returns category confidence, matching category evidence, likely duplicate candidates with shared terms and similarity, and human-review flags.
+`metafac::workflow_issue_triage::suggest_issue_triage` applies explicit keyword rules and token-set similarity to caller-supplied issue text:
 
-```ts
-import { suggestIssueTriage } from "metafac/workflow/issue-triage";
+```rust
+use metafac::workflow_issue_triage::{
+    suggest_issue_triage, IssueRecord, IssueTriageOptions,
+};
 
-const suggestion = suggestIssueTriage({
-  issue: { id: "new", title: "Crash during export", body: "Export fails on Android" },
-  candidates: existingIssues,
-  duplicateThreshold: 0.3,
-  lowConfidenceThreshold: 0.6,
-});
-if (suggestion.requiresHumanReview) requestIssueReview(suggestion);
+let issue = IssueRecord {
+    id: "new".into(),
+    title: "Crash during export".into(),
+    body: "Export fails on Android".into(),
+};
+let suggestion = suggest_issue_triage(&issue, &existing_issues, IssueTriageOptions {
+    duplicate_threshold: 0.3,
+    low_confidence_threshold: 0.6,
+})?;
+if suggestion.requires_human_review {
+    request_issue_review(&suggestion);
+}
 ```
 
-This deterministic heuristic is not an LLM assessment, semantic duplicate detector, or issue tracker adapter. Supply an authorized, relevant candidate set; the function does not fetch issues or mutate them. Similarity is Jaccard overlap of normalized terms, so synonyms and paraphrases may be missed. Category explanations identify matched keywords or the fallback. Low-confidence results need review, and the result always has `closureAuthorized: false`; duplicate closure requires separate host policy and human decision.
+The deterministic heuristic is not an LLM assessment, semantic duplicate detector, or issue-tracker adapter. Supply an authorized, relevant candidate set; it neither fetches nor mutates issues. Similarity is Jaccard overlap of normalized terms, so synonyms and paraphrases may be missed. Low-confidence results need review, and `closure_authorized` is always false; duplicate closure requires separate host policy and human decision. This is a direct operation, not a workflow-step adapter.

@@ -1,11 +1,3 @@
 # Review code quality
 
-## Behavior
-
-Reviews implementation quality and returns model approval or feedback to development. This approval is a workflow gate, not human authorization for commit or other mutations.
-
-## Requirements and parameters
-
-Uses reviewer model and current source snapshot. Shares a five-failure retry budget with request review.
-
-Implementation: `src/workflow/steps/code/review-feature.ts`. This reusable component may be composed into a caller-owned workflow; see the [workflow samples](../index.md).
+The former TypeScript model-backed quality-review step is not part of the Rust crate. Rust's generic [`workflow`](../../../rust/src/workflow.rs) module defines caller-owned graph/action contracts but provides no model selection, code-review service, source-bound review gate, or retry policy. Applications must supply and authorize review operations themselves.

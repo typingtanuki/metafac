@@ -1,14 +1,18 @@
 # Choose review depth from change risk
 
-`classifyReviewRisk` from `metafac/workflow/review-risk` scores repository-relative changed paths against explicit API, dependency, security, and release patterns. It returns matched categories, explanations, score, and a review-depth label; configurable thresholds select `elevated` and `deep` review. It never authorizes merge or substitutes for review.
+`metafac::workflow_review_risk::classify_review_risk` scores repository-relative changed paths against API, dependency, security, and release patterns. It returns matched categories, explanations, score, and review depth; it never authorizes merge.
 
-```ts
-import { classifyReviewRisk } from "metafac/workflow/review-risk";
+```rust
+use metafac::workflow_review_risk::{classify_review_risk, ReviewRiskPolicy};
 
-const risk = classifyReviewRisk(changedFiles, { elevatedAt: 2, deepAt: 5 });
-if (risk.depth === "deep") requestIndependentSecurityAndReleaseReview(risk.explanations);
+let changed_files = vec!["rust/src/lib.rs".to_owned()];
+let risk = classify_review_risk(
+    &changed_files,
+    ReviewRiskPolicy { elevated_at: Some(2), deep_at: Some(5) },
+)?;
+println!("{:?}: {:?}", risk.depth, risk.explanations);
 ```
 
-The classifier only sees the paths supplied by the caller. It cannot prove the diff is complete, assess semantic impact, or infer risk hidden in generated code or changed behavior. Keep thresholds in reviewed host policy, combine the result with manual evidence, and never map any risk score to merge permission. Empty or unmatched paths receive standard review; malformed or absolute paths and invalid threshold ordering are rejected.
+Only supplied paths are considered; the function cannot prove the diff complete, assess semantic impact, or infer hidden risk. Keep thresholds in reviewed host policy, combine results with manual evidence, and never map risk scores to merge permission. Empty or unmatched paths receive standard review; malformed/absolute paths and invalid threshold ordering are rejected.
 
-The defaults assign two points each to API and dependency changes, three each to security and release paths; `elevatedAt` defaults to 2 and `deepAt` to 5. Categories are counted once per change set, with fixed explanations for auditability. Adjust path classification only alongside representative tests.
+Each category contributes two points for API/dependency and three for security/release, counted once per change set. Defaults are elevated at 2 and deep at 5. This is a direct classification operation, not a workflow-step adapter.

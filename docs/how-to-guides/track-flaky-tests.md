@@ -1,5 +1,7 @@
-# Preserve flaky-test evidence
+# Preserve flaky-test history
 
-`summarizeTestHistory` keeps ordered per-test attempts tied to an explicit environment ID. A failure followed by a pass is `flaky`, not `passed`; all failures remain `failed`, and no attempts is `unknown`. Failed attempts require retained failure details. The API summarizes caller-collected test output and does not retry tests or infer environment equivalence.
+`metafac::workflow_flaky_tests::summarize_flaky_test_history` validates caller-collected attempts for one test and explicit environment ID, retains every attempt, and classifies the combined outcomes. Any mixture of passes and failures is `Flaky`; all-pass is `Passed`, all-fail is `Failed`, and an empty history is `Unknown`. A failure requires nonempty failure evidence. Attempts must be numbered consecutively from 1, have RFC 3339 start times and finite nonnegative durations, and the history is limited to 100 attempts.
 
-Record the complete result with CI evidence and keep flaky tests visible as a distinct status. A successful retry must not erase the original failed attempt or silently satisfy a release gate; caller policy decides whether a flaky result blocks release.
+Keep original failure evidence and subsequent passes in the history; a successful retry is not a clean pass and is not automatically acceptable for a release gate. The module neither runs nor retries tests, nor does it establish that environment IDs represent equivalent conditions. The caller defines policy for interpreting each classification.
+
+For workflow composition, call the summarizer from a caller-owned `WorkflowAction`, or evaluate its result in a caller-owned `WorkflowCheck`; the Rust crate provides no step adapter.

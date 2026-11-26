@@ -90,10 +90,11 @@ pub fn preview_workflow(workflow: &WorkflowDefinition) -> Result<WorkflowPreview
                     Some(WorkflowTransition::Branch { check, .. }) => Some(check.as_ref()),
                     _ => None,
                 },
-            ] {
-                if let Some(check) = check {
-                    gates.push(check.title.clone());
-                }
+            ]
+            .into_iter()
+            .flatten()
+            {
+                gates.push(check.title.clone());
             }
             let mut effects = Vec::new();
             if let Some(action) = &step.action {
@@ -107,10 +108,7 @@ pub fn preview_workflow(workflow: &WorkflowDefinition) -> Result<WorkflowPreview
                 name: step.name.clone(),
                 gates,
                 effects,
-                transitions: targets(step.next.as_ref())
-                    .into_iter()
-                    .map(str::to_owned)
-                    .collect(),
+                transitions: targets(step.next.as_ref()).map(str::to_owned).collect(),
             }
         })
         .collect();

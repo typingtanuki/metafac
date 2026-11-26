@@ -1,11 +1,3 @@
-# Choose closed bead
+# Choose closed Bead
 
-## Behavior
-
-Lists closed Beads issues from the selected repository and prompts the operator to choose one. A pre-execution gate requires a valid Git repository before listing issues.
-
-## Requirements and parameters
-
-Requires `bd` and a Beads workspace containing at least one closed issue. Repository path is supplied by the preceding step; no additional user parameter is required.
-
-Implementation: `src/workflow/steps/code/review-closed-bead.ts` and `src/workflow/actions/select-closed-bead.ts`. This reusable component may be composed into a caller-owned workflow; see the [workflow samples](../index.md).
+The former TypeScript interactive Bead-selection step is not part of the Rust crate. Rust provides task-tracker operations in [`task_tracker`](../../../rust/src/task_tracker.rs), but no interactive repository prompt, closed-Bead chooser, model reviewer, or closed-Bead review composition. The caller must provide these behaviors and authorize tracker access.

@@ -777,7 +777,7 @@ mod tests {
     }
     fn cosign_runner() -> impl CommandRunner {
         move |options: &CommandOutputOptions| {
-            if options.file == PathBuf::from("git") {
+            if options.file.as_path() == Path::new("git") {
                 return SystemCommandRunner.run(options);
             }
             Ok(CommandOutput {
@@ -890,7 +890,7 @@ mod tests {
         let path = bundle(root.path(), &created.statement);
         let opts = verify_options(root.path(), path.clone());
         let bad = |options: &CommandOutputOptions| {
-            if options.file == PathBuf::from("git") {
+            if options.file.as_path() == Path::new("git") {
                 SystemCommandRunner.run(options)
             } else {
                 Ok(CommandOutput {

@@ -1,14 +1,7 @@
 # Dispatch work to an exact platform worker
 
-`executeOnPlatformWorker` requests an explicit OS and architecture from a host-owned worker pool. It dispatches the command only after the selected worker's reported identity matches exactly. No available worker returns `unavailable`; a mismatched worker returns `failed` without executing the command. Nonzero exit codes remain failures.
+Rust provides exact-platform dispatch through `metafac::platform_workers::execute_on_platform_worker`. Implement `PlatformWorkerPool` in the host: `select` returns a worker candidate and `execute` delegates the request to that worker. The library accepts a dispatch only when both OS and architecture exactly match; it does not supply a hosted pool, remote transport, credentials, or isolation.
 
-```ts
-import { executeOnPlatformWorker } from "metafac/integrations/platform-workers";
+Use `WorkerPlatform`, `WorkerOperatingSystem`, and `WorkerArchitecture` to specify the target, and `PlatformWorkerRequest` for executable, argument vector, working directory, and timeout. The timeout must be 1–300,000 ms. Results distinguish `Unavailable`, `Failed`, and `Succeeded`; a nonzero exit is `Failed`, and the provider may return an output reference.
 
-const result = await executeOnPlatformWorker(workerPool, {
-  os: "macos",
-  architecture: "arm64",
-}, { executable: "./gradlew", args: ["test"], workingDirectory, timeoutMs: 120_000 });
-```
-
-Metafac does not provide hosted workers or transport credentials. The pool is responsible for authenticating workers, ensuring `select` reports the actual executor platform before dispatch, isolating workspaces, and retaining output. Do not let a transport silently fall back to a local or differently targeted worker.
+The caller/provider remains responsible for authenticating the actual executor, safely transporting and interpreting commands, authorizing credentials, isolating workspaces, enforcing execution bounds, and retaining output. Do not silently fall back to a local or differently targeted worker. `metafac::platform::operating_system()` reports the crate's compile-target OS; it is distinct from worker selection.

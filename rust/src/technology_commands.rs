@@ -268,7 +268,7 @@ pub fn run_technology_command(
     file: &Path,
     args: &[String],
     cwd: &Path,
-    runner: &impl CommandRunner,
+    runner: &dyn CommandRunner,
 ) -> Result<CommandOutput, TechnologyCommandError> {
     let windows_script = cfg!(windows)
         && file.extension().is_some_and(|extension| {

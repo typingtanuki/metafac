@@ -288,9 +288,9 @@ fn run_test(
                         failure = Some("tool-unavailable")
                     } else if out.timed_out {
                         failure = Some("timed-out")
-                    } else if out.stdout_truncated {
-                        failure = Some("invalid-output")
-                    } else if out.exit_code == 0 && test_counts(&out.stdout).is_none() {
+                    } else if out.stdout_truncated
+                        || (out.exit_code == 0 && test_counts(&out.stdout).is_none())
+                    {
                         failure = Some("invalid-output")
                     } else if out.exit_code != 0 {
                         failure = Some("command-failed")

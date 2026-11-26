@@ -69,33 +69,27 @@ Initialization creates `.metafac/package.json` without adding a local npm depend
 - [Plugin API](docs/reference/plugin-api.md).
 - [Author and validate a plugin](docs/how-to-guides/publish-plugins.md).
 
-### JavaScript compatibility material
+### JavaScript plugin boundary
 
-The remaining JavaScript utility and workflow pages document the separate TypeScript package boundary, not Rust crate imports or operations. Use them only when maintaining that compatibility surface; Rust callers should use the [Rust library API](docs/reference/library-api.md).
+The root library and CLI are Rust. The supported JavaScript surface is the separate external npm plugin API v2, hosted by the Rust CLI through Node.js; it does not provide root TypeScript workflow adapters. Node package-manager utilities are Rust operations and can be composed by callers into their own workflow graph.
 
-- [Task-tracker steps](docs/how-to-guides/use-task-tracker-steps.md), [pull-request steps](docs/how-to-guides/use-pull-request-steps.md), and [Git workflow steps](docs/how-to-guides/use-git-workflow-steps.md).
-- [Linter](docs/how-to-guides/use-linter-steps.md), [unit-test](docs/how-to-guides/use-unit-test-steps.md), [Gradle-test](docs/how-to-guides/use-gradle-test-step.md), and [compiler](docs/how-to-guides/use-compiler-steps.md) adapters.
-- [Logged commands](docs/how-to-guides/run-logged-command.md), [security scanning](docs/how-to-guides/use-security-scan-steps.md), [container checks](docs/how-to-guides/use-container-checks.md), and [Lighthouse](docs/how-to-guides/use-lighthouse.md).
-- [GitHub context](docs/how-to-guides/use-github-context.md), [feature workflow sample](docs/reference/workflows/feature-workflows.md), and [closed-bead review sample](docs/reference/workflows/review-closed-bead.md).
-- [Migrate reusable operations to plugins](docs/how-to-guides/migrate-to-plugins.md).
+- [Plugin API contract](docs/reference/plugin-api.md) and [plugin authoring guide](docs/how-to-guides/publish-plugins.md).
+- [Node package-manager operations](docs/how-to-guides/use-node-package-manager-steps.md).
 
 ### Explanation
 - [Architecture and design](docs/explanation/architecture.md).
 
 ## Development
 
-Cargo builds and tests the native Rust crate, CLI, and examples. The pnpm workspace remains for JavaScript compatibility/plugin-contract tests and optional model-backed evaluation; deterministic offline behavior fixtures run as Rust integration tests.
+Use Cargo to build and test the native Rust crate, CLI, and examples:
 
 ```sh
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --all-targets
-cargo run -- --help
-cargo build --release --locked
-pnpm install
-pnpm check:fast
-pnpm check:ci
-pnpm eval:agent -- --model provider/model-id
+cargo build --locked --all-targets
+cargo run --locked --example compose
+cargo run --locked --example issue-to-reviewed-pr
 ```
 
-`pnpm check:fast` runs the JavaScript tests, lint, and Rust offline fixture/grader gate without model requests. `pnpm check:ci` adds typecheck, build, package/API, and documentation gates. Cross-platform Rust checks run on Linux, Windows, and macOS.
-
-See [agent evaluation guidance](eval/README.md) to run the model-backed behavior cases.
+Cross-platform Rust checks run on Linux, Windows, and macOS. See [agent evaluation guidance](eval/README.md) for the deterministic Rust fixture/grader test.

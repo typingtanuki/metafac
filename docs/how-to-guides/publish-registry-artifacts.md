@@ -1,7 +1,7 @@
 # Publish package and container artifacts through a host
 
-`planRegistryPublication` from `metafac/integrations/registry-publishing` binds a repository-contained artifact digest to one provider (`npm`, `maven-central`, `crates-io`, or `container`), package name, version, and destination URL. Review this immutable plan before calling `publishRegistryArtifact`.
+The Rust `metafac::registry_publishing` module contains publication planning and host-callback operations. The removed TypeScript `planRegistryPublication` and `publishRegistryArtifact` names are not current Rust APIs; inspect the module's Rust exports for exact types and signatures.
 
-The publish operation rehashes the artifact, passes the exact plan to a host authorization callback, and dispatches one host publisher callback only after approval. Denial is a distinct result. A thrown publisher callback or artifact mutation after dispatch returns `unknown`; the operation never retries because a remote registry may have accepted the request. Inspect the registry before any separately authorized retry.
+Publication must bind the artifact digest, provider, package, version, and destination to an immutable plan. The host must rehash the artifact, authorize the exact plan, and dispatch a single publisher only after approval. An ambiguous publisher outcome must be treated as unknown, never retried blindly; inspect the registry before a separately authorized retry.
 
 These contracts do not implement registry protocols, credentials, or package-specific metadata validation. The host publisher is trusted code and must verify destination/version and remote digest. Keep credentials in the host, not workflow input or plan evidence.

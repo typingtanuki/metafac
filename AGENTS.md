@@ -4,7 +4,7 @@ This project uses **bd** (beads) for issue tracking. Run `bd prime` for full wor
 
 ## Workflow reference documentation
 
-Keep `docs/reference/index.md` and its linked utility and workflow-sample pages current when public exports, reusable steps, or their contracts change. Metafac has no registered workflow catalog; document reusable operations and caller-owned workflow samples separately. Keep declarations in the matching lifecycle category under `src/workflow/steps/` (`signal`, `triage`, `code`, or `release`) and update category references when the organization changes. Update docs in the same change as code; verify links and run relevant tests.
+Keep `docs/reference/index.md` and linked API and workflow-sample pages current when Rust exports or contracts change. Metafac has no registered workflow catalog; document reusable operations and caller-owned workflow samples separately. Keep reusable Rust operations in `rust/src/` and update the reference when module organization changes. Update docs with code and run relevant checks.
 
 ## Agent tool philosophy
 
@@ -17,7 +17,7 @@ Metafac provides fixed pipelines and narrowly scoped tools for AI agents. Wrappe
 
 ## Development checks
 
-Run `pnpm --dir .metafac check` for project tests and linting, and before creating a commit. The check workflow and lint configuration live in `.metafac`; it runs project tests first, then lint. A test failure prevents lint from running.
+Run `cargo fmt --all -- --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings`, `cargo test --locked --all-targets`, and `cargo build --locked --all-targets` before committing. CI runs these Rust gates on Linux, Windows, and macOS.
 
 > **Architecture in one line:** Issues live in a local Dolt database
 > (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a

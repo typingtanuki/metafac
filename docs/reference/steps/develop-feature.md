@@ -1,11 +1,3 @@
 # Develop feature
 
-## Behavior
-
-Invokes developer model to implement request; retries include review feedback.
-
-## Requirements and parameters
-
-Needs request, target repository, developer model. Modifies files in target checkout.
-
-Implementation: `src/workflow/steps/code/develop-feature.ts`. This reusable component may be composed into a caller-owned workflow; see the [workflow samples](../index.md).
+The former TypeScript model-backed feature-development step is not part of the Rust crate. The generic [`workflow`](../../../rust/src/workflow.rs) graph API does not provide a developer model, code-generation action, or review-feedback retry loop. Applications must supply and authorize their own implementation action.

@@ -1,19 +1,18 @@
 # Project diagnostic workflow status
 
-Use `projectWorkflowStatus` to reduce one `WorkflowRunEvent` stream to a current status, step evidence, blockers, persistence warnings, and read-only suggestions:
+Use `metafac::workflow_presentation::project_workflow_status` to reduce one event stream to diagnostic status, step evidence, blockers, persistence warnings, and read-only suggestions:
 
-```ts
-import { projectWorkflowStatus } from "metafac/workflow/presentation";
-import type { WorkflowRunEvent } from "metafac/workflow/types";
+```rust
+use metafac::workflow::WorkflowRunEvent;
+use metafac::workflow_presentation::project_workflow_status;
 
-const events: WorkflowRunEvent[] = [];
-const projection = projectWorkflowStatus(events);
+let events: Vec<WorkflowRunEvent> = load_events_for_one_run();
+let projection = project_workflow_status(&events)?;
+println!("{:?}", projection.status);
 ```
 
-The projection is diagnostic, not an authorization decision or a durable run record. `statusAuthority` is always `event-stream-diagnostic`; `terminalEventObserved` means only that the supplied stream contains a terminal event. An empty stream produces `unknown`. Streams must identify one run and workflow.
+The projection is diagnostic, not an authorization decision or durable run record. `terminal_event_observed` only means the supplied stream contains a terminal event. An empty stream produces unknown status. Streams must identify one run and workflow.
 
-`nextStepPreview` comes from a progress event and may describe conditional alternatives. `selectedNextStep` comes only from a recorded route event. `blockers` summarize observed step/workflow failure or cancellation; `warnings` keep run-persistence failures distinct from workflow outcomes. Diagnostics are bounded and sanitized for display.
+Progress previews can describe conditional alternatives; a selected next step comes only from a recorded route event. Blockers summarize observed failure or cancellation; warnings distinguish persistence failures from workflow outcomes. Diagnostics are bounded and sanitized for display.
 
-`nextPermittedActions` is always empty: workflow events do not grant permission to retry, deploy, publish, or otherwise mutate state. `suggestedActions` are read-only investigation hints, not commands or approvals. For current durable state, inspect the persisted run separately; persistence warnings mean that snapshot may be stale. Neither the event projection nor persisted history proves external side effects or authorizes recovery.
-
-The event stream exists only as long as the caller retains it unless the caller stores it. The runner's persisted history is a bounded diagnostic snapshot, not an audit ledger or exactly-once checkpoint. See [workflow persistence](compose-workflows.md#persist-run-status), [execution and authorization boundaries](compose-workflows.md#execution-and-authorization-boundaries), and [mutation recovery contracts](../reference/mutation-retries.md).
+Suggested actions are read-only investigation hints, not commands or approvals. Inspect persisted run state separately; a persistence warning means that snapshot may be stale. Neither projection nor persisted history proves external side effects or authorizes recovery. The event stream exists only as long as the caller retains it; this operation is not a workflow-step adapter.

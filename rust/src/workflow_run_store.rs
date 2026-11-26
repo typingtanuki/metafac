@@ -124,6 +124,8 @@ pub enum PersistenceFailurePolicy {
 }
 
 /// Result of looking up one UUID-addressed run record.
+/// The run value stays inline to avoid allocating on the common read path.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum WorkflowRunLookup {
     Found(PersistedWorkflowRun),

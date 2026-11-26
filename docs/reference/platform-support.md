@@ -1,6 +1,6 @@
 # Cross-platform Rust support
 
-Metafac's native crate and CLI target Linux, macOS, and Windows. The [cross-platform GitHub Actions workflow](../../.github/workflows/cross-platform.yml) runs a three-OS matrix with Rust 1.93.1 and Node 22.19 for the separate npm plugin boundary. Each runner checks formatting and Clippy, tests and builds all Cargo targets, runs the workflow example and CLI smoke commands, then executes `pnpm check:ci`.
+Metafac's native crate and CLI target Linux, macOS, and Windows. The cross-platform GitHub Actions workflow runs a three-OS matrix with Rust 1.93.1 and Node 22.19 for the separate npm plugin boundary. Each runner checks, tests, and builds the Rust targets, runs workflow examples and CLI smoke commands, and exercises the supported plugin bridge. Consult the workflow for current CI jobs; pnpm development gates for a root TypeScript package are not part of the Rust library.
 
 ## Platform behavior
 
@@ -17,7 +17,7 @@ The platform matrix exercises native Rust code on each runner; it does not estab
 
 Review each operation's module contract for required tools, credentials, effects, timeout, and platform restrictions. A missing executable, malformed output, unsupported host/format pair, or unavailable SDK must remain an explicit failure—not successful empty evidence.
 
-The npm API v2 is a separate JavaScript plugin boundary hosted by Rust through Node.js. Its package tests are run by the same workflow but do not make the TypeScript package API a Rust crate API.
+The npm API v2 is a separate JavaScript plugin boundary hosted by Rust through Node.js. Node is needed for plugin operations and is not a development gate for a root TypeScript library package.
 
 ## References
 

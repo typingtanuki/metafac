@@ -1,14 +1,7 @@
 # Export workflow lifecycle traces
 
-`createWorkflowTraceExporter(sink)` adapts `runWorkflow` lifecycle events into immutable trace records for a caller-owned OpenTelemetry exporter. Pass the returned callback as `onEvent`; records carry a deterministic 32-hex trace ID derived from the run ID and deterministic 16-hex span IDs, with step spans parented to the run span.
+`metafac::workflow_trace_export::export_workflow_event` projects a `WorkflowRunEvent` into a `WorkflowTraceRecord` and sends it to a caller-implemented `WorkflowTraceSink`. Connect it to the caller-owned `WorkflowRunOptions::on_event` callback, adapting sink ownership/concurrency to the host. This is a projection utility, not an OpenTelemetry SDK or a workflow step adapter.
 
-```ts
-import { runWorkflow } from "metafac/workflow/runner";
-import { createWorkflowTraceExporter } from "metafac/workflow/trace-export";
+Records include lifecycle event type, sanitized workflow and step names, attempt, status, failure kind, and an `error_present` flag. They omit event payload and error text. The trace ID is the run ID; span IDs are deterministic SHA-256-derived identifiers, with step spans parented to the run span. Treat run IDs as potentially identifying metadata when configuring downstream export.
 
-await runWorkflow(workflow, input, {
-  onEvent: createWorkflowTraceExporter((record) => otelAdapter.export(record)),
-});
-```
-
-The bridge exports lifecycle names, sanitized workflow/step names, attempt/status, and failure kind. It never exports raw error text, arbitrary event context, task prompts, tool inputs, or secrets. Hash-derived IDs preserve correlation without exporting caller run IDs. It is an adapter, not an OpenTelemetry SDK: callers must map records to their SDK, instrument subprocess/provider operations separately, and configure exporter transport, sampling, retention, and access controls.
+Callers can map records to an OpenTelemetry SDK or another trace backend, and remain responsible for transport, sampling, retention, access control, and instrumentation of subprocess/provider operations. For workflow composition, the host can export lifecycle events from its own runner integration; the Rust crate provides no workflow-step adapter.

@@ -85,6 +85,11 @@ pub struct PullRequestClient<R = SystemCapturedCommandRunner> {
 }
 impl PullRequestClient<SystemCapturedCommandRunner> {
     pub fn new() -> Self {
+        Self::default()
+    }
+}
+impl Default for PullRequestClient<SystemCapturedCommandRunner> {
+    fn default() -> Self {
         Self {
             runner: SystemCapturedCommandRunner,
         }

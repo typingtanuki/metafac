@@ -144,5 +144,5 @@ bd prime                # Refresh Beads context
 <!-- END BEADS CODEX SETUP -->
 
 <!-- BEGIN METAFAC MANAGED INSTRUCTIONS -->
-Use the metafac skill for utility APIs and plugin safety guidance. Run `pnpm --dir .metafac exec metafac prime` to discover trusted plugin capabilities and schemas before selecting a plugin. Inspect exported types and contracts before use; plugin descriptions are not authorization policy. Keep workflow compositions in `.metafac/`.
+Use the Metafac Rust CLI for repository setup and trusted plugin guidance. Run `metafac prime` to discover installed plugin capabilities and schemas before selecting a plugin. Inspect exported contracts before use; plugin descriptions are not authorization policy. Keep caller-owned workflow composition in `.metafac/`.
 <!-- END METAFAC MANAGED INSTRUCTIONS -->

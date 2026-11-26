@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { after, test } from "node:test";
 import { installPlugin, listPlugins, removePlugin, updatePlugins } from "../src/plugins/manager.js";
@@ -87,26 +85,6 @@ test("legacy plugin state moves under .metafac/plugins without overwriting proje
   assert.equal(JSON.parse(await readFile(join(projectDirectory, ".metafac", "plugins", "package.json"), "utf8")).name, "metafac-plugin-set");
 });
 
-test("CLI commands launched from .metafac resolve plugin state in the project directory", async () => {
-  const projectDirectory = join(tempRoot, "local-cli");
-  const trustFilePath = join(tempRoot, "local-cli-trust.json");
-  const metafacDirectory = join(projectDirectory, ".metafac");
-  await mkdir(metafacDirectory, { recursive: true });
-  await writeFile(join(metafacDirectory, "package.json"), JSON.stringify({
-    name: "metafac-agent-project",
-    private: true,
-  }));
-  await createManagedState(projectDirectory, trustFilePath, "1.0.0", integrityV1);
-
-  const cliPath = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-  const loaderPath = fileURLToPath(import.meta.resolve("tsx"));
-  const output = execFileSync(process.execPath, ["--import", loaderPath, cliPath, "list"], {
-    cwd: metafacDirectory,
-    encoding: "utf8",
-  });
-
-  assert.match(output, new RegExp(packageName.replace("/", "\\/")));
-});
 
 test("plugin specs accept only canonical names and exact stable versions", () => {
   assert.deepEqual(parseCanonicalPluginSpec(`${packageName}@1.2.3`), { name: packageName, version: "1.2.3" });

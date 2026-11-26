@@ -1,34 +1,42 @@
 # Metafac
 
-Metafac provides a TypeScript utility library for coding agents and a CLI for managing trusted project-local plugins. It includes reusable repository, Git, task-tracker, diagnostics, validation, security, workflow-composition, and plugin API utilities. See the [plugin-system roadmap](docs/PLUGIN_SYSTEM_ROADMAP.md) for generated agent context.
+Metafac is a Rust library and native CLI for coding-agent repository tools, workflow composition, and trusted project-local npm plugins. Its focused modules cover repository, Git, task-tracker, diagnostics, validation, security, release, and workflow operations. The CLI provides setup and plugin lifecycle commands; it does not select or run a default workflow.
 
-## Use the utilities
+## Use the Rust library
 
-Install the package in the agent's project and import a focused integration:
+The crate exposes focused modules with bounded operations and typed results. For example, a caller can run the repository's configured Lighthouse audit:
 
-```ts
-import { runConfiguredLighthouse } from "metafac/integrations/lighthouse";
+```rust
+use metafac::command_output::SystemCapturedCommandRunner;
+use metafac::lighthouse::run_configured_lighthouse;
 
-const repositoryPath = process.cwd();
-const result = await runConfiguredLighthouse(repositoryPath);
+fn main() -> Result<(), String> {
+    let repository = std::env::current_dir().map_err(|error| error.to_string())?;
+    if let Some(result) =
+        run_configured_lighthouse(&repository, &SystemCapturedCommandRunner)?
+    {
+        println!("{}: {}", result.tool, result.summary);
+    }
+    Ok(())
+}
 ```
 
-Package subpaths are grouped under `metafac/integrations/*`, `metafac/workflow/*`, and `metafac/plugins`. Integrations perform bounded operations and return typed results. Workflow types, steps, actions, checks, and `runWorkflow` are available when a task needs an explicit sequence; there is no default workflow selector or catalog.
+Workflow composition remains caller-owned; the library has no default workflow selector or catalog.
 
 ## Manage plugins
 
-After `metafac init`, manage canonical npm plugin packages with the local CLI:
+After `metafac init`, manage canonical npm plugin packages with the native CLI:
 
 ```sh
-pnpm --dir .metafac exec metafac install @acme/metafac-plugin-example
-pnpm --dir .metafac exec metafac list
-pnpm --dir .metafac exec metafac update --plugins
-pnpm --dir .metafac exec metafac remove @acme/metafac-plugin-example
+metafac install @acme/metafac-plugin-example
+metafac list
+metafac update --plugins
+metafac remove @acme/metafac-plugin-example
 ```
 
-`pnpm --dir .metafac exec metafac prime` reports currently installed, user-trusted plugin entries; an empty list does not mean built-in utilities are unavailable. To select built-in operations, read [`docs/reference/capabilities.md`](docs/reference/capabilities.md), [`docs/reference/library-api.md`](docs/reference/library-api.md), and the generated [`capability registry`](docs/reference/capability-registry.json). Those documents describe callable APIs and schemas, not host wiring or authorization.
+`metafac prime` reports currently installed, user-trusted plugin entries; use `metafac prime --json` for machine-readable context. To select built-in operations, read [`docs/reference/capabilities.md`](docs/reference/capabilities.md), [`docs/reference/library-api.md`](docs/reference/library-api.md), and the generated [`capability registry`](docs/reference/capability-registry.json). Those documents describe callable APIs and schemas, not host wiring or authorization.
 
-Use `metafac --version` to identify the package version and CLI entrypoint SHA-256; use `metafac --help` to check supported commands. A linked checkout's CLI runs from `dist/`, so rebuild with `pnpm run build` after changing source before using it through `.metafac`.
+Build the native executable from source with `cargo build --release --locked`. `metafac --version` identifies the package version and executable SHA-256; `metafac --help` lists commands. Tagged releases publish native archives for Linux, Windows, and macOS.
 
 ## Initialize a repository
 
@@ -38,7 +46,8 @@ From inside a Git repository, run:
 metafac init
 ```
 
-This installs the current Metafac package as a local development dependency inside `.metafac/`, without changing the project's `package.json` or lockfile. It creates `.metafac/package.json` (no pipeline is generated), copies the `metafac` and `metafac-workflow-author` skills into `.agents/skills/` with documentation links routed through the installed package, and adds managed guidance to `AGENTS.md` while preserving other instructions. Use `metafac init --agent claude` to target `CLAUDE.md`, or `--agent cursor` to target `.cursor/rules/metafac.mdc`. Run `metafac init --agent <codex|claude|cursor> --check` to report missing or drifted managed instructions or skills without modifying files.
+Initialization creates `.metafac/package.json` without adding a local npm dependency, copies the packaged documentation to `.metafac/metafac-docs`, installs the `metafac` and `metafac-workflow-author` skills into `.agents/skills/`, and adds managed guidance to `AGENTS.md` while preserving other instructions. It does not change the project's root package manifest or lockfile and creates no workflow. Use `metafac init --agent claude` for `CLAUDE.md`, `--agent cursor` for `.cursor/rules/metafac.mdc`, and `metafac init --agent <codex|claude|cursor> --check` to report missing or drifted managed files without modifying them.
+
 
 ## Documentation
 
@@ -78,15 +87,18 @@ This installs the current Metafac package as a local development dependency insi
 
 ## Development
 
-pnpm is the supported package manager. The package exposes typed subpath exports and is currently private. `pnpm --dir .metafac exec metafac` runs the linked checkout's built CLI from `dist/`; rebuild after changing source, then inspect its identity:
-`pnpm check:fast` runs tests, lint, and offline agent fixture/grader checks without model requests. `pnpm check:ci` adds typecheck, build, package/API/CLI, and documentation gates; cross-platform CI uses this same pipeline.
+Cargo builds and tests the native Rust crate and CLI. The pnpm workspace remains for TypeScript plugin-contract tests and offline agent-evaluation fixtures while those interfaces are migrated.
 
 ```sh
+cargo test --locked
+cargo run -- --help
+cargo build --release --locked
 pnpm install
 pnpm check:fast
 pnpm check:ci
-pnpm --dir .metafac exec metafac --version
 pnpm eval:agent -- --smoke
 ```
+
+`pnpm check:fast` runs the current TypeScript tests, lint, and offline agent fixtures without model requests. `pnpm check:ci` adds typecheck, build, package/API, and documentation gates. Cross-platform Rust checks run on Linux, Windows, and macOS.
 
 See [agent evaluation guidance](eval/README.md) to run the model-backed behavior cases.

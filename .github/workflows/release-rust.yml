@@ -1,0 +1,116 @@
+name: Rust release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.93.1
+          targets: ${{ matrix.target }}
+      - name: Build release binary
+        run: cargo build --locked --release --target ${{ matrix.target }}
+      - name: Package Unix archive
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          package="metafac-${{ matrix.target }}"
+          mkdir -p "$package/agent"
+          cp "target/${{ matrix.target }}/release/metafac" "$package/metafac"
+          cp -R docs "$package/docs"
+          cp -R agent/skills "$package/agent/skills"
+          cp README.md "$package/README.md"
+          tar -czf "$package.tar.gz" -C "$package" .
+      - name: Package Windows archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $package = "metafac-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path "$package/agent" | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/metafac.exe" "$package/metafac.exe"
+          Copy-Item docs "$package/docs" -Recurse
+          Copy-Item agent/skills "$package/agent/skills" -Recurse
+          Copy-Item README.md "$package/README.md"
+          Compress-Archive -Path "$package/*" -DestinationPath "$package.zip"
+      - name: Smoke-test Unix release bundle
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          package="metafac-${{ matrix.target }}"
+          binary="$GITHUB_WORKSPACE/$package/metafac"
+          consumer="$RUNNER_TEMP/metafac-bundle-smoke"
+          mkdir -p "$consumer"
+          git -C "$consumer" init -q
+          "$binary" --help
+          "$binary" --version
+          (cd "$consumer" && "$binary" init && "$binary" init --check)
+      - name: Smoke-test Windows release bundle
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $package = "metafac-${{ matrix.target }}"
+          $binary = (Resolve-Path "$package/metafac.exe").Path
+          $consumer = Join-Path $env:RUNNER_TEMP "metafac-bundle-smoke"
+          New-Item -ItemType Directory -Force -Path $consumer | Out-Null
+          git -C $consumer init --quiet
+          if ($LASTEXITCODE -ne 0) { throw "git init failed" }
+          function Invoke-Metafac([string[]]$Arguments) {
+            & $binary @Arguments
+            if ($LASTEXITCODE -ne 0) { throw "metafac $Arguments failed with code $LASTEXITCODE" }
+          }
+          Invoke-Metafac -Arguments @("--help")
+          Invoke-Metafac -Arguments @("--version")
+          Push-Location $consumer
+          try {
+            Invoke-Metafac -Arguments @("init")
+            Invoke-Metafac -Arguments @("init", "--check")
+          } finally {
+            Pop-Location
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metafac-${{ matrix.target }}
+          path: metafac-${{ matrix.target }}.*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: metafac-*
+          merge-multiple: true
+      - name: Create checksums
+        run: sha256sum release-assets/* > release-assets/SHA256SUMS
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" release-assets/* --generate-notes

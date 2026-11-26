@@ -26,7 +26,7 @@ test("failed CI gate reports passed, failed, and not-run stages", async () => {
     "diagnostic output",
     "NOT RUN: Offline agent fixture and grader checks (no model request)",
     "NOT RUN: Build",
-    "NOT RUN: Package, API, and CLI consumer",
+    "NOT RUN: Package and API consumer",
     "NOT RUN: Documentation links and executable examples",
   ]);
 });

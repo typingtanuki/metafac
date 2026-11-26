@@ -3,8 +3,10 @@ name = "metafac"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-description = "Repository and AI-agent workflow tools"
+description = "Native Rust repository and AI-agent workflow tools"
 license = "MIT"
+default-run = "metafac"
+include = ["Cargo.toml", "README.md", "rust/src/**", "docs/**", "agent/skills/**"]
 
 [dependencies]
 regex = "1.11"
@@ -20,6 +22,10 @@ serde = { version = "1", features = ["derive"] }
 flate2 = { version = "1.0", default-features = false, features = ["rust_backend"] }
 jsonschema = { version = "0.33", default-features = false }
 uuid = { version = "1", features = ["v4"] }
+
+[[bin]]
+name = "metafac"
+path = "rust/src/main.rs"
 
 [lib]
 path = "rust/src/lib.rs"

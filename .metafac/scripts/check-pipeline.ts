@@ -14,7 +14,7 @@ export const CHECK_GATES = {
   development: { name: "Tests and lint", file: pnpm, args: ["--dir", ".metafac", "check"] },
   fixtures: { name: "Offline agent fixture and grader checks (no model request)", file: pnpm, args: ["eval:agent", "--", "--smoke"] },
   build: { name: "Build", file: pnpm, args: ["build"] },
-  package: { name: "Package, API, and CLI consumer", file: pnpm, args: ["check:package"] },
+  package: { name: "Package and API consumer", file: pnpm, args: ["check:package"] },
   docs: { name: "Documentation links and executable examples", file: pnpm, args: ["check:docs"] },
 } as const;
 

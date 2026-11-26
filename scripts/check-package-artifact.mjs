@@ -73,60 +73,6 @@ function checkInstalledConsumer(tarballName, tempDirectory, packageManifest) {
   }, null, 2));
   run(pnpmCommand, ["install", "--offline", "--ignore-scripts", "--ignore-workspace", "--no-frozen-lockfile", "--reporter=append-only"], consumerDirectory, "offline consumer install");
 
-  const cli = run(pnpmCommand, ["exec", "metafac", "--help"], consumerDirectory, "installed CLI smoke test");
-  assert.match(cli.stdout, /Usage: metafac <command>/u);
-  assert.match(cli.stdout, /discover <canonical-package-name/u);
-  assert.match(cli.stdout, /init \[--agent codex\|claude\|cursor\] \[--check\]/u);
-  const version = run(pnpmCommand, ["exec", "metafac", "--version"], consumerDirectory, "installed CLI version smoke test");
-  assert.match(version.stdout, /^metafac \d+\.\d+\.\d+ \(entrypoint sha256:[a-f0-9]{64}\)\r?\n?$/u);
-  const prime = run(pnpmCommand, ["exec", "metafac", "prime", "--json"], consumerDirectory, "installed CLI capability smoke test");
-  const report = JSON.parse(prime.stdout);
-  assert.match(report.toolGuidance, /docs\/reference\/capabilities\.md/u);
-  assert.match(report.toolGuidance, /does not wire tools or grant authorization/u);
-  run("git", ["init", "--quiet"], consumerDirectory, "initialize disposable Git consumer");
-  const userGuidance = "# Consumer guidance\nKeep this file unchanged.\n";
-  writeFileSync(join(consumerDirectory, "AGENTS.md"), userGuidance);
-  const offlineEnvironment = { ...process.env, npm_config_offline: "true" };
-  run(pnpmCommand, ["exec", "metafac", "init"], consumerDirectory, "initialize packed CLI consumer", offlineEnvironment);
-  assert.equal(existsSync(join(consumerDirectory, "docs")), false, "packed init fixture must not provide consumer docs");
-  assert.match(readFileSync(join(consumerDirectory, "AGENTS.md"), "utf8"), /^# Consumer guidance\nKeep this file unchanged\.\n/u);
-
-  const check = (agent) => run(
-    pnpmCommand,
-    ["exec", "metafac", "init", "--agent", agent, "--check"],
-    consumerDirectory,
-    `${agent} initialized guidance check`,
-  );
-  check("codex");
-  run(pnpmCommand, ["exec", "metafac", "init", "--agent", "claude"], consumerDirectory, "initialize Claude consumer guidance", offlineEnvironment);
-  check("claude");
-  run(pnpmCommand, ["exec", "metafac", "init", "--agent", "cursor"], consumerDirectory, "initialize Cursor consumer guidance", offlineEnvironment);
-  check("cursor");
-
-  for (const skillName of ["metafac", "metafac-workflow-author"]) {
-    const skillDirectory = join(consumerDirectory, ".agents", "skills", skillName);
-    const skill = readFileSync(join(skillDirectory, "SKILL.md"), "utf8");
-    const documentationLinks = [...skill.matchAll(/\]\(([^)]+)\)/gu)]
-      .map((match) => match[1])
-      .filter((target) => target.startsWith("../../../.metafac/node_modules/metafac/docs/"));
-    assert.ok(documentationLinks.length > 0, `${skillName} skill must link into the installed package docs`);
-    for (const target of documentationLinks) {
-      assert.equal(existsSync(resolve(skillDirectory, target)), true, `${skillName} link does not resolve: ${target}`);
-    }
-  }
-
-  const skillPath = join(consumerDirectory, ".agents", "skills", "metafac", "SKILL.md");
-  const installedSkill = readFileSync(skillPath, "utf8");
-  writeFileSync(skillPath, `${installedSkill}\nLocal change.\n`);
-  const drift = expectFailure(
-    pnpmCommand,
-    ["exec", "metafac", "init", "--agent", "codex", "--check"],
-    consumerDirectory,
-    "read-only skill drift check",
-  );
-  assert.match(drift, /Managed skill has local edits/u);
-  assert.equal(readFileSync(join(consumerDirectory, "AGENTS.md"), "utf8").startsWith(userGuidance), true);
-  assert.equal(readFileSync(skillPath, "utf8"), `${installedSkill}\nLocal change.\n`);
 
   const runtimeSmoke = [
     'import assert from "node:assert/strict";',

@@ -30,6 +30,8 @@ jobs:
           cargo clippy --all-targets --all-features -- -D warnings
           cargo test --locked
           cargo build --locked
+          cargo run --locked -- --help
+          cargo run --locked -- --version
       - uses: pnpm/action-setup@v4
         with:
           version: 10

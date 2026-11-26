@@ -84,6 +84,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 
 - Moved the project-local Metafac package into `.metafac/`; initialization no longer changes the project's root package manifest or lockfile.
 - Isolated installed plugin manifests, lockfiles, and packages under `.metafac/plugins/`, migrating prior Metafac-managed plugin state on first access.
+- Added a Rust npm plugin host for API v2 with exact SHA-512 trust identity, scoped-package lockfile handling, fresh-process Node ESM execution, Zod input/context validation that preserves raw input semantics, bounded Draft 2020-12 result validation, and lifecycle-script-disabled install/update operations.
 - Kept workflow composition caller-owned; initialization creates no default pipeline.
 - Added `createGradleStep(action)` for caller-selected Gradle tasks; technology-specific Gradle build and test steps now compose through it and prefer the project wrapper.
 - Added fixed tool-use guidance to `metafac prime` and agent instructions: prefer bounded wrappers, keep output concise, inspect retained logs only as needed, and document new tools with skills and usage guides.

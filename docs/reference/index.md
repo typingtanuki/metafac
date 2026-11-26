@@ -7,11 +7,13 @@ Metafac provides direct utility APIs, caller-owned workflow composition, and a v
 The [capability index](capabilities.md) maps current bundled utilities to imports, inputs, results, effects, credentials, and failure behavior.
 The [ecosystem support scorecard](ecosystem-support.md) distinguishes tested operations from partial and unsupported language-specific capabilities.
 
-The Rust crate exposes direct, injectable integrations for language builds, tests, package inspection, Android tooling, artifact security and provenance, SBOMs, release evidence, dependency policy, package publication, signing, reproducible builds, and Kubernetes deployment; see the [Rust library API and migration status](library-api.md#rust-crate). These direct Rust modules are not TypeScript workflow-step adapters.
+The Rust crate exposes direct, injectable integrations for language builds, tests, package inspection, Android tooling, artifact security and provenance, SBOMs, release evidence, dependency policy, package publication, signing, reproducible builds, Kubernetes deployment, agent-tool contracts, and host-wired MCP handlers; see the [Rust library API and migration status](library-api.md#rust-crate). These direct Rust modules are not TypeScript workflow-step adapters.
 
 ## Third-party plugin API
 
 See the [plugin API](plugin-api.md), [authoring guide](../how-to-guides/publish-plugins.md), and [migration guide](../how-to-guides/migrate-to-plugins.md) for canonical package identity, compatibility, and standalone operation contracts. Each step/check declares Zod input and context schemas; `prime` publishes their JSON Schema forms to steer use, and describes only trusted, API-compatible entries without invoking operations. Skills do not carry an enumerated plugin catalog.
+
+The Rust crate includes a Node-backed npm plugin host for the same API v2 packages; its runtime requirements and timeout/cancellation boundary are documented in the [Rust host bridge section](plugin-api.md#rust-host-bridge).
 
 ## Workflow samples
 

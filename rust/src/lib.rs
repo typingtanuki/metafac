@@ -1,5 +1,6 @@
 //! Rust implementation of Metafac's platform and repository tooling.
 
+pub mod agent_tools;
 pub mod android_adb;
 pub mod android_apk_inspection;
 pub mod android_app_bundle;
@@ -38,12 +39,14 @@ pub mod kubernetes_deployment;
 pub mod lighthouse;
 pub mod linters;
 pub mod maven_commands;
+pub mod mcp_adapter;
 pub mod network_diagnostics;
 pub mod node_package_manager;
 pub mod npm_audit_signatures;
 pub mod nuget_restore;
 pub mod platform;
 pub mod platform_signing;
+pub mod plugins;
 pub mod process_diagnostics;
 pub mod project_validation;
 pub mod pull_requests;

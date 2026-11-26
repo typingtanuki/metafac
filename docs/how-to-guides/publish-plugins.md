@@ -38,3 +38,7 @@ npm pack --dry-run --ignore-scripts
 Metafac plugins are executable code, not declarative data. Loading a package and calling `describe()` runs its JavaScript with the current user's permissions. Metafac provides no sandbox. Review the package and its dependencies before trusting it; integrity and metadata do not prove safety. Current install/update commands disable npm lifecycle scripts, but imported plugin code and dependencies can still use filesystem, network, or environment access.
 
 Use package SemVer for compatible changes to the plugin's behavior and contract; increment `metafac.apiVersion` only for incompatible host/plugin interface changes. See the [compatibility policy](../reference/plugin-api.md#compatibility-and-versioning) and [migration guide](migrate-to-plugins.md) before publishing.
+
+## Rust host behavior
+
+The Rust library host uses the same API v2 package contract, requires Node.js and the plugin's Zod dependency, and launches a fresh Node process for each describe, validation, or invocation call. Module-level state does not persist between calls. Its default process timeout is five minutes; a supplied runtime context receives a timeout-driven `AbortSignal`, but the host exposes no caller-driven cancellation. The bridge is not a sandbox. See the [Rust host bridge contract](../reference/plugin-api.md#rust-host-bridge) for schema limits and Windows npm discovery.

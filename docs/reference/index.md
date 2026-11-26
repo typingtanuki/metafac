@@ -7,7 +7,7 @@ Metafac provides direct utility APIs, caller-owned workflow composition, and a v
 The [capability index](capabilities.md) maps current bundled utilities to imports, inputs, results, effects, credentials, and failure behavior.
 The [ecosystem support scorecard](ecosystem-support.md) distinguishes tested operations from partial and unsupported language-specific capabilities.
 
-The Rust crate exposes direct, injectable integrations for language builds, tests, package inspection, and Android tooling; see the [Rust library API and migration status](library-api.md#rust-crate). These direct Rust modules are not TypeScript workflow-step adapters.
+The Rust crate exposes direct, injectable integrations for language builds, tests, package inspection, Android tooling, artifact security and provenance, SBOMs, release evidence, dependency policy, package publication, signing, reproducible builds, and Kubernetes deployment; see the [Rust library API and migration status](library-api.md#rust-crate). These direct Rust modules are not TypeScript workflow-step adapters.
 
 ## Third-party plugin API
 

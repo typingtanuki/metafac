@@ -106,6 +106,7 @@ The earlier CLI, history-command, and built-in workflow entries below describe h
 - Added Go module-cache integrity checks and sanitized GOPRIVATE/GONOPROXY/GONOSUMDB/GOPROXY diagnostics, distinguishing cache verification from publisher identity and provenance.
 - Added bounded govulncheck integration with explicit Go package/workspace scope, dependency-only versus call-path findings, sanitized advisory evidence, and vulnerability database content-age reporting.
 - Added Rust Cargo package listing and locked crate verification for explicitly selected workspace members, returning manifest and temporary archive digests without provenance claims or publication.
+- Added Rust release and deployment integrations for artifact signatures, SLSA provenance, SBOMs, digest-bound release manifests, registry/container publication, dependency policy and update review, reproducible builds, Kubernetes deployment, platform signing, and artifact retention; external effects require host authorization, and ambiguous outcomes are not retried.
 - Added opt-in native-host Go race tests and bounded coverage-profile collection with explicit package/platform scope, profile hashing, and workload/resource caveats.
 - Extended the project test adapter with Vitest unit/browser projects and explicitly scoped Playwright browser/end-to-end suites; Playwright is not auto-detected.
 - Declared package exports ESM-only, removed misleading CommonJS conditions, and added packed-artifact wildcard/declaration checks plus Are the Types Wrong analysis of every concrete ESM entrypoint.

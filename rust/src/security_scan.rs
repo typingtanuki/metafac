@@ -168,6 +168,7 @@ fn execute_scan(
             cwd: options.repository_path.clone(),
             timeout_ms,
             max_output_bytes: MAX_OUTPUT_BYTES,
+            capture_tail: false,
         })
         .map_err(|error| error.to_string())
 }

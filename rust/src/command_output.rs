@@ -80,6 +80,8 @@ pub struct CapturedCommandOptions {
     pub cwd: PathBuf,
     pub timeout_ms: u64,
     pub max_output_bytes: usize,
+    /// When true, retain the final `max_output_bytes` of each stream instead of the prefix.
+    pub capture_tail: bool,
 }
 
 /// Exit status and bounded, separate command streams.
@@ -317,19 +319,53 @@ pub fn run_logged_command_with_env(
     })
 }
 
-fn read_capped(mut reader: impl Read, maximum_bytes: usize) -> io::Result<(Vec<u8>, bool)> {
+fn read_capped(
+    mut reader: impl Read,
+    maximum_bytes: usize,
+    capture_tail: bool,
+) -> io::Result<(Vec<u8>, bool)> {
     let mut captured = Vec::with_capacity(maximum_bytes.min(8_192));
     let mut buffer = [0_u8; 8_192];
+    let mut start = 0;
     let mut truncated = false;
     loop {
         let count = reader.read(&mut buffer)?;
         if count == 0 {
             break;
         }
-        let remaining = maximum_bytes.saturating_sub(captured.len());
-        let keep = count.min(remaining);
-        captured.extend_from_slice(&buffer[..keep]);
-        truncated |= keep < count;
+        if !capture_tail {
+            let remaining = maximum_bytes.saturating_sub(captured.len());
+            let keep = count.min(remaining);
+            captured.extend_from_slice(&buffer[..keep]);
+            truncated |= keep < count;
+            continue;
+        }
+
+        let current_length = captured.len() - start;
+        if count >= maximum_bytes {
+            truncated |= current_length > 0 || count > maximum_bytes;
+            captured.clear();
+            captured.extend_from_slice(&buffer[count - maximum_bytes..count]);
+            start = 0;
+            continue;
+        }
+        let overflow = current_length
+            .saturating_add(count)
+            .saturating_sub(maximum_bytes);
+        start += overflow;
+        truncated |= overflow > 0;
+        if start > 0 && start >= captured.len() / 2 {
+            let remaining = captured.len() - start;
+            captured.copy_within(start.., 0);
+            captured.truncate(remaining);
+            start = 0;
+        }
+        captured.extend_from_slice(&buffer[..count]);
+    }
+    if start > 0 {
+        let remaining = captured.len() - start;
+        captured.copy_within(start.., 0);
+        captured.truncate(remaining);
     }
     Ok((captured, truncated))
 }
@@ -408,8 +444,11 @@ pub fn run_captured_command(
         .take()
         .ok_or_else(|| CommandOutputError("Could not capture command stderr".into()))?;
     let maximum_output_bytes = options.max_output_bytes;
-    let stdout_thread = std::thread::spawn(move || read_capped(stdout, maximum_output_bytes));
-    let stderr_thread = std::thread::spawn(move || read_capped(stderr, maximum_output_bytes));
+    let capture_tail = options.capture_tail;
+    let stdout_thread =
+        std::thread::spawn(move || read_capped(stdout, maximum_output_bytes, capture_tail));
+    let stderr_thread =
+        std::thread::spawn(move || read_capped(stderr, maximum_output_bytes, capture_tail));
     let mut timed_out = false;
     let status = match child.wait_timeout(Duration::from_millis(options.timeout_ms)) {
         Ok(Some(status)) => status,
@@ -455,7 +494,8 @@ pub fn run_captured_command(
 #[cfg(test)]
 mod tests {
     use super::{
-        CapturedCommandOptions, CommandOutputOptions, run_captured_command, run_logged_command,
+        CapturedCommandOptions, CommandOutputOptions, read_capped, run_captured_command,
+        run_logged_command,
     };
     use std::fs;
     use std::path::PathBuf;
@@ -518,6 +558,7 @@ mod tests {
             cwd: std::env::current_dir().expect("current directory"),
             timeout_ms: 5_000,
             max_output_bytes: 100,
+            capture_tail: false,
         })
         .expect("command should run");
 
@@ -537,6 +578,7 @@ mod tests {
             cwd: std::env::current_dir().expect("current directory"),
             timeout_ms: 5_000,
             max_output_bytes: 3,
+            capture_tail: false,
         })
         .expect("command should run");
 
@@ -544,6 +586,21 @@ mod tests {
         assert_eq!(result.stderr, "ghi");
         assert!(result.stdout_truncated);
         assert!(result.stderr_truncated);
+    }
+
+    #[test]
+    fn bounded_capture_can_retain_the_trailing_bytes() {
+        let (tail, truncated) = read_capped(&b"abcdef"[..], 3, true).unwrap();
+        assert_eq!(tail, b"def");
+        assert!(truncated);
+
+        let (prefix, truncated) = read_capped(&b"abcdef"[..], 3, false).unwrap();
+        assert_eq!(prefix, b"abc");
+        assert!(truncated);
+
+        let (complete, truncated) = read_capped(&b"abc"[..], 3, true).unwrap();
+        assert_eq!(complete, b"abc");
+        assert!(!truncated);
     }
 
     #[test]

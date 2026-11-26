@@ -154,6 +154,7 @@ pub fn run_configured_lighthouse(
             cwd: repository_path.to_owned(),
             timeout_ms: options.timeout_ms,
             max_output_bytes: MAX_OUTPUT_BYTES,
+            capture_tail: false,
         })
         .map_err(|error| error.to_string())?;
     if result.timed_out {

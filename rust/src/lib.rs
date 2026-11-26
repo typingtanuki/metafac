@@ -1,17 +1,27 @@
 //! Rust implementation of Metafac's platform and repository tooling.
 
+pub mod beads_cli;
+pub mod ci_status;
 pub mod command_output;
 pub mod compilers;
 pub mod container_check;
+pub mod execution_providers;
 pub mod git_repository;
+pub mod github_context;
+pub mod host_diagnostics;
 pub mod lighthouse;
 pub mod linters;
+pub mod network_diagnostics;
 pub mod platform;
 pub mod process_diagnostics;
 pub mod project_validation;
+pub mod pull_requests;
 pub mod security_scan;
 pub mod source_snapshot;
+pub mod ssh;
 pub mod static_analysis;
+pub mod system_resources;
+pub mod task_tracker;
 pub mod unit_tests;
 pub mod work_item_journal;
 pub mod workflow;

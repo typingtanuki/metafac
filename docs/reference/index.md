@@ -1,14 +1,16 @@
 ---
 
 id: "index"
-title: "Rust library and workflow reference"
-revision: 3
+title: "Metafac building blocks and workflow reference"
+revision: 5
 trailingNewlines: 0
-description: "Reference for Rust library and workflow reference and its current contract, requirements, and limits."
+description: "Maps Metafac Rust building blocks and workflow contracts for agents designing repository-specific, team-shared software factories."
 quadrant: reference
 ---
 
-# Rust library and workflow reference
+# Metafac building blocks and workflow reference
+
+Metafac is a meta-factory: this reference helps an agent select Rust building blocks for a repository-specific software factory. The target repository owns and versions its pipeline, including fixed command choices, gates, and host invocation. Prefer a narrow operation for recurring checks to constrain behavior and output; use native tools as explicit fallbacks when no operation fits. The current CLI does not generate or run a default factory.
 
 Metafac's primary library and CLI are Rust. The [`metafac` crate](../../rust/src/lib.rs) exposes focused modules; callers compose operations and own authorization and workflow selection. It does not select or run a default workflow.
 

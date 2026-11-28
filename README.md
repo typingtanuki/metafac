@@ -1,6 +1,10 @@
 # Metafac
 
-Metafac is a Rust library and native CLI for coding-agent repository tools, workflow composition, and trusted project-local npm plugins. Its focused modules cover repository, Git, task-tracker, diagnostics, validation, security, release, and workflow operations. The CLI provides setup and plugin lifecycle commands; it does not select or run a default workflow.
+Metafac is a **meta-factory for AI-agent software factories**. Its Rust library, repository operations, agent guidance, and workflow building blocks help an agent create a factory pipeline that fits a specific codebase.
+
+A software factory is the repository's reviewed, version-controlled way to build, test, lint, and validate changes. It constrains recurring operations to known commands and arguments, returns concise results instead of flooding an agent with raw tool output, and gives the whole team one pipeline to reuse. Native tools remain available when no suitable Metafac operation exists; the goal is to make the common path reliable, low-noise, and consistent—not to forbid tools.
+
+Metafac is the meta-factory; the target repository owns its factory. Today Metafac supplies Rust operations, a caller-owned workflow engine, authoring rules, and setup/plugin tooling. An agent uses those pieces to inspect a repository, compose and test its pipeline, then share the implementation through the repository. Metafac does not auto-generate a factory or provide a universal project pipeline.
 
 ## Use the Rust library
 
@@ -21,7 +25,7 @@ fn main() -> Result<(), String> {
 }
 ```
 
-Workflow composition remains caller-owned; the library has no default workflow selector or catalog.
+Factory composition is caller-owned: check the pipeline into the target repository and run it through that project's application or agent host. The Rust library provides the operations and graph runner, but the `metafac` CLI does not generate or run a repository-specific factory.
 
 ## Manage plugins
 
@@ -50,13 +54,14 @@ From inside a Git repository, run:
 metafac init
 ```
 
-Initialization creates `.metafac/package.json` without adding a local npm dependency, copies the packaged documentation to `.metafac/metafac-docs`, installs the `metafac` and `metafac-workflow-author` skills into `.agents/skills/`, and adds managed guidance to `AGENTS.md` while preserving other instructions. It does not change the project's root package manifest or lockfile and creates no workflow. Use `metafac init --agent claude` for `CLAUDE.md`, `--agent cursor` for `.cursor/rules/metafac.mdc`, and `metafac init --agent <codex|claude|cursor> --check` to report missing or drifted managed files without modifying them.
+After initialization, follow the [repository-factory how-to](docs/how-tos/build-repository-software-factory.md) to choose operations, lock down the pipeline contract, and share it with the team.
 
 
 ## Documentation
 
 ### How-to guides
-- [Compose caller-owned workflows](docs/how-tos/compose-workflows.md).
+- [Build a repository software factory](docs/how-tos/build-repository-software-factory.md).
+- [Compose the factory pipeline](docs/how-tos/compose-workflows.md).
 - [Add a workflow step](docs/how-tos/add-a-workflow-step.md).
 - [Write a pure workflow check](docs/how-tos/write-pure-checks.md).
 - [Write a workflow action](docs/how-tos/write-workflow-actions.md).
@@ -67,12 +72,12 @@ Initialization creates `.metafac/package.json` without adding a local npm depend
 ### Reference
 - [Native CLI reference](docs/reference/cli.md).
 - [Rust library and workflow reference](docs/reference/index.md).
-- [Agent capability index](docs/reference/capabilities.md).
+- [Factory building-block index](docs/reference/capabilities.md).
 - [Rust library API](docs/reference/library-api.md).
 - [Mutation retry and recovery contracts](docs/reference/mutation-retries.md).
 - [Platform support](docs/reference/platform-support.md).
 - [Plugin API](docs/reference/plugin-api.md).
-- [Caller-owned workflow samples](docs/reference/workflows.md).
+- [Software-factory workflow samples](docs/reference/workflows.md).
 - [Former workflow-step references](docs/reference/steps.md).
 - [Author and validate a plugin](docs/how-tos/publish-plugins.md).
 
@@ -89,7 +94,7 @@ The root library and CLI are Rust. The supported JavaScript surface is the separ
 - [Node package-manager operations](docs/how-tos/use-node-package-manager-steps.md).
 
 ### Explanation
-- [Architecture and design](docs/explanations/architecture.md).
+- [Metafac as a meta-factory](docs/explanations/architecture.md).
 
 ## Development
 

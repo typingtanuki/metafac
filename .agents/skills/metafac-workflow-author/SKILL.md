@@ -1,22 +1,24 @@
 ---
 name: metafac-workflow-author
-description: Compose caller-owned Rust workflow graphs from Metafac operations when explicit sequencing is useful.
+description: Compose repository-specific, team-shareable software-factory pipelines from Metafac operations.
 ---
 
 # Compose a caller-owned workflow
 
-Use this skill only when a task benefits from sequencing multiple operations. Metafac provides a Rust workflow runner and reusable graph utilities, but no default workflow catalog. A direct operation is simpler when sequencing adds no value.
+Use this skill when a repository needs a repeatable pipeline for AI agents and teammates. Metafac is the meta-factory: its Rust operations and workflow engine are building blocks, not a default factory. Keep the finished pipeline in the target repository so it can be reviewed, versioned, and reused.
 
 ## Before composing
 
-1. Read the caller repository's instructions and requirements.
-2. Inspect the relevant exports in `rust/src/lib.rs` and the selected module's source.
-3. Read a matching sample from the [workflow references](../../../.metafac/metafac-docs/reference/workflows/) and the [Rust library API](../../../.metafac/metafac-docs/reference/library-api.md).
-4. Identify side effects, required tools, credentials, error behavior, and values that must flow between operations.
+1. Read the target repository's instructions, build/test/lint commands, and CI gates.
+2. Inspect the relevant exports in `rust/src/lib.rs` and the selected operation modules.
+3. Read the [factory-building guide](../../../.metafac/metafac-docs/how-tos/build-repository-software-factory.md), [workflow references](../../../.metafac/metafac-docs/reference/workflows/), and [Rust library API](../../../.metafac/metafac-docs/reference/library-api.md).
+4. Identify required tools, allowed command arguments, output limits, side effects, credentials, gates, and recovery behavior.
 
-## Compose in the caller
+## Compose the shared pipeline
 
-Construct a `metafac::workflow::WorkflowDefinition` from `WorkflowStep` values. Attach `WorkflowAction` and `WorkflowCheck` handlers, use `WorkflowTransition` for routing, and describe the input/context fields with `WorkflowSchema`. Call `run_workflow` only when the caller explicitly selects the graph. The [composition guide](../../../.metafac/metafac-docs/how-tos/compose-workflows.md) contains a compile-checked Rust example.
+Construct a `metafac::workflow::WorkflowDefinition` from `WorkflowStep` values. Attach `WorkflowAction` and `WorkflowCheck` handlers, use `WorkflowTransition` for routing, and describe accepted fields with `WorkflowSchema`. Start from the compile-checked [Rust workflow example](../../../examples/workflows/compose.rs); call `run_workflow` only when the repository's host explicitly selects the graph.
+
+Keep recurring command choices inside the factory rather than exposing a broad native CLI argument surface to each agent invocation. Use bounded operations and concise structured results where available; retain detailed logs for diagnosis instead of emitting them by default. Test success, missing tools, failing gates, and consequential side effects with injected runtimes and temporary repositories.
 
 Actions receive validated JSON input/context and a `WorkflowActionRuntime`; they can update run metadata through its shared `WorkflowContext`. Checks return `CheckResult` and should remain decision-only. Keep each operation independently callable and import the relevant Rust module instead of copying Metafac implementations into a graph.
 

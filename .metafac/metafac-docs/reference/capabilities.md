@@ -1,14 +1,16 @@
 ---
 
 id: "capabilities"
-title: "Rust capability index"
-revision: 3
+title: "Rust building blocks for agent software factories"
+revision: 5
 trailingNewlines: 0
-description: "Reference for Rust capability index and its current contract, requirements, and limits."
+description: "Maps Metafac Rust operations by task so agents can select narrow, bounded building blocks for repository-specific, team-shared software factories."
 quadrant: reference
 ---
 
-# Rust capability index
+# Rust building blocks for agent software factories
+
+Metafac's meta-factory goal is to help agents assemble repository-specific software factories from these Rust operations and documented rules. Prefer a narrow operation when it fixes the recurring command and returns a concise, structured result; native tools remain explicit fallbacks. Keep the resulting pipeline, exact choices, and gates in the target repository so agents and teammates share one reviewed contract. This index describes available building blocks, not a ready-made factory catalog.
 
 This task-oriented index points to the public Rust modules exported by [`metafac`](../../rust/src/lib.rs). Import paths use `metafac::<module>::...`; each module's source documents its actual public types and functions. The library exposes operations, not a permission system: callers choose operations, provide required adapters/tools, and authorize effects independently. The [`metafac` CLI](../../rust/src/main.rs) is also Rust; it is not the npm plugin API.
 

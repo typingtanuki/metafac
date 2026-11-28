@@ -1,45 +1,31 @@
 ---
 
 id: "compose-workflows"
-title: "Compose workflows from utilities"
-revision: 2
-trailingNewlines: 1
-description: "How-to for Compose workflows from utilities; documents the relevant operation and its use boundaries."
+title: "Build a team-shareable software-factory pipeline"
+revision: 4
+trailingNewlines: 0
+description: "Shows how to compose a repository-owned, version-controlled Rust pipeline from Metafac operations, with fixed choices, concise outputs, explicit gates, testing, and authorization boundaries."
 quadrant: how_to
 ---
 
-# Compose workflows from utilities
+# Build a team-shareable software-factory pipeline
 
-Use this guide when an LLM needs to sequence Metafac utilities for one task. Metafac ships no workflow catalog or executable CLI. Workflow compositions belong to the calling agent's project; these docs contain reference samples.
+Use this guide when a repository needs a repeatable build, test, lint, review, or release pipeline for agents and teammates. Metafac is the meta-factory: it supplies Rust operations and a workflow graph API; the target repository owns the factory implementation and policy. Keep that implementation in version control so everyone uses the same reviewed behavior.
 
-The Rust crate exposes direct utilities and a caller-owned workflow graph API. Build graphs from the real exports in `metafac::workflow`; do not copy utility implementations into the caller. The graph remains caller-owned—Metafac does not provide a default workflow.
+A good factory pipeline makes the common path easier than ad hoc shell commands. It limits each operation to known commands and arguments, defines gates explicitly, and returns concise status/evidence while retaining detailed output for diagnosis where supported. Do not expose arbitrary native CLI flags when the team intends to standardize that choice. Use a native tool as an explicit fallback when Metafac has no suitable operation.
 
-## Define a graph
+## Inspect and choose the factory contract
 
-Start from the compile-checked [Rust workflow example](../../examples/workflows/compose.rs). It creates two steps, attaches actions that record caller-provided project context in workflow metadata, connects the graph, validates it, and previews/simulates the route. The example is caller-owned and is not run by graph construction.
+1. Read the target repository's agent instructions, manifests, CI configuration, and existing build/test/lint commands. Reuse the checks that the team already relies on; do not invent a parallel definition of success.
+2. Consult the [capability index](../reference/capabilities.md) and selected module docs. Prefer the narrowest Metafac operation that standardizes the needed command, arguments, timeout, and result shape.
+3. Define the pipeline's small input contract, ordered stages, required gates, failure behavior, and the concise result the agent needs. Keep detailed logs out of normal output when the selected operation supports log retention.
+4. Identify effects, credentials, external dependencies, and recovery needs before wiring actions. A wrapper or declared `WorkflowEffect` is not authorization.
 
-Every `WorkflowStep` needs an action or gate/switch contract to be executable. A `WorkflowAction` receives validated JSON input/context and `WorkflowActionRuntime`; a `WorkflowCheck` returns `CheckResult`. `WorkflowSchema` describes the properties accepted by each handler. Keep host credentials, tool selection, authorization, and external side effects outside graph construction.
+## Compose in Rust
 
-`run_workflow` accepts a validated `WorkflowDefinition`, JSON input, and `WorkflowRunOptions`. Call it only when the host explicitly selects the graph.
+Start from the compile-checked [Rust workflow example](../../examples/workflows/compose.rs). Construct a `WorkflowDefinition` from `WorkflowStep` values, attach `WorkflowAction` and `WorkflowCheck` handlers, use `WorkflowTransition` for routing, and describe accepted fields with `WorkflowSchema`.
 
-
-## Preview and simulate without execution
-
-`metafac::workflow_preview::preview_workflow` validates and summarizes the graph: steps, gates, declared effects, routes, unreachable nodes, cycles, and the execution limit. `simulate_workflow` follows a route using caller-supplied Boolean outcomes keyed by branch-check ID. Neither function invokes actions or checks.
-
-The compile-checked example demonstrates both calls on a linear graph. For branch graphs, supply only outcomes produced by the caller's trusted evaluation. Missing outcomes return `NeedsGateOutcome`; simulation is not proof that a check will pass or that an execution is authorized.
-
-## Define actions and checks
-
-Attach explicit `WorkflowAction` and `WorkflowCheck` handlers to steps when a graph needs executable work or decision gates. Actions receive validated JSON input/context and a `WorkflowActionRuntime`; checks return `CheckResult`. Keep each operation independently callable, inject external runtimes for tests, and keep host credentials, authorization, side effects, and recovery outside graph construction.
-
-`WorkflowSchema` declares properties for the runner's input/context contract. Validate the graph before execution, and use `run_workflow` only after the caller selects it. Graph construction and preview do not run handlers.
-
-## Execution and authorization boundaries
-
-The Rust runner executes the selected graph; it does not grant permission for declared effects. The caller must authorize consequential operations, choose allowed tools, define cancellation and recovery behavior, and control any emitted or retained diagnostics. Do not put secrets or personal data in workflow input or metadata.
-
-Run persistence and status/evidence helpers are diagnostic support, not an audit ledger or proof of external side effects. Review the [library API](../reference/library-api.md) and the individual module contracts before relying on persistence, queueing, budgets, or retention behavior.
+Every executable step needs an action or a gate/switch contract. Actions receive validated JSON input/context and `WorkflowActionRuntime`; checks return `CheckResult` and should remain decision-only. Keep graph construction free of work. `preview_workflow` validates and summarizes the graph; `simulate_workflow` explores a route from supplied outcomes but invokes no actions or checks. Call `run_workflow` only when the project's host deliberately selects the factory.
 
 ## Persist run status
 
@@ -47,16 +33,12 @@ Run persistence and status/evidence helpers are diagnostic support, not an audit
 
 Set `persistence` to `None` to disable the system store or provide a caller-owned `WorkflowRunPersistence`. Persisted values are diagnostic records, not an audit ledger, authorization grant, or exactly-once checkpoint. Keep secrets and personal data out of workflow metadata.
 
-## Reuse and verify
+## Make the factory team-shareable
 
-The [Rust graph example](../../examples/workflows/compose.rs) compiles as a Cargo example and demonstrates validation, preview, and non-executing route simulation. The workflow reference pages are caller-owned designs, not packaged workflows or default policies.
+Keep the graph, command policy, and tests in `.metafac/` or another project-owned source location. Make command selection and arguments fixed for standard stages; add only parameters the team intentionally supports. Version and review changes to the pipeline with the repository. Test successful and failed checks, missing tools, and relevant failure/recovery paths with injected operations and temporary repositories. Verify the documented invocation against the target host.
 
-Run `cargo test --locked --all-targets` and `cargo run --locked --example compose`. Add focused Rust tests for branch routing, invalid graphs, handler failures, and any caller-specific side effects. Inject command/network boundaries and use temporary repositories; never contact live providers or use credentials in tests.
+Metafac currently provides no universal factory catalog, automatic repository-to-pipeline generator, or `metafac factory run` command. A caller-owned application or agent host integrates and invokes the graph. `metafac init` installs docs and agent guidance; it does not create a factory. The [workflow references](../reference/workflows.md) are examples, not runnable presets.
 
-## Rules
+## Authorization and recovery
 
-- Keep each step cohesive and name its purpose.
-- Put side effects in actions and read-only decisions in checks.
-- Ensure metadata producers precede consumers on every reachable path.
-- Keep workflow construction side-effect-free.
-- Independently authorize every consequential operation.
+The host chooses exposed operations and must authorize every consequential call. Keep credentials outside graph inputs, metadata, prompts, and retained output. A workflow graph does not grant permission, isolate project code, or guarantee exactly-once effects. Define cancellation, bounded execution, and inspect-before-retry recovery for uncertain writes. Use injected runtimes in tests; do not contact live providers or use production credentials.

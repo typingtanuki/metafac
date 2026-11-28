@@ -8,7 +8,7 @@ Keep `docs/reference/index.md` and linked API and workflow-sample pages current 
 
 ## Agent tool philosophy
 
-Metafac provides fixed pipelines and narrowly scoped tools for AI agents. Wrappers constrain commands, arguments, configuration, and error interpretation to reduce behavioral variation and avoid reports that conflict with CI/CD.
+Metafac is a meta-factory: its Rust operations, workflow building blocks, and agent guidance let an agent assemble a repository-specific software factory. The factory is a reviewed, version-controlled pipeline that gives agents and teammates the same constrained operations and results.
 
 - For a supported task, use the documented Metafac tool or project skill instead of running the equivalent native command with ad hoc flags. Do not replace a wrapper with raw `gradle`, package-manager, test-runner, or linter commands just because they are familiar. If no wrapper covers the requested operation, use the native tool and state that it is a fallback.
 - Keep tool output minimal. Prefer wrappers that print a concise summary and retain full output in a temporary log; inspect that log only when details are needed to diagnose a failure.

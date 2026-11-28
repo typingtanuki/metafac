@@ -5,11 +5,11 @@ description: Use Metafac's Rust library, native CLI, and trusted npm plugin boun
 
 # Metafac Rust utilities
 
-Metafac's primary library and CLI are Rust. Public modules are declared in `rust/src/lib.rs`; use canonical crate paths such as `metafac::system_resources` and `metafac::workflow`. Read the selected module's public types and implementation before use. A public Rust operation is not automatically an agent-callable tool: inspect the [capability index](../../../docs/reference/capabilities.md) and [library API](../../../docs/reference/library-api.md) for scope and boundaries.
+Metafac's primary library and CLI are Rust. Public modules are declared in `rust/src/lib.rs`; use canonical crate paths such as `metafac::system_resources` and `metafac::workflow`. Read the selected module's public types and implementation before use. A public Rust operation is not automatically an agent-callable tool: inspect the [capability index](../../../.metafac/metafac-docs/reference/capabilities.md) and [library API](../../../.metafac/metafac-docs/reference/library-api.md) for scope and boundaries.
 
 Prefer a direct operation over a workflow when sequencing adds no value. For explicit sequencing, build a caller-owned `WorkflowDefinition` and select it deliberately; Metafac supplies no default workflow catalog. Keep credentials, host setup, tool dispatch, authorization, and recovery policy in the caller. `WorkflowEffect` metadata, capability descriptors, and persisted records do not authorize effects.
 
-Use project-provided fixed wrappers for tests, builds, and linting when available. Otherwise use the documented Rust commands and report the fallback. The cross-platform CI matrix verifies Linux, Windows, and macOS behavior.
+Use project-provided fixed wrappers for tests, builds, and linting when available. Otherwise use the documented Rust commands and report the fallback. Run `cargo test --locked --all-targets` and `cargo build --locked`; cross-platform behavior is verified by the Linux, Windows, and macOS CI matrix.
 
 ## Agent tools and plugins
 

@@ -1,0 +1,2722 @@
+{
+  "formatVersion": 1,
+  "source": "public-api-manifest.json",
+  "entrypoints": [
+    {
+      "subpath": "./integrations/agent-context",
+      "alias": "api_integrations_agent_context_df0aa1d4"
+    },
+    {
+      "subpath": "./integrations/android-adb",
+      "alias": "api_integrations_android_adb_cd42d0aa"
+    },
+    {
+      "subpath": "./integrations/android-apk-inspection",
+      "alias": "api_integrations_android_apk_inspection_33026f46"
+    },
+    {
+      "subpath": "./integrations/android-app-bundle",
+      "alias": "api_integrations_android_app_bundle_0bed2597"
+    },
+    {
+      "subpath": "./integrations/android-instrumentation",
+      "alias": "api_integrations_android_instrumentation_5f127816"
+    },
+    {
+      "subpath": "./integrations/android-managed-devices",
+      "alias": "api_integrations_android_managed_devices_0139571f"
+    },
+    {
+      "subpath": "./integrations/artifact-signatures",
+      "alias": "api_integrations_artifact_signatures_18bb4bd7"
+    },
+    {
+      "subpath": "./integrations/beads-cli",
+      "alias": "api_integrations_beads_cli_6898e9dd"
+    },
+    {
+      "subpath": "./integrations/capability-registry",
+      "alias": "api_integrations_capability_registry_77f1581b"
+    },
+    {
+      "subpath": "./integrations/cargo-deny",
+      "alias": "api_integrations_cargo_deny_1e47d052"
+    },
+    {
+      "subpath": "./integrations/ci-status",
+      "alias": "api_integrations_ci_status_9cb09778"
+    },
+    {
+      "subpath": "./integrations/command-output",
+      "alias": "api_integrations_command_output_621f625e"
+    },
+    {
+      "subpath": "./integrations/compilers",
+      "alias": "api_integrations_compilers_237ccad1"
+    },
+    {
+      "subpath": "./integrations/container-check",
+      "alias": "api_integrations_container_check_b51b29ed"
+    },
+    {
+      "subpath": "./integrations/container-release",
+      "alias": "api_integrations_container_release_1ffffced"
+    },
+    {
+      "subpath": "./integrations/coverage-evidence",
+      "alias": "api_integrations_coverage_evidence_630907ea"
+    },
+    {
+      "subpath": "./integrations/dependency-policy",
+      "alias": "api_integrations_dependency_policy_0d0f5506"
+    },
+    {
+      "subpath": "./integrations/dependency-updates",
+      "alias": "api_integrations_dependency_updates_3537a01b"
+    },
+    {
+      "subpath": "./integrations/dotnet-artifacts",
+      "alias": "api_integrations_dotnet_artifacts_fa3c594a"
+    },
+    {
+      "subpath": "./integrations/dotnet-commands",
+      "alias": "api_integrations_dotnet_commands_c1981d8d"
+    },
+    {
+      "subpath": "./integrations/evidence-manifest",
+      "alias": "api_integrations_evidence_manifest_fd4b12b4"
+    },
+    {
+      "subpath": "./integrations/execution-providers",
+      "alias": "api_integrations_execution_providers_7820e453"
+    },
+    {
+      "subpath": "./integrations/factory-policy",
+      "alias": "api_integrations_factory_policy_0f3b29f0"
+    },
+    {
+      "subpath": "./integrations/git-repository",
+      "alias": "api_integrations_git_repository_66f566bf"
+    },
+    {
+      "subpath": "./integrations/git-workflow",
+      "alias": "api_integrations_git_workflow_47fa063e"
+    },
+    {
+      "subpath": "./integrations/github-context",
+      "alias": "api_integrations_github_context_705e1059"
+    },
+    {
+      "subpath": "./integrations/go-commands",
+      "alias": "api_integrations_go_commands_2fdee0dc"
+    },
+    {
+      "subpath": "./integrations/go-modules",
+      "alias": "api_integrations_go_modules_0a1f5ed1"
+    },
+    {
+      "subpath": "./integrations/go-test-operations",
+      "alias": "api_integrations_go_test_operations_f467a8cc"
+    },
+    {
+      "subpath": "./integrations/go-vulncheck",
+      "alias": "api_integrations_go_vulncheck_2d7c86ef"
+    },
+    {
+      "subpath": "./integrations/gradle-build-diagnostics",
+      "alias": "api_integrations_gradle_build_diagnostics_1403df02"
+    },
+    {
+      "subpath": "./integrations/gradle-dependency-verification",
+      "alias": "api_integrations_gradle_dependency_verification_97c4bc73"
+    },
+    {
+      "subpath": "./integrations/gradle-environment",
+      "alias": "api_integrations_gradle_environment_3b9d8168"
+    },
+    {
+      "subpath": "./integrations/gradle-tests",
+      "alias": "api_integrations_gradle_tests_3099ccba"
+    },
+    {
+      "subpath": "./integrations/host-diagnostics",
+      "alias": "api_integrations_host_diagnostics_424e1b01"
+    },
+    {
+      "subpath": "./integrations/java-artifacts",
+      "alias": "api_integrations_java_artifacts_90e6723f"
+    },
+    {
+      "subpath": "./integrations/kmp-android",
+      "alias": "api_integrations_kmp_android_7eeb30fa"
+    },
+    {
+      "subpath": "./integrations/kmp-apple",
+      "alias": "api_integrations_kmp_apple_da8177ca"
+    },
+    {
+      "subpath": "./integrations/kmp-publications",
+      "alias": "api_integrations_kmp_publications_d962f270"
+    },
+    {
+      "subpath": "./integrations/kotlin-analysis",
+      "alias": "api_integrations_kotlin_analysis_777a9ca0"
+    },
+    {
+      "subpath": "./integrations/kubernetes-deployment",
+      "alias": "api_integrations_kubernetes_deployment_f4099285"
+    },
+    {
+      "subpath": "./integrations/lighthouse",
+      "alias": "api_integrations_lighthouse_c5ede3c5"
+    },
+    {
+      "subpath": "./integrations/linters",
+      "alias": "api_integrations_linters_ca0d68d3"
+    },
+    {
+      "subpath": "./integrations/maven-commands",
+      "alias": "api_integrations_maven_commands_afaae7ab"
+    },
+    {
+      "subpath": "./integrations/mcp-adapter",
+      "alias": "api_integrations_mcp_adapter_1182367c"
+    },
+    {
+      "subpath": "./integrations/network-diagnostics",
+      "alias": "api_integrations_network_diagnostics_552845d9"
+    },
+    {
+      "subpath": "./integrations/node-package-manager",
+      "alias": "api_integrations_node_package_manager_2fbccb2e"
+    },
+    {
+      "subpath": "./integrations/npm-audit-signatures",
+      "alias": "api_integrations_npm_audit_signatures_f89ba4d2"
+    },
+    {
+      "subpath": "./integrations/nuget-restore",
+      "alias": "api_integrations_nuget_restore_2ac7b9ef"
+    },
+    {
+      "subpath": "./integrations/performance-budgets",
+      "alias": "api_integrations_performance_budgets_9a417cc1"
+    },
+    {
+      "subpath": "./integrations/platform-signing",
+      "alias": "api_integrations_platform_signing_687ff0b7"
+    },
+    {
+      "subpath": "./integrations/platform-workers",
+      "alias": "api_integrations_platform_workers_07760305"
+    },
+    {
+      "subpath": "./integrations/process-diagnostics",
+      "alias": "api_integrations_process_diagnostics_33635b79"
+    },
+    {
+      "subpath": "./integrations/project-validation",
+      "alias": "api_integrations_project_validation_21406abf"
+    },
+    {
+      "subpath": "./integrations/pull-requests",
+      "alias": "api_integrations_pull_requests_049b5fa1"
+    },
+    {
+      "subpath": "./integrations/registry-publishing",
+      "alias": "api_integrations_registry_publishing_70a3a770"
+    },
+    {
+      "subpath": "./integrations/release-manifest",
+      "alias": "api_integrations_release_manifest_dd709ed6"
+    },
+    {
+      "subpath": "./integrations/reproducible-builds",
+      "alias": "api_integrations_reproducible_builds_b5805623"
+    },
+    {
+      "subpath": "./integrations/rust-commands",
+      "alias": "api_integrations_rust_commands_06aae717"
+    },
+    {
+      "subpath": "./integrations/rust-packages",
+      "alias": "api_integrations_rust_packages_fa0a08ab"
+    },
+    {
+      "subpath": "./integrations/sbom",
+      "alias": "api_integrations_sbom_577987bc"
+    },
+    {
+      "subpath": "./integrations/secret-command",
+      "alias": "api_integrations_secret_command_063b5096"
+    },
+    {
+      "subpath": "./integrations/security-scan",
+      "alias": "api_integrations_security_scan_915d81d5"
+    },
+    {
+      "subpath": "./integrations/slsa-provenance",
+      "alias": "api_integrations_slsa_provenance_ae8af5af"
+    },
+    {
+      "subpath": "./integrations/source-snapshot",
+      "alias": "api_integrations_source_snapshot_740e74a1"
+    },
+    {
+      "subpath": "./integrations/ssh",
+      "alias": "api_integrations_ssh_8359c19a"
+    },
+    {
+      "subpath": "./integrations/static-analysis",
+      "alias": "api_integrations_static_analysis_41d10ce7"
+    },
+    {
+      "subpath": "./integrations/system-resources",
+      "alias": "api_integrations_system_resources_260113b5"
+    },
+    {
+      "subpath": "./integrations/task-tracker",
+      "alias": "api_integrations_task_tracker_f49ef1a0"
+    },
+    {
+      "subpath": "./integrations/technology-commands",
+      "alias": "api_integrations_technology_commands_04e92e2a"
+    },
+    {
+      "subpath": "./integrations/test-reports",
+      "alias": "api_integrations_test_reports_3c0a92ae"
+    },
+    {
+      "subpath": "./integrations/tool-contracts",
+      "alias": "api_integrations_tool_contracts_ef12bbd4"
+    },
+    {
+      "subpath": "./integrations/unit-tests",
+      "alias": "api_integrations_unit_tests_63578d67"
+    },
+    {
+      "subpath": "./integrations/work-item-workspaces",
+      "alias": "api_integrations_work_item_workspaces_2813bf58"
+    },
+    {
+      "subpath": "./plugins",
+      "alias": "api_plugins_ac7f8ac2"
+    },
+    {
+      "subpath": "./workflow/actions/approve-review-findings",
+      "alias": "api_workflow_actions_approve_review_findings_71d5e314"
+    },
+    {
+      "subpath": "./workflow/actions/close-bead",
+      "alias": "api_workflow_actions_close_bead_17565d48"
+    },
+    {
+      "subpath": "./workflow/actions/commit",
+      "alias": "api_workflow_actions_commit_78d3563c"
+    },
+    {
+      "subpath": "./workflow/actions/compilers",
+      "alias": "api_workflow_actions_compilers_3f0beb73"
+    },
+    {
+      "subpath": "./workflow/actions/create-bead",
+      "alias": "api_workflow_actions_create_bead_25395b86"
+    },
+    {
+      "subpath": "./workflow/actions/create-finding-beads",
+      "alias": "api_workflow_actions_create_finding_beads_1e2de96f"
+    },
+    {
+      "subpath": "./workflow/actions/develop-feature",
+      "alias": "api_workflow_actions_develop_feature_0301c778"
+    },
+    {
+      "subpath": "./workflow/actions/feature-task-tracker",
+      "alias": "api_workflow_actions_feature_task_tracker_f34a461a"
+    },
+    {
+      "subpath": "./workflow/actions/git-workflow",
+      "alias": "api_workflow_actions_git_workflow_f4cba997"
+    },
+    {
+      "subpath": "./workflow/actions/gradle-tests",
+      "alias": "api_workflow_actions_gradle_tests_d6cd89cb"
+    },
+    {
+      "subpath": "./workflow/actions/host-diagnostics",
+      "alias": "api_workflow_actions_host_diagnostics_f610cf47"
+    },
+    {
+      "subpath": "./workflow/actions/implement-feature",
+      "alias": "api_workflow_actions_implement_feature_8589a62e"
+    },
+    {
+      "subpath": "./workflow/actions/linters",
+      "alias": "api_workflow_actions_linters_e8d2387c"
+    },
+    {
+      "subpath": "./workflow/actions/network-diagnostics",
+      "alias": "api_workflow_actions_network_diagnostics_efe22abf"
+    },
+    {
+      "subpath": "./workflow/actions/node-package-manager",
+      "alias": "api_workflow_actions_node_package_manager_789e83d8"
+    },
+    {
+      "subpath": "./workflow/actions/npm-audit-signatures",
+      "alias": "api_workflow_actions_npm_audit_signatures_13b98e4c"
+    },
+    {
+      "subpath": "./workflow/actions/pi-progress",
+      "alias": "api_workflow_actions_pi_progress_94572964"
+    },
+    {
+      "subpath": "./workflow/actions/project-validation",
+      "alias": "api_workflow_actions_project_validation_5b6ea416"
+    },
+    {
+      "subpath": "./workflow/actions/prompt-for-feature",
+      "alias": "api_workflow_actions_prompt_for_feature_69bedbb3"
+    },
+    {
+      "subpath": "./workflow/actions/prompt-for-repository",
+      "alias": "api_workflow_actions_prompt_for_repository_bf4134b7"
+    },
+    {
+      "subpath": "./workflow/actions/prompt-for-review-repository",
+      "alias": "api_workflow_actions_prompt_for_review_repository_5523e726"
+    },
+    {
+      "subpath": "./workflow/actions/pull-requests",
+      "alias": "api_workflow_actions_pull_requests_72139d29"
+    },
+    {
+      "subpath": "./workflow/actions/record-beads-enabled",
+      "alias": "api_workflow_actions_record_beads_enabled_24d87272"
+    },
+    {
+      "subpath": "./workflow/actions/review-closed-bead",
+      "alias": "api_workflow_actions_review_closed_bead_2f8edaa6"
+    },
+    {
+      "subpath": "./workflow/actions/review-feature",
+      "alias": "api_workflow_actions_review_feature_75362c91"
+    },
+    {
+      "subpath": "./workflow/actions/review-session-options",
+      "alias": "api_workflow_actions_review_session_options_a347bdec"
+    },
+    {
+      "subpath": "./workflow/actions/select-closed-bead",
+      "alias": "api_workflow_actions_select_closed_bead_f5c6f4b7"
+    },
+    {
+      "subpath": "./workflow/actions/select-model",
+      "alias": "api_workflow_actions_select_model_fcba23fd"
+    },
+    {
+      "subpath": "./workflow/actions/ssh",
+      "alias": "api_workflow_actions_ssh_a9283e1d"
+    },
+    {
+      "subpath": "./workflow/actions/stable-source",
+      "alias": "api_workflow_actions_stable_source_587d5131"
+    },
+    {
+      "subpath": "./workflow/actions/system-resources",
+      "alias": "api_workflow_actions_system_resources_4d193e64"
+    },
+    {
+      "subpath": "./workflow/actions/task-tracker",
+      "alias": "api_workflow_actions_task_tracker_5b64dfc1"
+    },
+    {
+      "subpath": "./workflow/actions/unit-tests",
+      "alias": "api_workflow_actions_unit_tests_ae82abb7"
+    },
+    {
+      "subpath": "./workflow/actions/update-documentation",
+      "alias": "api_workflow_actions_update_documentation_0e2cef36"
+    },
+    {
+      "subpath": "./workflow/artifact-retention",
+      "alias": "api_workflow_artifact_retention_f6e31fd5"
+    },
+    {
+      "subpath": "./workflow/bug-reproduction",
+      "alias": "api_workflow_bug_reproduction_1d726f75"
+    },
+    {
+      "subpath": "./workflow/checks/beads-enabled",
+      "alias": "api_workflow_checks_beads_enabled_75b946fd"
+    },
+    {
+      "subpath": "./workflow/checks/clean-repository",
+      "alias": "api_workflow_checks_clean_repository_48b2b029"
+    },
+    {
+      "subpath": "./workflow/checks/contract",
+      "alias": "api_workflow_checks_contract_3ee23c3b"
+    },
+    {
+      "subpath": "./workflow/checks/host-diagnostics",
+      "alias": "api_workflow_checks_host_diagnostics_2b695dc8"
+    },
+    {
+      "subpath": "./workflow/checks/network-diagnostics",
+      "alias": "api_workflow_checks_network_diagnostics_e2693d3b"
+    },
+    {
+      "subpath": "./workflow/checks/project-validation",
+      "alias": "api_workflow_checks_project_validation_d95010e8"
+    },
+    {
+      "subpath": "./workflow/checks/pull-requests",
+      "alias": "api_workflow_checks_pull_requests_d1f85d64"
+    },
+    {
+      "subpath": "./workflow/checks/review-approved",
+      "alias": "api_workflow_checks_review_approved_cf801862"
+    },
+    {
+      "subpath": "./workflow/checks/review-repository",
+      "alias": "api_workflow_checks_review_repository_2ecca69c"
+    },
+    {
+      "subpath": "./workflow/checks/review-retry-limit",
+      "alias": "api_workflow_checks_review_retry_limit_518d9b2a"
+    },
+    {
+      "subpath": "./workflow/checks/source-snapshot-current",
+      "alias": "api_workflow_checks_source_snapshot_current_c4081881"
+    },
+    {
+      "subpath": "./workflow/checks/ssh",
+      "alias": "api_workflow_checks_ssh_63184cfa"
+    },
+    {
+      "subpath": "./workflow/checks/system-resources",
+      "alias": "api_workflow_checks_system_resources_d0adbc48"
+    },
+    {
+      "subpath": "./workflow/ci-feedback",
+      "alias": "api_workflow_ci_feedback_41f57aa8"
+    },
+    {
+      "subpath": "./workflow/definition-fingerprint",
+      "alias": "api_workflow_definition_fingerprint_4365b4a6"
+    },
+    {
+      "subpath": "./workflow/failure-taxonomy",
+      "alias": "api_workflow_failure_taxonomy_8d189169"
+    },
+    {
+      "subpath": "./workflow/flaky-tests",
+      "alias": "api_workflow_flaky_tests_81622417"
+    },
+    {
+      "subpath": "./workflow/fleet",
+      "alias": "api_workflow_fleet_65ab00f9"
+    },
+    {
+      "subpath": "./workflow/intake",
+      "alias": "api_workflow_intake_d232e73b"
+    },
+    {
+      "subpath": "./workflow/issue-triage",
+      "alias": "api_workflow_issue_triage_56b72829"
+    },
+    {
+      "subpath": "./workflow/metadata",
+      "alias": "api_workflow_metadata_b9fa35a0"
+    },
+    {
+      "subpath": "./workflow/metrics",
+      "alias": "api_workflow_metrics_15ff22ca"
+    },
+    {
+      "subpath": "./workflow/presentation",
+      "alias": "api_workflow_presentation_6ed0d252"
+    },
+    {
+      "subpath": "./workflow/preview",
+      "alias": "api_workflow_preview_b1aefd3d"
+    },
+    {
+      "subpath": "./workflow/queue",
+      "alias": "api_workflow_queue_ca6fd33b"
+    },
+    {
+      "subpath": "./workflow/review-bead-types",
+      "alias": "api_workflow_review_bead_types_fa7cad05"
+    },
+    {
+      "subpath": "./workflow/review-risk",
+      "alias": "api_workflow_review_risk_d0a89366"
+    },
+    {
+      "subpath": "./workflow/reviewer-evidence",
+      "alias": "api_workflow_reviewer_evidence_32712a2b"
+    },
+    {
+      "subpath": "./workflow/run-budget",
+      "alias": "api_workflow_run_budget_4daf7ee7"
+    },
+    {
+      "subpath": "./workflow/run-journal",
+      "alias": "api_workflow_run_journal_47c3ab5c"
+    },
+    {
+      "subpath": "./workflow/run-store",
+      "alias": "api_workflow_run_store_d2852ba4"
+    },
+    {
+      "subpath": "./workflow/runner",
+      "alias": "api_workflow_runner_b9f03a70"
+    },
+    {
+      "subpath": "./workflow/steps/code/android-apk-inspection",
+      "alias": "api_workflow_steps_code_android_apk_inspection_6e7ececa"
+    },
+    {
+      "subpath": "./workflow/steps/code/android-app-bundle",
+      "alias": "api_workflow_steps_code_android_app_bundle_d1a32346"
+    },
+    {
+      "subpath": "./workflow/steps/code/android-instrumentation",
+      "alias": "api_workflow_steps_code_android_instrumentation_f21620b7"
+    },
+    {
+      "subpath": "./workflow/steps/code/android-managed-devices",
+      "alias": "api_workflow_steps_code_android_managed_devices_9ad84af5"
+    },
+    {
+      "subpath": "./workflow/steps/code/cargo-deny",
+      "alias": "api_workflow_steps_code_cargo_deny_9629a86c"
+    },
+    {
+      "subpath": "./workflow/steps/code/compilers",
+      "alias": "api_workflow_steps_code_compilers_eaa26ea2"
+    },
+    {
+      "subpath": "./workflow/steps/code/develop-feature",
+      "alias": "api_workflow_steps_code_develop_feature_8a655897"
+    },
+    {
+      "subpath": "./workflow/steps/code/dotnet",
+      "alias": "api_workflow_steps_code_dotnet_b6575c73"
+    },
+    {
+      "subpath": "./workflow/steps/code/dotnet-artifacts",
+      "alias": "api_workflow_steps_code_dotnet_artifacts_b0e2c870"
+    },
+    {
+      "subpath": "./workflow/steps/code/go",
+      "alias": "api_workflow_steps_code_go_bfdd1693"
+    },
+    {
+      "subpath": "./workflow/steps/code/gradle-tests",
+      "alias": "api_workflow_steps_code_gradle_tests_8cba3cf6"
+    },
+    {
+      "subpath": "./workflow/steps/code/java-artifacts",
+      "alias": "api_workflow_steps_code_java_artifacts_b1f88810"
+    },
+    {
+      "subpath": "./workflow/steps/code/kmp-android",
+      "alias": "api_workflow_steps_code_kmp_android_a354a4c5"
+    },
+    {
+      "subpath": "./workflow/steps/code/kmp-apple",
+      "alias": "api_workflow_steps_code_kmp_apple_419375db"
+    },
+    {
+      "subpath": "./workflow/steps/code/kmp-publications",
+      "alias": "api_workflow_steps_code_kmp_publications_9981c3f6"
+    },
+    {
+      "subpath": "./workflow/steps/code/kmp-tests",
+      "alias": "api_workflow_steps_code_kmp_tests_d27d4a30"
+    },
+    {
+      "subpath": "./workflow/steps/code/lighthouse-audit",
+      "alias": "api_workflow_steps_code_lighthouse_audit_ebbb99da"
+    },
+    {
+      "subpath": "./workflow/steps/code/linters",
+      "alias": "api_workflow_steps_code_linters_ac0192c3"
+    },
+    {
+      "subpath": "./workflow/steps/code/maven",
+      "alias": "api_workflow_steps_code_maven_a775639c"
+    },
+    {
+      "subpath": "./workflow/steps/code/node-package-manager",
+      "alias": "api_workflow_steps_code_node_package_manager_e13ebda2"
+    },
+    {
+      "subpath": "./workflow/steps/code/npm-audit-signatures",
+      "alias": "api_workflow_steps_code_npm_audit_signatures_20fc1eec"
+    },
+    {
+      "subpath": "./workflow/steps/code/nuget-restore",
+      "alias": "api_workflow_steps_code_nuget_restore_acf27020"
+    },
+    {
+      "subpath": "./workflow/steps/code/project-validation",
+      "alias": "api_workflow_steps_code_project_validation_bfc9131d"
+    },
+    {
+      "subpath": "./workflow/steps/code/review-closed-bead",
+      "alias": "api_workflow_steps_code_review_closed_bead_03182cf2"
+    },
+    {
+      "subpath": "./workflow/steps/code/review-feature",
+      "alias": "api_workflow_steps_code_review_feature_4104e786"
+    },
+    {
+      "subpath": "./workflow/steps/code/rust",
+      "alias": "api_workflow_steps_code_rust_41e3115f"
+    },
+    {
+      "subpath": "./workflow/steps/code/sbom",
+      "alias": "api_workflow_steps_code_sbom_73cc5995"
+    },
+    {
+      "subpath": "./workflow/steps/code/static-analysis",
+      "alias": "api_workflow_steps_code_static_analysis_bd8afb18"
+    },
+    {
+      "subpath": "./workflow/steps/code/technology-commands",
+      "alias": "api_workflow_steps_code_technology_commands_806a62bc"
+    },
+    {
+      "subpath": "./workflow/steps/code/unit-tests",
+      "alias": "api_workflow_steps_code_unit_tests_f9bdfbcf"
+    },
+    {
+      "subpath": "./workflow/steps/code/update-documentation",
+      "alias": "api_workflow_steps_code_update_documentation_0e56f9f5"
+    },
+    {
+      "subpath": "./workflow/steps/release/artifact-signatures",
+      "alias": "api_workflow_steps_release_artifact_signatures_14765878"
+    },
+    {
+      "subpath": "./workflow/steps/release/close-bead",
+      "alias": "api_workflow_steps_release_close_bead_bbff9d91"
+    },
+    {
+      "subpath": "./workflow/steps/release/commit",
+      "alias": "api_workflow_steps_release_commit_b890baff"
+    },
+    {
+      "subpath": "./workflow/steps/release/git-workflow",
+      "alias": "api_workflow_steps_release_git_workflow_00d50a3f"
+    },
+    {
+      "subpath": "./workflow/steps/release/pull-requests",
+      "alias": "api_workflow_steps_release_pull_requests_4cc163c1"
+    },
+    {
+      "subpath": "./workflow/steps/release/release-manifest",
+      "alias": "api_workflow_steps_release_release_manifest_21ea90dd"
+    },
+    {
+      "subpath": "./workflow/steps/release/slsa-provenance",
+      "alias": "api_workflow_steps_release_slsa_provenance_e1dafe18"
+    },
+    {
+      "subpath": "./workflow/steps/signal/beads-detection",
+      "alias": "api_workflow_steps_signal_beads_detection_36361917"
+    },
+    {
+      "subpath": "./workflow/steps/signal/host-diagnostics",
+      "alias": "api_workflow_steps_signal_host_diagnostics_1c776886"
+    },
+    {
+      "subpath": "./workflow/steps/signal/network-diagnostics",
+      "alias": "api_workflow_steps_signal_network_diagnostics_ef4ea730"
+    },
+    {
+      "subpath": "./workflow/steps/signal/prompt-for-feature",
+      "alias": "api_workflow_steps_signal_prompt_for_feature_4688e3f1"
+    },
+    {
+      "subpath": "./workflow/steps/signal/prompt-for-repository",
+      "alias": "api_workflow_steps_signal_prompt_for_repository_5cb480ee"
+    },
+    {
+      "subpath": "./workflow/steps/signal/system-resources",
+      "alias": "api_workflow_steps_signal_system_resources_1cd9d690"
+    },
+    {
+      "subpath": "./workflow/steps/signal/task-tracker-detection",
+      "alias": "api_workflow_steps_signal_task_tracker_detection_000200d6"
+    },
+    {
+      "subpath": "./workflow/steps/triage/clean-repository",
+      "alias": "api_workflow_steps_triage_clean_repository_3386a9f5"
+    },
+    {
+      "subpath": "./workflow/steps/triage/create-bead",
+      "alias": "api_workflow_steps_triage_create_bead_bb49e0c2"
+    },
+    {
+      "subpath": "./workflow/steps/triage/feature-task-tracker",
+      "alias": "api_workflow_steps_triage_feature_task_tracker_fde9ce48"
+    },
+    {
+      "subpath": "./workflow/steps/triage/select-model",
+      "alias": "api_workflow_steps_triage_select_model_ea11aa6d"
+    },
+    {
+      "subpath": "./workflow/steps/triage/task-tracker",
+      "alias": "api_workflow_steps_triage_task_tracker_20cf76b6"
+    },
+    {
+      "subpath": "./workflow/steps/types",
+      "alias": "api_workflow_steps_types_aa545f2a"
+    },
+    {
+      "subpath": "./workflow/test-impact",
+      "alias": "api_workflow_test_impact_6153f036"
+    },
+    {
+      "subpath": "./workflow/trace-export",
+      "alias": "api_workflow_trace_export_9f47b2c9"
+    },
+    {
+      "subpath": "./workflow/types",
+      "alias": "api_workflow_types_14023905"
+    },
+    {
+      "subpath": "./workflow/work-items",
+      "alias": "api_workflow_work_items_d420a705"
+    }
+  ],
+  "agentTools": {
+    "runCompiler": {
+      "description": "Run the detected or explicitly selected project compiler/build.",
+      "effect": "local-execution",
+      "credentials": [],
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "projectPath": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Path to the local project or repository."
+          },
+          "compiler": {
+            "type": "string",
+            "enum": [
+              "tsc",
+              "javac",
+              "gradle"
+            ]
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 300000,
+            "description": "Optional operation timeout in milliseconds."
+          }
+        },
+        "required": [
+          "projectPath"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "compiler": {
+            "type": "string",
+            "enum": [
+              "tsc",
+              "javac",
+              "gradle"
+            ]
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "exitCode": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string",
+            "description": "Bounded compiler result summary."
+          },
+          "outputFile": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Path to the retained full command output log."
+          },
+          "lineCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of lines in the retained full command output log."
+          }
+        },
+        "required": [
+          "compiler",
+          "passed",
+          "exitCode",
+          "summary"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "runLinter": {
+      "description": "Run one detected or explicitly selected non-mutating project linter.",
+      "effect": "local-execution",
+      "credentials": [],
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "projectPath": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Path to the local project or repository."
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "eslint",
+              "biome",
+              "ktlint",
+              "prettier"
+            ]
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 300000,
+            "description": "Optional operation timeout in milliseconds."
+          }
+        },
+        "required": [
+          "projectPath"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "enum": [
+              "eslint",
+              "biome",
+              "ktlint",
+              "prettier"
+            ]
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "exitCode": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string",
+            "description": "Bounded linter result summary."
+          },
+          "outputFile": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Path to the retained full command output log."
+          },
+          "lineCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of lines in the retained full command output log."
+          }
+        },
+        "required": [
+          "tool",
+          "passed",
+          "exitCode",
+          "summary"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "runUnitTests": {
+      "description": "Run the detected or explicitly selected project test framework.",
+      "effect": "local-execution",
+      "credentials": [],
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "projectPath": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Path to the local project or repository."
+          },
+          "framework": {
+            "type": "string",
+            "enum": [
+              "jest",
+              "node",
+              "junit",
+              "vitest",
+              "playwright"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "unit",
+              "browser",
+              "end-to-end"
+            ]
+          },
+          "projects": {
+            "type": "array",
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 300000,
+            "description": "Optional operation timeout in milliseconds."
+          }
+        },
+        "required": [
+          "projectPath"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "framework": {
+            "type": "string",
+            "enum": [
+              "jest",
+              "node",
+              "junit",
+              "vitest",
+              "playwright"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "unit",
+              "browser",
+              "end-to-end"
+            ]
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "exitCode": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string",
+            "description": "Bounded test result summary."
+          },
+          "outputFile": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Path to the retained full command output log."
+          },
+          "lineCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of lines in the retained full command output log."
+          }
+        },
+        "required": [
+          "framework",
+          "scope",
+          "passed",
+          "exitCode",
+          "summary"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "runProjectValidations": {
+      "description": "Run detected project checks under an optional caller-selected coverage policy.",
+      "effect": "local-execution",
+      "credentials": [],
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "repositoryPath": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Path to the local project or repository."
+          },
+          "policy": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "requiredChecks": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "compile",
+                    "lint",
+                    "tests",
+                    "security",
+                    "container",
+                    "lighthouse"
+                  ]
+                }
+              },
+              "minimumChecks": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "repositoryPath"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "compile": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "compiler": {
+                "type": "string",
+                "enum": [
+                  "tsc",
+                  "javac",
+                  "gradle"
+                ]
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "exitCode": {
+                "type": "integer"
+              },
+              "summary": {
+                "type": "string",
+                "description": "Bounded compiler result summary."
+              },
+              "outputFile": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the retained full command output log."
+              },
+              "lineCount": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Number of lines in the retained full command output log."
+              }
+            },
+            "required": [
+              "compiler",
+              "passed",
+              "exitCode",
+              "summary"
+            ],
+            "additionalProperties": false
+          },
+          "lint": {
+            "type": "array",
+            "items": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "object",
+              "properties": {
+                "tool": {
+                  "type": "string",
+                  "enum": [
+                    "eslint",
+                    "biome",
+                    "ktlint",
+                    "prettier"
+                  ]
+                },
+                "passed": {
+                  "type": "boolean"
+                },
+                "exitCode": {
+                  "type": "integer"
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "Linter result summary."
+                },
+                "outputFile": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S",
+                  "description": "Path to the retained full command output log."
+                },
+                "lineCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Number of lines in the retained full command output log."
+                }
+              },
+              "required": [
+                "tool",
+                "passed",
+                "exitCode",
+                "summary"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "tests": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "framework": {
+                "type": "string",
+                "enum": [
+                  "jest",
+                  "node",
+                  "junit",
+                  "vitest",
+                  "playwright"
+                ]
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "unit",
+                  "browser",
+                  "end-to-end"
+                ]
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "exitCode": {
+                "type": "integer"
+              },
+              "summary": {
+                "type": "string",
+                "description": "Bounded test result summary."
+              },
+              "outputFile": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the retained full command output log."
+              },
+              "lineCount": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Number of lines in the retained full command output log."
+              }
+            },
+            "required": [
+              "framework",
+              "scope",
+              "passed",
+              "exitCode",
+              "summary"
+            ],
+            "additionalProperties": false
+          },
+          "security": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "tool": {
+                "type": "string",
+                "enum": [
+                  "osv-scanner"
+                ]
+              },
+              "policy": {
+                "type": "string",
+                "enum": [
+                  "blocking",
+                  "advisory"
+                ]
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "vulnerabilityCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "affectedPackageCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "summary": {
+                "type": "string",
+                "description": "Security scan summary."
+              }
+            },
+            "required": [
+              "tool",
+              "policy",
+              "passed",
+              "vulnerabilityCount",
+              "affectedPackageCount",
+              "summary"
+            ],
+            "additionalProperties": false
+          },
+          "container": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "docker",
+                  "podman"
+                ]
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "exitCode": {
+                "type": "integer"
+              },
+              "summary": {
+                "type": "string",
+                "description": "Container check summary."
+              },
+              "outputFile": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the retained full command output log."
+              },
+              "lineCount": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Number of lines in the retained full command output log."
+              }
+            },
+            "required": [
+              "provider",
+              "passed",
+              "exitCode",
+              "summary"
+            ],
+            "additionalProperties": false
+          },
+          "lighthouse": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "tool": {
+                "type": "string",
+                "enum": [
+                  "lighthouse"
+                ]
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "summary": {
+                "type": "string",
+                "description": "Lighthouse result summary."
+              }
+            },
+            "required": [
+              "tool",
+              "passed",
+              "summary"
+            ],
+            "additionalProperties": false
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "checks-run",
+              "no-checks"
+            ]
+          },
+          "checksRun": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "compile",
+                "lint",
+                "tests",
+                "security",
+                "container",
+                "lighthouse"
+              ]
+            }
+          },
+          "policy": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "requiredChecks": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "compile",
+                    "lint",
+                    "tests",
+                    "security",
+                    "container",
+                    "lighthouse"
+                  ]
+                }
+              },
+              "minimumChecks": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "requiredChecks"
+            ]
+          },
+          "sourceFingerprint": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Fingerprint of the source checked."
+          },
+          "sourceStable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "outcome",
+          "checksRun",
+          "policy",
+          "sourceFingerprint",
+          "sourceStable"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "getDiskUsage": {
+      "description": "Read filesystem usage for an existing local path.",
+      "effect": "read-only",
+      "credentials": [],
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Path to the local project or repository."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Path to the local project or repository."
+          },
+          "totalBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "usedBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "availableBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "capacityPercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "path",
+          "totalBytes",
+          "usedBytes",
+          "availableBytes",
+          "capacityPercent"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "probeDns": {
+      "description": "Resolve a hostname or IP address with a bounded timeout.",
+      "effect": "network-read",
+      "credentials": [],
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Hostname or IP address to resolve."
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 30000
+          }
+        },
+        "required": [
+          "hostname"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Queried hostname."
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Resolved IP address."
+            }
+          },
+          "resolved": {
+            "type": "boolean"
+          },
+          "durationMs": {
+            "type": "number",
+            "minimum": 0
+          },
+          "errorCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hostname",
+          "addresses",
+          "resolved",
+          "durationMs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "probeTcp": {
+      "description": "Probe TCP reachability for an authorized host and port.",
+      "effect": "network-read",
+      "credentials": [],
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Authorized hostname or IP address."
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 30000
+          }
+        },
+        "required": [
+          "host",
+          "port"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Queried host."
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "reachable": {
+            "type": "boolean"
+          },
+          "durationMs": {
+            "type": "number",
+            "minimum": 0
+          },
+          "errorCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "port",
+          "reachable",
+          "durationMs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "runTaskTrackerOperation": {
+      "description": "Create, read, or close a task using the configured Beads, GitHub Projects, or Jira provider.",
+      "effect": "operation-dependent",
+      "credentials": [
+        "GH_TOKEN or GITHUB_TOKEN for GitHub Projects",
+        "JIRA_URL, JIRA_PROJECT, JIRA_EMAIL, and JIRA_API_TOKEN for Jira"
+      ],
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "create"
+                ]
+              },
+              "repositoryPath": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the local project or repository."
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Task title."
+              },
+              "description": {
+                "type": "string"
+              },
+              "externalRef": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "beads",
+                  "github-projects",
+                  "jira"
+                ]
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 300000,
+                "description": "Optional operation timeout in milliseconds."
+              }
+            },
+            "required": [
+              "operation",
+              "repositoryPath",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "read"
+                ]
+              },
+              "repositoryPath": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the local project or repository."
+              },
+              "taskId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Task identifier."
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "beads",
+                  "github-projects",
+                  "jira"
+                ]
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 300000,
+                "description": "Optional operation timeout in milliseconds."
+              }
+            },
+            "required": [
+              "operation",
+              "repositoryPath",
+              "taskId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "close"
+                ]
+              },
+              "repositoryPath": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the local project or repository."
+              },
+              "taskId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Task identifier."
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "beads",
+                  "github-projects",
+                  "jira"
+                ]
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 300000,
+                "description": "Optional operation timeout in milliseconds."
+              }
+            },
+            "required": [
+              "operation",
+              "repositoryPath",
+              "taskId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "operationEffects": {
+        "create": "operation-dependent",
+        "read": "operation-dependent",
+        "close": "operation-dependent"
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Provider task identifier."
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Provider task status."
+          },
+          "statusCategory": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "runPullRequestOperation": {
+      "description": "Create, read, inspect checks for, or merge a GitHub pull request.",
+      "effect": "operation-dependent",
+      "credentials": [
+        "Authenticated gh CLI"
+      ],
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "create"
+                ]
+              },
+              "repositoryPath": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the local project or repository."
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "github"
+                ]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Pull request title."
+              },
+              "body": {
+                "type": "string"
+              },
+              "base": {
+                "type": "string"
+              },
+              "head": {
+                "type": "string"
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 300000,
+                "description": "Optional operation timeout in milliseconds."
+              }
+            },
+            "required": [
+              "operation",
+              "repositoryPath",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "read"
+                ]
+              },
+              "repositoryPath": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the local project or repository."
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "github"
+                ]
+              },
+              "pullRequestId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Pull request identifier."
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 300000,
+                "description": "Optional operation timeout in milliseconds."
+              }
+            },
+            "required": [
+              "operation",
+              "repositoryPath",
+              "pullRequestId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "checks"
+                ]
+              },
+              "repositoryPath": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the local project or repository."
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "github"
+                ]
+              },
+              "pullRequestId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Pull request identifier."
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 300000,
+                "description": "Optional operation timeout in milliseconds."
+              }
+            },
+            "required": [
+              "operation",
+              "repositoryPath",
+              "pullRequestId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "merge"
+                ]
+              },
+              "repositoryPath": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the local project or repository."
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "github"
+                ]
+              },
+              "pullRequestId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Pull request identifier."
+              },
+              "mergeMethod": {
+                "type": "string",
+                "enum": [
+                  "merge",
+                  "squash",
+                  "rebase"
+                ]
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 300000,
+                "description": "Optional operation timeout in milliseconds."
+              }
+            },
+            "required": [
+              "operation",
+              "repositoryPath",
+              "pullRequestId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "operationEffects": {
+        "create": "remote-write",
+        "read": "network-read",
+        "checks": "network-read",
+        "merge": "remote-write"
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Pull request number."
+              },
+              "title": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "headSha": {
+                "type": "string"
+              },
+              "baseRepository": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "state",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "success",
+                  "failure",
+                  "pending"
+                ]
+              },
+              "checkedSha": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "SHA checked."
+              },
+              "currentHeadSha": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Current pull-request head SHA."
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "checkedSha",
+              "currentHeadSha",
+              "checks"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "readGitHubContext": {
+      "description": "Read bounded GitHub issue, pull-request review, and failed Actions context for an explicit repository and revision.",
+      "effect": "network-read",
+      "credentials": [
+        "Authenticated gh CLI"
+      ],
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "issue"
+                ]
+              },
+              "repositoryPath": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the local project or repository."
+              },
+              "issueNumber": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 300000,
+                "description": "Optional operation timeout in milliseconds."
+              }
+            },
+            "required": [
+              "operation",
+              "repositoryPath",
+              "issueNumber"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "pullRequest"
+                ]
+              },
+              "repositoryPath": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the local project or repository."
+              },
+              "pullRequestNumber": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 300000,
+                "description": "Optional operation timeout in milliseconds."
+              }
+            },
+            "required": [
+              "operation",
+              "repositoryPath",
+              "pullRequestNumber"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "reviewComments"
+                ]
+              },
+              "repositoryPath": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the local project or repository."
+              },
+              "pullRequestNumber": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "expectedHeadSha": {
+                "type": "string",
+                "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$"
+              },
+              "maxItems": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 300000,
+                "description": "Optional operation timeout in milliseconds."
+              }
+            },
+            "required": [
+              "operation",
+              "repositoryPath",
+              "pullRequestNumber",
+              "expectedHeadSha"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "failedActionsRun"
+                ]
+              },
+              "repositoryPath": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Path to the local project or repository."
+              },
+              "runId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "expectedHeadSha": {
+                "type": "string",
+                "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$"
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 300000,
+                "description": "Optional operation timeout in milliseconds."
+              }
+            },
+            "required": [
+              "operation",
+              "repositoryPath",
+              "runId",
+              "expectedHeadSha"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "operationEffects": {
+        "issue": "network-read",
+        "pullRequest": "network-read",
+        "reviewComments": "network-read",
+        "failedActionsRun": "network-read"
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "repository": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Resolved GitHub repository."
+              },
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "bodyTruncated": {
+                "type": "boolean"
+              },
+              "url": {
+                "type": "string"
+              },
+              "author": {
+                "type": "string"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "labelsTruncated": {
+                "type": "boolean"
+              },
+              "isPullRequest": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "repository",
+              "number",
+              "title",
+              "state",
+              "body",
+              "bodyTruncated",
+              "url",
+              "author",
+              "labels",
+              "labelsTruncated",
+              "isPullRequest"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "repository": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Resolved GitHub repository."
+              },
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "bodyTruncated": {
+                "type": "boolean"
+              },
+              "url": {
+                "type": "string"
+              },
+              "author": {
+                "type": "string"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "labelsTruncated": {
+                "type": "boolean"
+              },
+              "isPullRequest": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "headSha": {
+                "type": "string"
+              },
+              "baseSha": {
+                "type": "string"
+              },
+              "headBranch": {
+                "type": "string"
+              },
+              "baseBranch": {
+                "type": "string"
+              },
+              "headRepository": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "repository",
+              "number",
+              "title",
+              "state",
+              "body",
+              "bodyTruncated",
+              "url",
+              "author",
+              "labels",
+              "labelsTruncated",
+              "isPullRequest",
+              "headSha",
+              "baseSha",
+              "headBranch",
+              "baseBranch"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "repository": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Resolved GitHub repository."
+              },
+              "pullRequestNumber": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "headSha": {
+                "type": "string"
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "bodyTruncated": {
+                      "type": "boolean"
+                    },
+                    "commitSha": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "inReplyToId": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "author",
+                    "path",
+                    "body",
+                    "bodyTruncated",
+                    "commitSha",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "repository",
+              "pullRequestNumber",
+              "headSha",
+              "comments",
+              "truncated"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "repository": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "Resolved GitHub repository."
+              },
+              "runId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "headSha": {
+                "type": "string"
+              },
+              "workflowName": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string"
+              },
+              "conclusion": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "jobs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "nameTruncated": {
+                      "type": "boolean"
+                    },
+                    "conclusion": {
+                      "type": "string"
+                    },
+                    "failedSteps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "nameTruncated": {
+                            "type": "boolean"
+                          },
+                          "conclusion": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "nameTruncated",
+                          "conclusion"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stepsTruncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "conclusion",
+                    "failedSteps",
+                    "stepsTruncated"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "jobsTruncated": {
+                "type": "boolean"
+              },
+              "logSummary": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "logTruncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "repository",
+              "runId",
+              "headSha",
+              "workflowName",
+              "event",
+              "conclusion",
+              "url",
+              "jobs",
+              "jobsTruncated",
+              "logSummary",
+              "logTruncated"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "executeRemoteCommand": {
+      "description": "Run a caller-specified command on a declared SSH host.",
+      "effect": "remote-write",
+      "credentials": [
+        "Operator-managed SSH configuration or agent credentials"
+      ],
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Declared SSH host or IP."
+          },
+          "username": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 300000,
+            "description": "Optional operation timeout in milliseconds."
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Trusted command to run remotely."
+          }
+        },
+        "required": [
+          "host",
+          "command"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "stdout": {
+            "type": "string"
+          },
+          "stderr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stdout",
+          "stderr"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "commitReviewedChanges": {
+      "description": "Commit local changes only when the source matches the reviewed fingerprint.",
+      "effect": "local-write",
+      "credentials": [],
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "repositoryPath": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Path to the local project or repository."
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Commit message."
+          },
+          "expectedSource": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Reviewed source fingerprint."
+          },
+          "previousCommitId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "repositoryPath",
+          "message",
+          "expectedSource"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commitId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Created or recovered commit ID."
+          },
+          "alreadyCommitted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "commitId",
+          "alreadyCommitted"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

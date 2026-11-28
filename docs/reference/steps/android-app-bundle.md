@@ -1,3 +1,11 @@
+---
+
+id: "android-app-bundle"
+title: "Android App Bundle APK-set steps"
+revision: 2
+trailingNewlines: 0
+---
+
 # Android App Bundle APK-set steps
 
 `createAndroidApkSetBuildStep(selection, authorizeSigning, runtime?)` creates a step that runs `bundletool build-apks` for one repository-contained AAB and device specification. It requires an explicit signing mode and a host-owned authorization callback. Output must be a new `.apks` file; existing outputs are never overwritten.
@@ -12,4 +20,4 @@
 - Signing and installation use separate authorization callbacks. Keystore password values are never accepted as arguments; keystore signing uses protected password-file paths.
 - Build fails on changed inputs, tool errors, authorization denial, or pre-existing output. Install fails on disconnected devices, changed APK sets, command errors, or authorization denial.
 
-The [usage guide](../../how-to-guides/use-android-app-bundles.md) describes inputs, signing, effects, and failure behavior.
+The [usage guide](../../how-tos/use-android-app-bundles.md) describes inputs, signing, effects, and failure behavior.

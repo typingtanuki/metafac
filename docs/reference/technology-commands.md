@@ -1,3 +1,13 @@
+---
+
+id: "technology-commands"
+title: "Technology build/test commands"
+revision: 2
+trailingNewlines: 1
+description: "Reference for Technology build/test commands and its current contract, requirements, and limits."
+quadrant: reference
+---
+
 # Technology build/test commands
 
 `metafac::technology_commands` exposes explicit command factories and bounded execution. `technology_command_factories(Technology)` returns the commands for a selected technology, `create_technology_command` resolves a command specification for a repository, and `run_technology_command` executes an explicit file/argument array through the supplied command runner.

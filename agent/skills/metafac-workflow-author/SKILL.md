@@ -16,7 +16,7 @@ Use this skill only when a task benefits from sequencing multiple operations. Me
 
 ## Compose in the caller
 
-Construct a `metafac::workflow::WorkflowDefinition` from `WorkflowStep` values. Attach `WorkflowAction` and `WorkflowCheck` handlers, use `WorkflowTransition` for routing, and describe the input/context fields with `WorkflowSchema`. Call `run_workflow` only when the caller explicitly selects the graph. The [composition guide](../../../.metafac/metafac-docs/how-to-guides/compose-workflows.md) contains a compile-checked Rust example.
+Construct a `metafac::workflow::WorkflowDefinition` from `WorkflowStep` values. Attach `WorkflowAction` and `WorkflowCheck` handlers, use `WorkflowTransition` for routing, and describe the input/context fields with `WorkflowSchema`. Call `run_workflow` only when the caller explicitly selects the graph. The [composition guide](../../../.metafac/metafac-docs/how-tos/compose-workflows.md) contains a compile-checked Rust example.
 
 Actions receive validated JSON input/context and a `WorkflowActionRuntime`; they can update run metadata through its shared `WorkflowContext`. Checks return `CheckResult` and should remain decision-only. Keep each operation independently callable and import the relevant Rust module instead of copying Metafac implementations into a graph.
 

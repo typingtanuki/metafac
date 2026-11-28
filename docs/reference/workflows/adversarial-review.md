@@ -1,3 +1,11 @@
+---
+
+id: "adversarial-review"
+title: "Adversarial review composition"
+revision: 1
+trailingNewlines: 1
+---
+
 # Adversarial review composition
 
 The former `.metafac/scripts/adversarial-review-sample.ts` example was removed with the TypeScript workflow implementation. Metafac has no packaged adversarial-review workflow, workflow adapter, or review catalog in Rust. The generic caller-owned graph API in [`workflow`](../../../rust/src/workflow.rs) can host application-supplied operations, but the crate does not provide architecture/security/test review callbacks, rework logic, finding schemas/history, retry limits, or escalation policy.

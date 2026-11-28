@@ -1,3 +1,11 @@
+---
+
+id: "release-approval"
+title: "Protected GitHub release workflow sample"
+revision: 1
+trailingNewlines: 1
+---
+
 # Protected GitHub release workflow sample
 
 This is a caller-owned GitHub Actions template, not a workflow installed or executed by Metafac. It creates a source archive from one existing `vMAJOR.MINOR.PATCH` tag. Promotion to a GitHub Release requires both a manual `promote: true` input and approval from the separately configured `production` environment.

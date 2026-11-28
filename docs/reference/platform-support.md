@@ -1,3 +1,13 @@
+---
+
+id: "platform-support"
+title: "Cross-platform Rust support"
+revision: 2
+trailingNewlines: 1
+description: "Reference for Cross-platform Rust support and its current contract, requirements, and limits."
+quadrant: reference
+---
+
 # Cross-platform Rust support
 
 Metafac's native crate and CLI target Linux, macOS, and Windows. The cross-platform GitHub Actions workflow runs a three-OS matrix with Rust 1.93.1 and Node 22.19 for the separate npm plugin boundary. Each runner checks, tests, and builds the Rust targets, runs workflow examples and CLI smoke commands, and exercises the supported plugin bridge. Consult the workflow for current CI jobs; pnpm development gates for a root TypeScript package are not part of the Rust library.

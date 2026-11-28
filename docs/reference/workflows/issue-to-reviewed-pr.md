@@ -1,3 +1,11 @@
+---
+
+id: "issue-to-reviewed-pr"
+title: "Issue-to-reviewed-PR workflow"
+revision: 1
+trailingNewlines: 1
+---
+
 # Issue-to-reviewed-PR workflow
 
 The compile-checked [Rust caller-owned sample](../../../examples/workflows/issue-to-reviewed-pr.rs) accepts the caller's actions and builds a graph; it does not provide defaults or run work during construction. The pull-request action must declare `WorkflowEffect::RemoteWrite`, but that declaration does not authorize publication. The host must authorize the exact destination immediately before dispatch.

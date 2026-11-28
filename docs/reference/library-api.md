@@ -1,3 +1,13 @@
+---
+
+id: "library-api"
+title: "Library API"
+revision: 3
+trailingNewlines: 0
+description: "Reference for Library API and its current contract, requirements, and limits."
+quadrant: reference
+---
+
 # Library API
 
 Metafac's primary library and CLI are Rust. The Cargo package and crate are named `metafac`; the binary entry point delegates to `metafac::cli::run()`. Public modules are declared in [`rust/src/lib.rs`](../../rust/src/lib.rs), and implementations under [`rust/src`](../../rust/src). Import operations through canonical crate paths such as `metafac::system_resources` or `metafac::workflow_preview`. A public module is not necessarily an agent-callable tool: tool contracts cover a selected subset, and callers remain responsible for wiring, authorization, runtime requirements, and output handling.
@@ -24,4 +34,4 @@ Older reference samples and how-to guides may contain JavaScript workflow graphs
 
 The npm API v2 remains a JavaScript plugin contract, not Metafac's primary library API. Rust's [`metafac::plugins`](../../rust/src/plugins.rs) module hosts those npm packages through Node.js; its manager/runtime, trust, validation, and process boundaries are described in the [plugin API reference](plugin-api.md#rust-host-bridge). This bridge requires Node and plugin dependencies and is not a sandbox. Do not confuse JavaScript package subpaths such as `metafac/integrations/*`, `metafac/workflow/*`, or `metafac/plugins` with Rust module paths.
 
-See the [plugin API](plugin-api.md) and [plugin authoring guide](../how-to-guides/publish-plugins.md) for package authorship and API v2 compatibility. Plugins do not replace Rust library operations or provide an automatic default workflow.
+See the [plugin API](plugin-api.md) and [plugin authoring guide](../how-tos/publish-plugins.md) for package authorship and API v2 compatibility. Plugins do not replace Rust library operations or provide an automatic default workflow.

@@ -1,3 +1,13 @@
+---
+
+id: "test-reports"
+title: "Test report handling"
+revision: 2
+trailingNewlines: 1
+description: "Reference for Test report handling and its current contract, requirements, and limits."
+quadrant: reference
+---
+
 # Test report handling
 
 The Rust crate exposes [`parse_test_reports`](../../rust/src/test_reports.rs) through `metafac::test_reports`. It parses explicitly selected JUnit XML, TRX, and Go test JSON reports; returns aggregate counts, bounded failure details, SHA-256 digests, and caller-provided filters and scope. The old TypeScript package path is not part of the Rust crate.

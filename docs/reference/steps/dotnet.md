@@ -1,3 +1,11 @@
+---
+
+id: "dotnet"
+title: ".NET command operations"
+revision: 1
+trailingNewlines: 1
+---
+
 # .NET command operations
 
 The former TypeScript `createDotnetSteps` adapter is not part of the Rust crate; there is no packaged workflow-step catalog. Rust exposes command construction and execution through [`dotnet_commands`](../../../rust/src/dotnet_commands.rs). This module does not provide the former combined build/test/format workflow. Callers select and sequence operations themselves.

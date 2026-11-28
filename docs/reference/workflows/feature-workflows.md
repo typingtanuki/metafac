@@ -1,3 +1,11 @@
+---
+
+id: "feature-workflows"
+title: "Caller-owned Rust workflow composition"
+revision: 2
+trailingNewlines: 0
+---
+
 # Caller-owned Rust workflow composition
 
 Metafac has no packaged workflow adapter or catalog, and the former TypeScript feature-workflow composition is not part of the Rust API. The Rust crate supplies a generic graph contract and execution utilities, not feature-specific prompts, model selection/review, task-tracker steps, technology presets, or commit composition. See the [workflow module](../../../rust/src/workflow.rs) and [composition example](../../../examples/workflows/compose.rs) for the current caller-owned graph API.
@@ -10,4 +18,4 @@ The former feature flow's prompt-for-request/repository, Beads detection, task-t
 
 ## Authorization and effects
 
-Workflow graph definitions describe actions and effects; constructing or validating a graph does not perform those actions or grant authorization. Callers must independently authorize local execution, repository mutation, tracker writes, and any remote operations. Review and validation evidence, commit scope, retries, and uncertain remote outcomes remain caller policy. Preview/simulation are analysis utilities, not execution or authorization. See the [workflow utilities guide](../../how-to-guides/use-commit-bound-ci-feedback.md) for an example of a focused Rust workflow utility.
+Workflow graph definitions describe actions and effects; constructing or validating a graph does not perform those actions or grant authorization. Callers must independently authorize local execution, repository mutation, tracker writes, and any remote operations. Review and validation evidence, commit scope, retries, and uncertain remote outcomes remain caller policy. Preview/simulation are analysis utilities, not execution or authorization. See the [workflow utilities guide](../../how-tos/use-commit-bound-ci-feedback.md) for an example of a focused Rust workflow utility.

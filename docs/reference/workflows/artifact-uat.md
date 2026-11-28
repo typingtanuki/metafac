@@ -1,3 +1,11 @@
+---
+
+id: "artifact-uat"
+title: "Artifact acceptance composition"
+revision: 1
+trailingNewlines: 1
+---
+
 # Artifact acceptance composition
 
 The former `.metafac/scripts/artifact-uat-sample.ts` was removed with the TypeScript workflow implementation. Rust has no packaged artifact-UAT workflow or step adapter. The generic [`container_check`](../../../rust/src/container_check.rs) module provides a direct container command operation, but it does not build an artifact, copy it into a container, bind acceptance evidence to a prior build, or compose an artifact-UAT workflow.

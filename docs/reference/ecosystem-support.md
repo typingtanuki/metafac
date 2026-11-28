@@ -1,3 +1,13 @@
+---
+
+id: "ecosystem-support"
+title: "Ecosystem support scorecard"
+revision: 2
+trailingNewlines: 1
+description: "Reference for Ecosystem support scorecard and its current contract, requirements, and limits."
+quadrant: reference
+---
+
 # Ecosystem support scorecard
 
 This scorecard describes the Rust crate's implemented operation areas, not exhaustive language/toolchain coverage. “Implemented” means the Rust module exports operations for that area; it does not claim every toolchain is installed in CI or every target is supported. A module's documented requirements and effects remain authoritative. TypeScript workflow adapters are not Rust crate APIs.

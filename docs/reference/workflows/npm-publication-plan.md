@@ -1,3 +1,11 @@
+---
+
+id: "npm-publication-plan"
+title: "npm publication plan — not enabled"
+revision: 1
+trailingNewlines: 1
+---
+
 # npm publication plan — not enabled
 
 This decision plan applies only to a future standalone npm plugin package, not the Metafac repository's root release. The primary product is now a Rust crate/CLI; the root `package.json` and TypeScript library were removed. npm API v2 is a separate plugin boundary; no npm plugin publishing workflow is enabled or authorized by this plan. CI tests the Rust host and plugin bridge but does not publish npm packages.

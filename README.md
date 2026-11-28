@@ -36,7 +36,11 @@ metafac remove @acme/metafac-plugin-example
 
 `metafac prime` reports currently installed, user-trusted plugin entries; use `metafac prime --json` for machine-readable context. To select built-in operations, read [`docs/reference/capabilities.md`](docs/reference/capabilities.md) and [`docs/reference/library-api.md`](docs/reference/library-api.md). Those documents describe callable APIs and schemas, not host wiring or authorization.
 
-Build the native executable from source with `cargo build --release --locked`. `metafac --version` identifies the package version and executable SHA-256; `metafac --help` lists commands. Tagged releases publish native archives for Linux, Windows, and macOS.
+Install the executable globally from a checkout with `cargo install --path . --locked`; use
+`cargo build --release --locked` to build it in `target/release`. Ensure Cargo's `bin`
+directory is on `PATH`. `metafac --version` identifies the package version and executable
+SHA-256; `metafac --help` lists commands. Tagged releases publish native archives for
+Linux, Windows, and macOS.
 
 ## Initialize a repository
 
@@ -51,33 +55,41 @@ Initialization creates `.metafac/package.json` without adding a local npm depend
 
 ## Documentation
 
-### Rust tutorials and how-to guides
-- [Compose caller-owned workflows](docs/how-to-guides/compose-workflows.md).
-- [Add a workflow step](docs/how-to-guides/add-a-workflow-step.md).
-- [Write a pure workflow check](docs/how-to-guides/write-pure-checks.md).
-- [Write a workflow action](docs/how-to-guides/write-workflow-actions.md).
-- [Run Node package-manager operations](docs/how-to-guides/use-node-package-manager-steps.md).
-- [Run static analysis](docs/how-to-guides/use-static-analysis.md).
+### How-to guides
+- [Compose caller-owned workflows](docs/how-tos/compose-workflows.md).
+- [Add a workflow step](docs/how-tos/add-a-workflow-step.md).
+- [Write a pure workflow check](docs/how-tos/write-pure-checks.md).
+- [Write a workflow action](docs/how-tos/write-workflow-actions.md).
+- [Run Node package-manager operations](docs/how-tos/use-node-package-manager-steps.md).
+- [Run static analysis](docs/how-tos/use-static-analysis.md).
 - [Rust source examples](examples/).
 
 ### Reference
+- [Native CLI reference](docs/reference/cli.md).
 - [Rust library and workflow reference](docs/reference/index.md).
 - [Agent capability index](docs/reference/capabilities.md).
 - [Rust library API](docs/reference/library-api.md).
 - [Mutation retry and recovery contracts](docs/reference/mutation-retries.md).
 - [Platform support](docs/reference/platform-support.md).
 - [Plugin API](docs/reference/plugin-api.md).
-- [Author and validate a plugin](docs/how-to-guides/publish-plugins.md).
+- [Caller-owned workflow samples](docs/reference/workflows.md).
+- [Former workflow-step references](docs/reference/steps.md).
+- [Author and validate a plugin](docs/how-tos/publish-plugins.md).
+
+### Project history
+
+- [Release notes](docs/RELEASE_NOTES.md).
+- [Roadmap](docs/ROADMAP.md).
 
 ### JavaScript plugin boundary
 
 The root library and CLI are Rust. The supported JavaScript surface is the separate external npm plugin API v2, hosted by the Rust CLI through Node.js; it does not provide root TypeScript workflow adapters. Node package-manager utilities are Rust operations and can be composed by callers into their own workflow graph.
 
-- [Plugin API contract](docs/reference/plugin-api.md) and [plugin authoring guide](docs/how-to-guides/publish-plugins.md).
-- [Node package-manager operations](docs/how-to-guides/use-node-package-manager-steps.md).
+- [Plugin API contract](docs/reference/plugin-api.md) and [plugin authoring guide](docs/how-tos/publish-plugins.md).
+- [Node package-manager operations](docs/how-tos/use-node-package-manager-steps.md).
 
 ### Explanation
-- [Architecture and design](docs/explanation/architecture.md).
+- [Architecture and design](docs/explanations/architecture.md).
 
 ## Development
 

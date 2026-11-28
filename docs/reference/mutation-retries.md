@@ -1,3 +1,13 @@
+---
+
+id: "mutation-retries"
+title: "Mutation retry and recovery contracts"
+revision: 3
+trailingNewlines: 0
+description: "Reference for Mutation retry and recovery contracts and its current contract, requirements, and limits."
+quadrant: reference
+---
+
 # Mutation retry and recovery contracts
 
 A timeout or process failure can leave an external write's outcome unknown. `runWorkflow` does not automatically resume, roll back, or retry an action. A graph cycle is caller-authored control flow, not an at-least-once or exactly-once guarantee. Durable engines can rerun activities after a worker fails before completion is persisted; Temporal recommends idempotent activities, but idempotency keys work only when the destination enforces them. Metafac does not claim exactly-once external effects. See [Temporal's activity idempotency guidance](https://docs.temporal.io/activity-definition#idempotency).
@@ -31,4 +41,4 @@ The KMP publication operation is a narrow host-side Gradle publisher for explici
 
 Where a destination actually enforces idempotency keys, a host may reuse a stable key scoped to the same logical request according to that provider's documented contract. None of the publication, Cosign, ADB, GitHub merge, or Kubernetes operations described here accepts a destination idempotency key; GitHub's `--match-head-commit` and Kubernetes `resourceVersion` are concurrency preconditions, not deduplication keys. A local marker or generated key without destination enforcement is not an idempotency guarantee. These recipes describe manual host responsibilities, not proof that an external operation succeeded.
 
-See the [task-tracker guide](../how-to-guides/use-task-tracker-steps.md), [pull-request guide](../how-to-guides/use-pull-request-steps.md), and [workflow persistence](../how-to-guides/compose-workflows.md#persist-run-status) for provider and persistence details.
+See the [task-tracker guide](../how-tos/use-task-tracker-steps.md), [pull-request guide](../how-tos/use-pull-request-steps.md), and [workflow persistence](../how-tos/compose-workflows.md#persist-run-status) for provider and persistence details.

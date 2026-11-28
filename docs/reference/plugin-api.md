@@ -1,3 +1,13 @@
+---
+
+id: "plugin-api"
+title: "Plugin API"
+revision: 3
+trailingNewlines: 0
+description: "Reference for Plugin API and its current contract, requirements, and limits."
+quadrant: reference
+---
+
 # Plugin API
 
 Metafac plugins publish reusable steps and checks as npm packages. A plugin operation is independently callable; it does not require `WorkflowContext`. Workflow adapters remain optional and belong around the same operation.
@@ -83,7 +93,7 @@ Entry `inputSchema` and `contextSchema` are Zod v4 schemas on the step/check. `d
 
 `validatePluginDefinition(packageName, plugin)` validates API version, Zod input/context schemas, entry IDs, operations, descriptions, and result schemas, returning namespaced entries with input/context/result validators. `validatePluginPackage(path)` additionally validates package identity, version, `metafac` metadata, and entrypoint containment, then imports the entrypoint and validates the default export. Package validation executes that package's code and `describe()` methods with the current user's permissions; only validate code you trust. Local package validation is a development workflow, not an install identity: `metafac install` accepts canonical npm package names only.
 
-The [example package](../../examples/plugins/text-tools/) has a publishable `package.json` and exercises both a step and a check. Use `npm pack --dry-run --ignore-scripts` to inspect the artifact before publishing. For dependency, semver, credential, and publication guidance, see [Plugin package validation and publishing](../how-to-guides/publish-plugins.md).
+The [example package](../../examples/plugins/text-tools/) has a publishable `package.json` and exercises both a step and a check. Use `npm pack --dry-run --ignore-scripts` to inspect the artifact before publishing. For dependency, semver, credential, and publication guidance, see [Plugin package validation and publishing](../how-tos/publish-plugins.md).
 
 ## Compatibility and versioning
 

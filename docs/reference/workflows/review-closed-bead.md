@@ -1,3 +1,11 @@
+---
+
+id: "review-closed-bead"
+title: "Closed-Bead review composition"
+revision: 1
+trailingNewlines: 0
+---
+
 # Closed-Bead review composition
 
 This package has no built-in closed-Bead review workflow or TypeScript step adapters. Rust exposes Beads/task-tracker operations through [`task_tracker`](../../../rust/src/task_tracker.rs) and generic caller-owned graph contracts through [`workflow`](../../../rust/src/workflow.rs); it does not provide the old repository prompt, closed-bead selection, model review, approval UI, or finding-creation step composition.

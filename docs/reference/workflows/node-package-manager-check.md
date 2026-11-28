@@ -1,3 +1,11 @@
+---
+
+id: "node-package-manager-check"
+title: "Node package manager validation"
+revision: 1
+trailingNewlines: 1
+---
+
 # Node package manager validation
 
 Node projects remain supported by Rust's direct package-manager API. This is not a default workflow: the caller chooses whether and when to execute project scripts. The [Rust source example](../../../examples/node-package-manager.rs) demonstrates package-manager detection without running commands.

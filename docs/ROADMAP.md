@@ -1,28 +1,21 @@
 # Roadmap
 
-Proposed work, in alphabetical order:
-- [Metafac plugin system](PLUGIN_SYSTEM_ROADMAP.md) — third-party steps/checks, package installation, trust, and generated agent context.
+This page records strategic direction only. Track actionable work, priorities, and blockers in Beads. No active proposals are listed here.
 
-These are proposals, not release commitments. Completed or superseded work should be removed from this list and recorded in `docs/RELEASE_NOTES.md` when appropriate.
+## Current boundaries
 
-## Completed and superseded task records
+- The library and CLI are Rust; the separate JavaScript surface is the npm plugin API v2.
+- Workflow composition and authorization remain caller-owned. Metafac does not provide a default workflow catalog or select a workflow to run.
+- Plugin installation and execution follow the documented user-trust boundary. The plugin-system record describes implemented behavior, not pending work.
 
-These detailed task documents are retained for historical context; they are not active roadmap items:
+See [plugin system and trust boundary](explanations/plugin-system-roadmap.md), [architecture](explanations/architecture.md), and [release notes](RELEASE_NOTES.md).
 
-- [Organize workflow steps by lifecycle category](tasks/organize-workflow-steps.md) (complete).
-- [Add static code analysis workflow steps and technology examples](tasks/add-static-code-analysis.md) (complete).
-- [Configurable verification](tasks/configurable-verification.md) (superseded by explicit technology workflows).
-- [Persist workflow execution history](tasks/persist-workflow-history.md) (complete).
-- [Recover interrupted Beads workflows](tasks/recover-interrupted-beads.md) (complete).
+## Historical task records
 
-## Deliberately deferred
+These records describe completed or superseded work; they are not current API contracts:
 
-Do not build a general multi-work-item state engine, automatic workflow resume, or workflow-definition migration until a concrete product requirement justifies the added lifecycle and compatibility complexity. The current model is a local workflow run with read-only history and manual recovery.
-
-Revisit this decision when at least one of these becomes a real requirement:
-
-- One factory process must coordinate multiple independent work items concurrently.
-- Interrupted runs must resume automatically or from a persisted checkpoint rather than be inspected and retried manually.
-- Workflow definitions must change while existing runs continue, with prior approvals and evidence preserved or migrated safely.
-
-Until then, keep recovery explicit and local; persisted run history remains diagnostic, not resumable state.
+- [Organize workflow steps by lifecycle category](explanations/organize-workflow-steps.md).
+- [Add static code analysis workflow steps and technology examples](explanations/add-static-code-analysis.md).
+- [Configurable verification](explanations/configurable-verification.md).
+- [Persist workflow execution history](explanations/persist-workflow-history.md).
+- [Recover interrupted Beads workflows](explanations/recover-interrupted-beads.md).

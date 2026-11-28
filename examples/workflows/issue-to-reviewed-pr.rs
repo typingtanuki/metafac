@@ -5,8 +5,8 @@
 //! constructing or validating this graph.
 use metafac::source_snapshot::working_tree_fingerprint;
 use metafac::workflow::{
-    validate_workflow, CheckResult, WorkflowAction, WorkflowCheck, WorkflowDefinition,
-    WorkflowEffect, WorkflowSchema, WorkflowStep, WorkflowTransition,
+    CheckResult, WorkflowAction, WorkflowCheck, WorkflowDefinition, WorkflowEffect, WorkflowSchema,
+    WorkflowStep, WorkflowTransition, validate_workflow,
 };
 use serde_json::Value;
 use std::path::Path;
@@ -195,7 +195,9 @@ pub fn check_source_bound_evidence(current_source: &str, context: &Value) -> Res
                 && evidence.get("status").and_then(Value::as_str) == Some("passed")
         });
         if !passed {
-            return Err(format!("Required project check '{check_name}' is missing or failed."));
+            return Err(format!(
+                "Required project check '{check_name}' is missing or failed."
+            ));
         }
     }
 
@@ -210,7 +212,5 @@ pub fn check_source_bound_evidence(current_source: &str, context: &Value) -> Res
 
 #[cfg(not(test))]
 fn main() {
-    println!(
-        "Host-owned workflow: inject actions and authorize RemoteWrite before running it."
-    );
+    println!("Host-owned workflow: inject actions and authorize RemoteWrite before running it.");
 }

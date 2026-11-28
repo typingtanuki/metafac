@@ -165,23 +165,22 @@ fn main() -> Result<(), String> {
     if let Some(contract) = agent_tool_contract(TOOL_NAME) {
         let diagnostics = validate_agent_tool_value(TOOL_NAME, AgentToolStage::Input, &arguments);
         if !diagnostics.is_empty() {
-            return Err(format!("Task creation request is invalid: {}", diagnostics.join("; ")));
+            return Err(format!(
+                "Task creation request is invalid: {}",
+                diagnostics.join("; ")
+            ));
         }
         println!("Selected {}: {}", TOOL_NAME, contract.description);
     } else {
         return Err(format!("No public contract is registered for {TOOL_NAME}"));
     }
 
-    let adapter = McpToolAdapter::new(
-        &[TOOL_NAME],
-        confirm_exact_request,
-        |name, arguments| {
-            if name != TOOL_NAME {
-                return Err(format!("No dispatcher is wired for {name}"));
-            }
-            task_tracker_dispatch(arguments)
-        },
-    )?;
+    let adapter = McpToolAdapter::new(&[TOOL_NAME], confirm_exact_request, |name, arguments| {
+        if name != TOOL_NAME {
+            return Err(format!("No dispatcher is wired for {name}"));
+        }
+        task_tracker_dispatch(arguments)
+    })?;
     let result = adapter.call_tool(McpToolCall {
         name: TOOL_NAME.to_owned(),
         arguments,

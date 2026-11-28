@@ -4,12 +4,12 @@ use metafac::ssh::{SshTargetOptions, execute_remote_command};
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let host = args.next().ok_or_else(|| {
-        "usage: ssh HOST 'REMOTE COMMAND'".to_owned()
-    })?;
-    let command = args.next().ok_or_else(|| {
-        "the complete remote command must be one quoted argument".to_owned()
-    })?;
+    let host = args
+        .next()
+        .ok_or_else(|| "usage: ssh HOST 'REMOTE COMMAND'".to_owned())?;
+    let command = args
+        .next()
+        .ok_or_else(|| "the complete remote command must be one quoted argument".to_owned())?;
     if args.next().is_some() || command.trim().is_empty() {
         return Err("usage: ssh HOST 'REMOTE COMMAND'".into());
     }

@@ -1,9 +1,9 @@
 //! Caller-owned workflow composition using the Rust crate's public graph API.
 use metafac::workflow::{
-    validate_workflow, WorkflowAction, WorkflowDefinition, WorkflowEffect, WorkflowOperationError,
-    WorkflowSchema, WorkflowStep, WorkflowTransition,
+    WorkflowAction, WorkflowDefinition, WorkflowEffect, WorkflowOperationError, WorkflowSchema,
+    WorkflowStep, WorkflowTransition, validate_workflow,
 };
-use metafac::workflow_preview::{preview_workflow, simulate_workflow, WorkflowSimulationStatus};
+use metafac::workflow_preview::{WorkflowSimulationStatus, preview_workflow, simulate_workflow};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 

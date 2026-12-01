@@ -38,7 +38,7 @@ metafac update --plugins
 metafac remove @acme/metafac-plugin-example
 ```
 
-`metafac prime` reports currently installed, user-trusted plugin entries; use `metafac prime --json` for machine-readable context. To select built-in operations, read [`docs/reference/capabilities.md`](docs/reference/capabilities.md) and [`docs/reference/library-api.md`](docs/reference/library-api.md). Those documents describe callable APIs and schemas, not host wiring or authorization.
+`metafac prime` reports currently installed, user-trusted plugin entries; use `metafac prime --json` for machine-readable context. The supported JavaScript surface is the external npm plugin API v2 hosted through Node.js; the root crate and workflow API are Rust. The reference links below cover built-in operations and their API contracts; they do not provide host wiring or authorization.
 
 Install the executable globally from a checkout with `cargo install --path . --locked`; use
 `cargo build --release --locked` to build it in `target/release`. Ensure Cargo's `bin`
@@ -54,47 +54,36 @@ From inside a Git repository, run:
 metafac init
 ```
 
-After initialization, follow the [repository-factory how-to](docs/how-tos/build-repository-software-factory.md) to choose operations, lock down the pipeline contract, and share it with the team.
+After initialization, follow the repository-factory guide under How-to guides below.
 
 
 ## Documentation
 
+### Tutorials
+
+No guided tutorials are published yet. The [Rust examples](examples/) are executable examples, not project-specific factory presets.
+
 ### How-to guides
+
+- [How-to guide index](docs/how-tos.md).
 - [Build a repository software factory](docs/how-tos/build-repository-software-factory.md).
-- [Compose the factory pipeline](docs/how-tos/compose-workflows.md).
-- [Add a workflow step](docs/how-tos/add-a-workflow-step.md).
-- [Write a pure workflow check](docs/how-tos/write-pure-checks.md).
-- [Write a workflow action](docs/how-tos/write-workflow-actions.md).
-- [Run Node package-manager operations](docs/how-tos/use-node-package-manager-steps.md).
-- [Run static analysis](docs/how-tos/use-static-analysis.md).
-- [Rust source examples](examples/).
+- [Agent evaluation guide](eval/README.md).
 
 ### Reference
+
+- [Reference index](docs/reference.md).
 - [Native CLI reference](docs/reference/cli.md).
 - [Rust library and workflow reference](docs/reference/index.md).
 - [Factory building-block index](docs/reference/capabilities.md).
-- [Rust library API](docs/reference/library-api.md).
-- [Mutation retry and recovery contracts](docs/reference/mutation-retries.md).
-- [Platform support](docs/reference/platform-support.md).
 - [Plugin API](docs/reference/plugin-api.md).
-- [Software-factory workflow samples](docs/reference/workflows.md).
-- [Former workflow-step references](docs/reference/steps.md).
-- [Author and validate a plugin](docs/how-tos/publish-plugins.md).
-
-### Project history
-
-- [Release notes](docs/RELEASE_NOTES.md).
-- [Roadmap](docs/ROADMAP.md).
-
-### JavaScript plugin boundary
-
-The root library and CLI are Rust. The supported JavaScript surface is the separate external npm plugin API v2, hosted by the Rust CLI through Node.js; it does not provide root TypeScript workflow adapters. Node package-manager utilities are Rust operations and can be composed by callers into their own workflow graph.
-
-- [Plugin API contract](docs/reference/plugin-api.md) and [plugin authoring guide](docs/how-tos/publish-plugins.md).
-- [Node package-manager operations](docs/how-tos/use-node-package-manager-steps.md).
+- [Cross-platform Rust support](docs/reference/platform-support.md).
 
 ### Explanation
+
+- [Explanation index](docs/explanations.md).
 - [Metafac as a meta-factory](docs/explanations/architecture.md).
+- [Release notes](docs/RELEASE_NOTES.md).
+- [Roadmap](docs/ROADMAP.md).
 
 ## Development
 
@@ -109,4 +98,4 @@ cargo run --locked --example compose
 cargo run --locked --example issue-to-reviewed-pr
 ```
 
-Cross-platform Rust checks run on Linux, Windows, and macOS. See [agent evaluation guidance](eval/README.md) for the deterministic Rust fixture/grader test.
+Cross-platform Rust checks run on Linux, Windows, and macOS.

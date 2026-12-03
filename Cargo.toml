@@ -6,7 +6,7 @@ rust-version = "1.85"
 description = "Native Rust repository and AI-agent workflow tools"
 license = "MIT"
 default-run = "metafac"
-include = ["Cargo.toml", "README.md", "rust/src/**", "rust/tests/**", "examples/**", "eval/regression-corpus.json", "docs/**", "agent/skills/**"]
+include = ["Cargo.toml", "LICENSE", "README.md", "rust/src/**", "rust/tests/**", "examples/**", "eval/regression-corpus.json", "docs/**", "agent/skills/**"]
 
 [[example]]
 name = "compose"
